@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>隐私政策 Privacy Policy — Adaptive Subs</title>
+<meta name="description" content="Adaptive Subs 桌面程序与浏览器扩展隐私政策：纯本地运行，不收集、不上传任何个人隐私数据。">
+<link rel="icon" href="assets/icon.ico">
+<link rel="stylesheet" href="assets/site.css">
+<script src="config.js"></script>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="nav-wrap">
+  <nav class="nav glass" aria-label="主导航">
+    <a class="brand" href="./">
+      <img src="assets/icon-256.png" alt="Adaptive Subs 图标">
+      <div><b>Adaptive Subs</b><span>B 站 / YouTube 自适应字幕</span></div>
+    </a>
+    <div class="nav-links">
+      <a href="./#features">亮点</a>
+      <a href="./#download">下载</a>
+      <a href="guide.html">使用教程</a>
+      <a href="demo/">在线体验</a>
+      <a class="active" href="privacy.html">隐私政策</a>
+    </div>
+  </nav>
+</header>
+
+<main class="wrap">
+  <article class="glass prose" style="margin:0 auto">
+    <div class="eyebrow"><i></i>更新日期：2026-12-02</div>
+    <h1>隐私政策（Privacy Policy）</h1>
+    <p>Adaptive Subs（包括 Windows 本地桌面程序及 Chrome / Edge 浏览器扩展）坚持<strong>本地优先、零追踪</strong>原则。我们不运营任何用于收集用户数据的云端服务器，也不会出售、共享或分析你的个人数据。</p>
+
+    <h2>1. 我们收集哪些数据？</h2>
+    <p><strong>我们不收集任何可识别你个人身份的数据。</strong>本扩展与桌面程序不含广告代码、不含第三方数据分析 SDK、不记录你的浏览历史，也不会收集你的 B 站或 YouTube 登录凭证（Cookie / Token）。</p>
+
+    <h2>2. 数据保存在哪里？</h2>
+    <ul>
+      <li><strong>浏览器扩展设置</strong>（字幕显示偏好、遮挡板位置记忆等）：仅保存在你浏览器的本地存储（<code>chrome.storage.local</code>）中，不会离开你的设备。</li>
+      <li><strong>API Key 与个人英语画像</strong>：仅保存在你本机 <code>%LOCALAPPDATA%\AdaptiveSubs\</code> 目录下的 <code>config.env</code> 与 <code>profile.json</code> 文件中。</li>
+      <li><strong>已生成的字幕注释缓存</strong>：仅保存在你本机数据文件夹中，以便重复观看同一视频时免重复请求。</li>
+    </ul>
+
+    <h2>3. 浏览器扩展权限用途说明</h2>
+    <ul>
+      <li><code>storage</code>：在浏览器本地保存你的界面偏好设置与遮挡板尺寸位置。</li>
+      <li><code>https://www.bilibili.com/*</code> 与 <code>https://www.youtube.com/*</code>：仅用于在你主动打开视频页面时读取当前视频字幕轨道，并在播放器上方渲染自适应中文字幕叠加层。</li>
+      <li><code>https://*.hdslb.com/*</code>：用于下载你当前正在观看的 B 站视频对应的官方英文字幕 JSON 文件。</li>
+      <li><code>http://127.0.0.1/*</code>：用于浏览器扩展与运行在你自己电脑上的 Adaptive Subs 本地桌面程序通信（发送当前视频字幕文本、接收生成的词汇注释与同步本机词汇画像）。该本地服务仅监听回环地址 <code>127.0.0.1</code>，外部网络无法访问。</li>
+    </ul>
+
+    <h2>4. 第三方大模型服务（用户自带 API Key）</h2>
+    <p>当你主动点击「生成注释」或点击某个单词查询语境释义时，运行在你本机的桌面程序会使用你自行填写的 API Key，将当前视频的英文字幕文本直接发送给你所选定的第三方模型服务商（DeepSeek、小米 MiMo 或 OpenAI）以获取中文释义和翻译。语音识别默认使用本机离线模型，不发送任何音频到云端；仅当你手动切换为「云端小米 MiMo」时，音频片段才会直接发送至小米 MiMo 接口。上述请求均由你的设备直连对应服务商，不经过我们的任何中转服务器。</p>
+
+    <h2>5. 数据的删除与控制</h2>
+    <p>你对所有数据拥有完全控制权：卸载浏览器扩展即可清除浏览器端本地设置；删除本机 <code>%LOCALAPPDATA%\AdaptiveSubs\</code> 目录即可彻底清除所有 API Key、英语画像和字幕缓存。</p>
+
+    <h2>6. 联系方式</h2>
+    <p>如对本隐私政策有任何疑问，请通过 <a id="privIssues" href="https://github.com/LuoYu2233/adaptive-subs-app/issues" target="_blank" rel="noopener">GitHub Issues</a> 联系开发者。<span id="privEmailWrap" hidden>联系邮箱：<a id="privEmail" href="#"></a>。</span></p>
+
+    <h2>English Summary (For Browser Store Reviewers)</h2>
+    <p><strong>Adaptive Subs</strong> is a local-first, open-source companion extension for the Adaptive Subs desktop application. It collects <strong>zero personal data, zero telemetry, and zero authentication cookies</strong>.</p>
+    <ul>
+      <li><strong>Local Companion Communication (<code>http://127.0.0.1/*</code>):</strong> Used exclusively to communicate with the user's locally running Adaptive Subs desktop app on localhost to fetch vocabulary annotations and update the user's local vocabulary profile.</li>
+      <li><strong>Subtitle Fetching (<code>https://*.hdslb.com/*</code>):</strong> Used solely to download the English subtitle JSON file of the active Bilibili video being watched.</li>
+      <li><strong>Local Storage (<code>storage</code>):</strong> Stores display preferences and subtitle cover-board positions locally in <code>chrome.storage.local</code>.</li>
+      <li><strong>BYOK AI Requests:</strong> All LLM annotation requests (DeepSeek, Xiaomi MiMo, or OpenAI) are initiated directly from the user's local desktop app using the user's own API key; no developer-operated backend receives user data.</li>
+    </ul>
+  </article>
+
+  <footer class="foot">
+    <div>© 2026 Adaptive Subs</div>
+    <div class="foot-links">
+      <a href="./">返回首页</a>
+      <a href="guide.html">使用教程</a>
+      <a href="demo/">在线 Demo</a>
+    </div>
+  </footer>
+</main>
+<script>
+(() => {
+  const C = window.ASUBS_CONFIG || {};
+  if (C.issuesUrl) document.getElementById("privIssues").href = C.issuesUrl;
+  if (C.contactEmail) {
+    const w = document.getElementById("privEmailWrap");
+    const a = document.getElementById("privEmail");
+    w.hidden = false;
+    a.href = "mailto:" + C.contactEmail;
+    a.textContent = C.contactEmail;
+  }
+})();
+</script>
+</body>
+</html>

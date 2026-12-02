@@ -1,0 +1,15 @@
+{
+  "version": "0.4.0",
+  "date": "2026-12-02",
+  "setup_url": "https://github.com/LuoYu2233/adaptive-subs-app/releases/latest/download/AdaptiveSubs-Setup.exe",
+  "zip_url": "https://github.com/LuoYu2233/adaptive-subs-app/releases/latest/download/AdaptiveSubs-Windows.zip",
+  "extension_url": "https://github.com/LuoYu2233/adaptive-subs-app/releases/latest/download/AdaptiveSubs-Extension.zip",
+  "notes_url": "https://github.com/LuoYu2233/adaptive-subs-app/releases/tag/v0.4.0",
+  "highlights": [
+    "内置 int8 预量化 faster-distil-whisper-small.en，支持全本地免费离线语音识别与云端小米 MiMo 共存",
+    "全新 40,462 词中国学习者认知词表 + 25,344 条词形映射",
+    "3PL 自适应测词 + 看视频自动在线校准",
+    "精简 / 详细双档密度 + 智能断行 1-2 行紧凑字幕",
+    "新增免管理员权限 Windows 标准安装向导"
+  ]
+}
