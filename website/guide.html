@@ -6,92 +6,109 @@
 <title>使用教程 — Adaptive Subs</title>
 <meta name="description" content="Adaptive Subs 3 分钟上手教程：安装桌面程序、加载 Edge/Chrome 浏览器插件、申请 DeepSeek API Key 与快捷键说明。">
 <link rel="icon" href="assets/icon.ico">
-<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/site.css?v=2">
 <script src="config.js"></script>
 </head>
 <body>
-<div class="bg" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
-<div class="grain" aria-hidden="true"></div>
 
-<header class="nav-wrap">
-  <nav class="nav glass" aria-label="主导航">
-    <a class="brand" href="./">
-      <img src="assets/icon-256.png" alt="Adaptive Subs 图标">
-      <div><b>Adaptive Subs</b><span>B 站 / YouTube 自适应字幕</span></div>
-    </a>
-    <div class="nav-links">
-      <a href="./#features">亮点</a>
-      <a href="./#download">下载</a>
-      <a class="active" href="guide.html">使用教程</a>
-      <a href="demo/">在线体验</a>
-      <a href="privacy.html">隐私政策</a>
-      <a class="btn primary sm" href="./#download">立即下载</a>
+<header class="nav-fixed">
+  <div class="nav-inner">
+    <div class="nav-left">
+      <a class="brand" href="./">
+        <img src="assets/icon-256.png" alt="Adaptive Subs">
+        <span>Adaptive Subs</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="./#workflow">核心能力</a>
+        <a href="./#compare">对比</a>
+        <a class="active" href="guide.html">使用教程</a>
+        <a href="demo/">在线体验</a>
+        <a href="privacy.html">隐私政策</a>
+      </nav>
     </div>
-  </nav>
+    <div class="nav-right">
+      <a class="btn-shimmer" href="./#download">浏览器插件</a>
+      <a class="btn btn-primary btn-sm" href="./#download">下载</a>
+    </div>
+  </div>
 </header>
 
-<main class="wrap">
-  <article class="glass prose" style="margin:0 auto">
-    <div class="eyebrow"><i></i>3 分钟新手上手指南</div>
-    <h1>安装与配置教程</h1>
-    <p class="muted">第一次使用只需走完下面 3 步，以后每次看视频打开 Adaptive Subs 保持窗口运行（可最小化）即可。</p>
-
-    <h2 id="desktop">1. 安装并启动 Windows 桌面程序</h2>
-    <ol>
-      <li>在 <a href="./#download">官网下载页</a> 下载 <strong>AdaptiveSubs-Setup.exe</strong>（推荐）并双击安装，全程无需管理员权限；如果下的是绿色便携版 `.zip`，先完整解压到一个普通文件夹再双击里面的 <code>AdaptiveSubs.exe</code>。</li>
-      <li>首次运行若弹出蓝框「Windows 已保护你的电脑」，点击 <strong>「更多信息」→「仍要运行」</strong>（个人开源项目未购买商业签名证书所致）。</li>
-      <li>打开后你会看到 Adaptive Subs 控制台窗口，后续看视频时保持它在后台开着即可（可以最小化）。</li>
-    </ol>
-
-    <h2 id="extension">2. 安装浏览器插件（Edge / Chrome）</h2>
-    <p><strong>方式 A（Edge 商店，过审后最省心）：</strong>在 Edge 商店点「获取」一键安装，自动更新。</p>
-    <p><strong>方式 B（离线包手动加载，适用于 Chrome 与提前尝鲜）：</strong></p>
-    <ol>
-      <li>在 <a href="./#download">下载页</a> 下载 <code>AdaptiveSubs-Extension.zip</code> 并解压到一个<strong>不会被误删的文件夹</strong>（桌面程序安装目录下也自带了 <code>浏览器插件</code> 文件夹，可直接用，在控制台点「浏览器插件 → 安装方法 → 打开插件文件夹」即可找到）。</li>
-      <li>在浏览器地址栏打开 <code>edge://extensions</code>（Edge）或 <code>chrome://extensions</code>（Chrome）。</li>
-      <li>打开右上角或左侧的 <strong>「开发者模式」</strong> 开关。</li>
-      <li>点击 <strong>「加载解压缩的扩展」</strong>，选中刚刚解压出的插件文件夹（里面直接包含 <code>manifest.json</code>）。</li>
-      <li>建议点击浏览器工具栏右上角的拼图图标，把 <strong>Adaptive Subs</strong> 固定在工具栏上方便调节设置。</li>
-    </ol>
-
-    <h2 id="apikey">3. 填写注释模型 API Key（1 分钟搞定）</h2>
-    <p>在 Adaptive Subs 控制台点击 <strong>「填写 API key」</strong>（或点插件图标右下角「程序设置」），推荐选择 <strong>DeepSeek</strong>（国内直连、速度快、10 分钟视频注释约 ¥0.1–0.2）：</p>
-    <ol>
-      <li>打开 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com/api_keys</a> 注册或登录账号。</li>
-      <li>充值少量余额（例如 ¥10 足够看几十到上百集视频）。</li>
-      <li>点击「创建 API key」，复制生成的 <code>sk-...</code> 密钥。</li>
-      <li>粘贴回 Adaptive Subs 设置页第 1 项「注释模型 → DeepSeek」，点击 <strong>「保存并测试」</strong>，看到绿色「连接正常」即可。</li>
-    </ol>
-    <div class="dl-note info" style="margin-top:14px">
-      <strong>语音识别不需要再填 Key：</strong>v0.4.0 起已内置免费离线的全本地模型（<code>faster-distil-whisper-small.en</code>），开箱即可识别无英文字幕的英语视频。如果你经常看重口音或专有名词密集的视频，也可在设置页第 2 项切换为「云端小米 MiMo」（10 分钟约 ¥0.08）。
+<main class="doc-main">
+  <div class="container-narrow">
+    <div class="doc-head">
+      <div class="doc-meta">Adaptive Subs 文档 · 约 3 分钟完成初次配置</div>
+      <h1 class="text-heading">安装与配置教程</h1>
     </div>
 
-    <h2 id="profile">4. 建立你的英语画像</h2>
-    <p>在控制台点击 <strong>「英语画像 → 开始」</strong>，选择考试背景并完成 3 分钟四选一自适应测试。之后你在看视频时点击任意单词标记「我认识 / 我不认识」，模型都会持续在线校准你的词汇边界。</p>
+    <article class="doc-body">
+      <p>第一次使用只需走完下面 4 步。配置完成后，以后看视频只需打开 Adaptive Subs 桌面程序并保持窗口运行（可最小化到任务栏）。</p>
 
-    <h2 id="shortcuts">5. 看视频常用快捷键</h2>
-    <table class="kbd-table">
-      <thead><tr><th>操作 / 快捷键</th><th>效果</th></tr></thead>
-      <tbody>
-        <tr><td><code>按住 Z</code></td><td>临时显示当前这一句的完整中文翻译，松手即隐</td></tr>
-        <tr><td><code>B</code></td><td>循环切换字幕模式（自适应注释 / 纯英文 / 中英对照）</td></tr>
-        <tr><td><code>P</code></td><td>打开或关闭原字幕遮挡板（可拖动调大小，按 UP 主 / 频道自动记住）</td></tr>
-        <tr><td><code>点击字幕中任意单词</code></td><td>查看该词在当前句中的语境释义，并标记「我认识」或「我不认识」</td></tr>
-      </tbody>
-    </table>
+      <h2 id="desktop">1. 安装并启动 Windows 桌面程序</h2>
+      <ol>
+        <li>在 <a href="./#download">官网下载区</a> 下载 <strong>AdaptiveSubs-Setup.exe</strong>（推荐）并双击安装，全程无需管理员权限；如果下的是绿色便携版 `.zip`，先完整解压到一个普通文件夹，再双击里面的 <code>AdaptiveSubs.exe</code>。</li>
+        <li>首次启动若 Windows 弹出蓝框「Windows 已保护你的电脑」，点击 <strong>更多信息 → 仍要运行</strong>（个人开源项目未购买昂贵商业签名证书所致）。</li>
+        <li>启动后会看到 Adaptive Subs 桌面控制台，后续看片时保持它开着即可。</li>
+      </ol>
 
-    <p style="margin-top:26px">遇到问题？欢迎在 <a id="guideIssues" href="https://github.com/LuoYu2233/adaptive-subs-app/issues" target="_blank" rel="noopener">GitHub Issues</a> 留言反馈。</p>
-  </article>
+      <h2 id="extension">2. 安装浏览器插件（Edge / Chrome）</h2>
+      <p><strong>方式 A（Microsoft Edge 商店，审核通过后最省心）：</strong>直接点「获取」一键安装，支持自动静默更新。</p>
+      <p><strong>方式 B（离线包手动加载，适合 Chrome 用户与提前尝鲜）：</strong></p>
+      <ol>
+        <li>下载 <code>AdaptiveSubs-Extension.zip</code> 并解压到一个不会被误删的文件夹（桌面程序安装目录下也自带 <code>浏览器插件</code> 文件夹，在控制台点「浏览器插件 → 安装方法 → 打开插件文件夹」即可直达）。</li>
+        <li>在浏览器地址栏输入 <code>edge://extensions</code>（Edge）或 <code>chrome://extensions</code>（Chrome）。</li>
+        <li>打开页面右上角或左侧的 <strong>开发者模式</strong> 开关。</li>
+        <li>点击 <strong>加载解压缩的扩展</strong>，选择刚才解压出的文件夹（里面直接包含 <code>manifest.json</code>）。</li>
+        <li>建议点浏览器工具栏右上角的拼图图标，把 <strong>Adaptive Subs</strong> 固定出来方便日常微调。</li>
+      </ol>
 
-  <footer class="foot">
-    <div>© 2026 Adaptive Subs</div>
-    <div class="foot-links">
-      <a href="./">返回首页</a>
-      <a href="demo/">在线 Demo</a>
-      <a href="privacy.html">隐私政策</a>
-    </div>
-  </footer>
+      <h2 id="apikey">3. 填写注释模型 API Key（1 分钟搞定）</h2>
+      <p>在 Adaptive Subs 控制台点击 <strong>填写 API key</strong>（或点插件弹窗右下角「程序设置」），推荐选择 <strong>DeepSeek</strong>（国内直连、速度最快、10 分钟视频注释约 ¥0.1–0.2）：</p>
+      <ol>
+        <li>打开 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com/api_keys</a> 登录或注册账号。</li>
+        <li>充值少量余额（例如 ¥10 足够看几十到上百集视频）。</li>
+        <li>点击「创建 API key」，复制生成的 <code>sk-...</code> 密钥。</li>
+        <li>粘贴回 Adaptive Subs 设置页第 1 项「注释模型 → DeepSeek」，点击 <strong>保存并测试</strong>，看到绿色「连接正常」即完成。</li>
+      </ol>
+
+      <div class="doc-callout">
+        <strong>语音识别无需再填 Key：</strong>v0.4.0 起已内置免费离线的全本地模型（<code>faster-distil-whisper-small.en</code>），开箱即可识别无英文字幕的英语视频。如果你经常看重口音或专有名词密集的视频，也可在设置页第 2 项随时切换为「云端小米 MiMo」（10 分钟约 ¥0.08）。
+      </div>
+
+      <h2 id="profile">4. 建立英语画像与看片快捷键</h2>
+      <p>在控制台点 <strong>英语画像 → 开始</strong>，选择考试背景并完成 3 分钟四选一自适应测试。之后打开 B 站或 YouTube 英语视频，点左上角「生成注释」即可开始，常用快捷键如下：</p>
+
+      <div class="compare-wrap" style="margin-top:16px">
+        <table class="compare-table">
+          <thead>
+            <tr><th>操作 / 快捷键</th><th>作用</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>按住 Z</code></td><td>临时显示当前句完整中文翻译，松手即隐</td></tr>
+            <tr><td><code>B</code></td><td>循环切换字幕模式（自适应注释 / 纯英文 / 中英对照）</td></tr>
+            <tr><td><code>P</code></td><td>打开或关闭原字幕遮挡板（按 UP 主 / 频道自动记住）</td></tr>
+            <tr><td><code>点击任意单词</code></td><td>查看该词在当前句中的语境释义，并标记「我认识 / 我不认识」</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p style="margin-top:28px">遇到任何问题，欢迎到 <a id="guideIssues" href="https://github.com/LuoYu2233/adaptive-subs-app/issues" target="_blank" rel="noopener">GitHub Issues</a> 留言反馈。</p>
+    </article>
+  </div>
 </main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-bottom" style="margin-top:0;padding-top:0;border-top:0">
+      <span>© 2026 Adaptive Subs</span>
+      <span style="display:flex;gap:18px">
+        <a href="./">返回首页</a>
+        <a href="demo/">在线 Demo</a>
+        <a href="privacy.html">隐私政策</a>
+      </span>
+    </div>
+  </div>
+</footer>
+
 <script>
   if (window.ASUBS_CONFIG && window.ASUBS_CONFIG.issuesUrl) {
     document.getElementById("guideIssues").href = window.ASUBS_CONFIG.issuesUrl;

@@ -3,266 +3,393 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Adaptive Subs — 只给你不认识的词配中文的英语字幕</title>
-<meta name="description" content="在 B 站和 YouTube 看英文视频时，按你的词汇量只给可能不认识的词和短语配中文。支持 3PL 自适应测词、看视频自动校准、全本地免费语音识别。">
+<title>Adaptive Subs — 只给你不认识的词配中文</title>
+<meta name="description" content="在 B 站和 YouTube 看英文视频时，按你的真实词汇量只给可能不认识的词和短语配中文。内置全本地免费离线语音识别，支持 3PL 自适应测词与看片在线校准。">
 <link rel="icon" href="assets/icon.ico">
-<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/site.css?v=2">
 <script src="config.js"></script>
 </head>
 <body>
-<div class="bg" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
-<div class="grain" aria-hidden="true"></div>
 
-<header class="nav-wrap">
-  <nav class="nav glass" aria-label="主导航">
-    <a class="brand" href="./">
-      <img src="assets/icon-256.png" alt="Adaptive Subs 图标">
-      <div><b>Adaptive Subs</b><span>B 站 / YouTube 自适应字幕</span></div>
-    </a>
-    <div class="nav-links">
-      <a href="#features">亮点</a>
-      <a href="#download">下载</a>
-      <a href="guide.html">使用教程</a>
-      <a href="demo/">在线体验</a>
-      <a href="privacy.html">隐私政策</a>
-      <a class="btn primary sm" href="#download">立即下载</a>
+<header class="nav-fixed">
+  <div class="nav-inner">
+    <div class="nav-left">
+      <a class="brand" href="./">
+        <img src="assets/icon-256.png" alt="Adaptive Subs">
+        <span>Adaptive Subs</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#workflow">核心能力</a>
+        <a href="#compare">对比</a>
+        <a href="guide.html">使用教程</a>
+        <a href="demo/">在线体验</a>
+        <a href="privacy.html">隐私政策</a>
+      </nav>
     </div>
-  </nav>
+    <div class="nav-right">
+      <a class="nav-icon-link" id="navRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener" aria-label="GitHub 仓库">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.26 5.67.42.36.79 1.07.79 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+        <span class="nav-hide-sm">GitHub</span>
+      </a>
+      <a class="btn-shimmer" href="#download">浏览器插件</a>
+      <a class="btn btn-primary btn-sm" id="navDownload" href="#download">下载</a>
+    </div>
+  </div>
 </header>
 
-<main class="wrap">
+<main>
   <!-- Hero -->
   <section class="hero">
-    <div class="hero-top">
-      <div>
-        <div class="eyebrow"><i></i><span id="verBadge">v0.4.0 免费开源 · 本地隐私优先</span></div>
-        <h1>看英文视频，只给<span style="color:var(--gloss)">你不认识的词</span>配中文</h1>
-        <p class="lead">
-          不用在纯英文（看不懂）和中英双语（只盯中文）之间妥协。Adaptive Subs 基于 4 万中国学习者认知词表与自适应算法，在 B 站和 YouTube 上只注释你真正卡壳的词与地道短语。
-        </p>
-        <div class="hero-cta">
-          <a class="btn primary lg" id="heroSetup" href="#download">下载 Windows 安装包</a>
-          <a class="btn lg" href="demo/">在线体验 Demo</a>
-          <a class="btn lg" href="guide.html">3 分钟上手指南</a>
-        </div>
-        <div class="hero-meta">
-          <span>支持 Windows 10 / 11 + Edge / Chrome</span>
-          <span>内置全本地免费离线语音识别</span>
-          <span>API Key 仅保存在本机</span>
-        </div>
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="container">
+      <a class="announce-pill" href="#download">
+        <span class="announce-tag" id="verTag">v0.4.0</span>
+        <span>内置全本地免费离线语音识别与 4 万中国学习者词表</span>
+      </a>
+
+      <h1 class="text-display">只给你不认识的词配中文</h1>
+
+      <p class="text-lede">
+        在 B 站和 YouTube 看英文视频时，按你的真实词汇量动态标注生词与地道短语。支持 3PL 自适应测词、看片在线校准，没有英文字幕的视频也能全本地离线转写。
+      </p>
+
+      <div class="hero-actions">
+        <a class="btn btn-primary" id="heroSetup" href="#download">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          下载 Windows 安装包
+        </a>
+        <a class="btn btn-outline" href="demo/">在线体验 Demo</a>
       </div>
 
-      <!-- Interactive gloss preview -->
-      <div class="glass stage-card">
-        <div class="stage-bg">
-          <img class="still" src="assets/intro.jpg" alt="自适应字幕效果预览背景">
-          <div class="stage-pill">拖动下方滑块，实时感受注释变化</div>
-          <div class="sub-box" id="demoSub" aria-live="polite"></div>
+      <div class="hero-sublinks">
+        <span>Windows 10 / 11 (64 位)</span>
+        <span>·</span>
+        <a id="subPortable" href="#download">绿色便携版 (.zip)</a>
+        <span>·</span>
+        <a id="subExt" href="#download">浏览器离线插件 (.zip)</a>
+        <span>·</span>
+        <a href="guide.html">3 分钟配置教程</a>
+      </div>
+
+      <!-- Full-width showcase frame with segmented switcher -->
+      <div class="showcase-wrap">
+        <div class="seg-tabs" role="tablist" aria-label="产品预览切换">
+          <button class="seg-tab" type="button" role="tab" aria-selected="true" data-stage="video">宣传视频</button>
+          <button class="seg-tab" type="button" role="tab" aria-selected="false" data-stage="live">实时词汇调节</button>
+          <button class="seg-tab" type="button" role="tab" aria-selected="false" data-stage="panel">桌面控制台</button>
+          <button class="seg-tab" type="button" role="tab" aria-selected="false" data-stage="popup">插件与快捷键</button>
         </div>
-        <div class="stage-ctrl">
-          <div class="stage-ctrl-row">
-            <span>模拟你的当前词汇量</span>
-            <b id="demoLevelLabel">约 5,000 词（六级水平）</b>
+
+        <div class="stage-frame">
+          <div class="window-chrome">
+            <div class="chrome-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="chrome-title" id="stageTitle">AdaptiveSubs-intro.mp4 · 01:31</div>
+            <div style="width:44px"></div>
           </div>
-          <input type="range" id="demoSlider" min="0" max="3" step="1" value="1" aria-label="模拟词汇量">
-          <div class="stage-scale">
-            <span>3,000 词</span>
-            <span>5,000 词</span>
-            <span>8,000 词</span>
-            <span>12,000 词</span>
+
+          <!-- Tab 1: Promo Video -->
+          <div class="stage-panel active" id="stage-video" role="tabpanel">
+            <div class="video-stage">
+              <video id="promoVideo" src="assets/AdaptiveSubs-intro.mp4" poster="assets/video-poster.png" preload="metadata" playsinline></video>
+              <div class="video-cover" id="videoCover">
+                <button class="play-circle" id="playPromoBtn" type="button" aria-label="播放宣传视频">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="margin-left:3px" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                </button>
+                <div class="play-caption">观看 90 秒功能演示视频</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Live Interactive Gloss Slider -->
+          <div class="stage-panel" id="stage-live" role="tabpanel">
+            <div class="live-sub-stage">
+              <img class="live-sub-bg" src="assets/intro.jpg" alt="字幕预览画面">
+              <div class="live-sub-shade"></div>
+              <div class="live-sub-content">
+                <div class="sub-caption-box" id="demoSub" aria-live="polite"></div>
+              </div>
+              <div class="live-sub-bar">
+                <span style="font-size:13px;color:var(--ink-2)">拖动滑块模拟词汇量</span>
+                <input type="range" id="demoSlider" min="0" max="3" step="1" value="1" aria-label="模拟词汇量">
+                <span class="live-sub-lv" id="demoLevelLabel">约 5,000 词（四六级）</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Desktop Console -->
+          <div class="stage-panel" id="stage-panel" role="tabpanel">
+            <div class="shot-stage">
+              <img src="assets/panel.png" alt="Adaptive Subs 本地桌面控制台" loading="lazy">
+            </div>
+          </div>
+
+          <!-- Tab 4: Extension Popup + Shortcuts -->
+          <div class="stage-panel" id="stage-popup" role="tabpanel">
+            <div class="popup-stage">
+              <img src="assets/popup.png" alt="浏览器插件设置弹窗" loading="lazy">
+              <div class="kbd-list">
+                <div class="kbd-row"><span>按住临时看这一句完整中文</span><span class="kbd-key">Hold Z</span></div>
+                <div class="kbd-row"><span>切换字幕（自适应 / 纯英文 / 中英对照）</span><span class="kbd-key">B</span></div>
+                <div class="kbd-row"><span>开关原字幕遮挡板（按 UP 主 / 频道记住）</span><span class="kbd-key">P</span></div>
+                <div class="kbd-row"><span>点击任意单词查当前句释义并标熟词</span><span class="kbd-key">Click</span></div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Core Features -->
-  <section class="block" id="features">
-    <div class="sec-head">
-      <h2>为什么比普通双语字幕更适合学英语</h2>
-      <p class="muted">从词表、测词、看视频反馈到无字幕视频识别，专门围绕中国英语学习者重做了一整套管线。</p>
-    </div>
-    <div class="grid-2">
-      <div class="glass card">
-        <span class="badge-chip gold">40,462 词专属词表</span>
-        <h3>为中国学习者定制的生词难度</h3>
-        <p>融合中高考 / 四六级 / 考研 / 雅思 / 托福 / GRE 认知排序与 25,344 条词形精确映射，彻底告别原生英文词频表把 <code>data</code>、<code>politics</code> 误判为生词的问题。</p>
+  <!-- Section 2: Interactive Feature Loop Switcher (Orca "Your dev loop") -->
+  <section class="section" id="workflow">
+    <div class="container">
+      <div class="section-center">
+        <h2 class="text-heading">从测词到看片，完整自适应闭环</h2>
+        <p class="text-lede">每一处都围绕中国英语学习者的真实看片痛点重做，不靠粗糙的英文母语词频表凑合。</p>
       </div>
-      <div class="glass card">
-        <span class="badge-chip">3PL 测词 + 在线自校准</span>
-        <h3>越看越懂你的词汇边界</h3>
-        <p>3 分钟四选一自适应测试快速定位起点；日常看视频时点词查义、标「我认识 / 我不认识」以及流畅观看记录都会悄悄微调模型，注释精准贴合你的真实水平。</p>
+
+      <div class="pill-bar" role="tablist" aria-label="核心能力切换">
+        <button class="pill-btn" type="button" role="tab" aria-selected="true" data-loop="lexicon">4 万中国词表</button>
+        <button class="pill-btn" type="button" role="tab" aria-selected="false" data-loop="cat">3PL 自适应测词</button>
+        <button class="pill-btn" type="button" role="tab" aria-selected="false" data-loop="calib">看片自动校准</button>
+        <button class="pill-btn" type="button" role="tab" aria-selected="false" data-loop="asr">全本地离线识别</button>
+        <button class="pill-btn" type="button" role="tab" aria-selected="false" data-loop="subs">双行字幕与遮挡板</button>
       </div>
-      <div class="glass card">
-        <span class="badge-chip green">全本地免费离线 + 云端共存</span>
-        <h3>没有英文字幕的视频也能看</h3>
-        <p>内置 int8 预量化 <code>distil-small.en</code> 语音识别模型，无需小米 MiMo API Key 也能在本机 0 费用离线转写英语视频；重口音或专名场景也可一键切换云端 MiMo。</p>
-      </div>
-      <div class="glass card">
-        <span class="badge-chip">沉浸式看片体验</span>
-        <h3>紧凑 1–2 行字幕与原字幕遮挡板</h3>
-        <p>智能切分长句杜绝三行大字挡画面，支持按 UP 主 / 频道记住原字幕遮挡板位置。看片时按住 <code>Z</code> 偷看整句中文，按 <code>B</code> 切模式，按 <code>P</code> 开关遮挡板。</p>
+
+      <div class="loop-split">
+        <div class="loop-copy" id="loopCopy"></div>
+        <div class="loop-preview" id="loopPreview"></div>
       </div>
     </div>
   </section>
 
-  <!-- Screenshots -->
-  <section class="block">
-    <div class="sec-head">
-      <h2>实际使用界面</h2>
-      <p class="muted">B 站和 YouTube 播放器原生叠加，配合本地控制台与浏览器弹窗，全程无需折腾命令行。</p>
-    </div>
-    <div class="grid-3">
-      <div class="glass shot">
-        <img src="assets/intro.png" alt="视频播放器上的自适应中文注释效果" loading="lazy">
-        <div class="cap">
-          <b>播放器内无打扰注释</b>
-          <span>只给生词与地道短语上方加琥珀金中文，点击任意单词可查当前句释义并一键标记。</span>
-        </div>
-      </div>
-      <div class="glass shot">
-        <img src="assets/panel.png" alt="Adaptive Subs 本地桌面控制台" loading="lazy">
-        <div class="cap">
-          <b>本地桌面控制台</b>
-          <span>直观查看注释模型、语音识别模式、词汇量频段分布、处理进度和运行日志。</span>
-        </div>
-      </div>
-      <div class="glass shot">
-        <img src="assets/popup.png" alt="浏览器插件设置弹窗" loading="lazy">
-        <div class="cap">
-          <b>插件快捷控制面板</b>
-          <span>随时切换精简 / 详细密度、字幕位置、中英对照以及原字幕遮挡板。</span>
-        </div>
+  <!-- Section 3: Ecosystem Chips (Orca "Bring your own") -->
+  <section class="section section-center">
+    <div class="container">
+      <h2 class="text-heading">自带模型与平台，零订阅费</h2>
+      <p class="text-lede">软件本体免费开源，不绑定任何月卡会员。填你自己的大模型 API Key，看一集 10 分钟视频注释仅约 ¥0.1–0.2，二刷走本地缓存零费用。</p>
+
+      <div class="chip-cloud">
+        <span class="eco-chip"><i class="eco-dot ok"></i>DeepSeek（推荐 · 国内直连）</span>
+        <span class="eco-chip"><i class="eco-dot"></i>小米 MiMo</span>
+        <span class="eco-chip"><i class="eco-dot"></i>OpenAI</span>
+        <span class="eco-chip"><i class="eco-dot gloss"></i>distil-small.en（本地 int8 免费离线）</span>
+        <span class="eco-chip"><i class="eco-dot"></i>Bilibili 网页端</span>
+        <span class="eco-chip"><i class="eco-dot"></i>YouTube 网页端</span>
+        <span class="eco-chip"><i class="eco-dot"></i>Microsoft Edge</span>
+        <span class="eco-chip"><i class="eco-dot"></i>Google Chrome</span>
+        <span class="eco-chip"><i class="eco-dot"></i>Windows 10 / 11</span>
       </div>
     </div>
   </section>
 
-  <!-- Download Hub -->
-  <section class="block" id="download">
-    <div class="sec-head">
-      <div class="eyebrow"><i></i><span id="dlVersion">当前版本 v0.4.0</span></div>
-      <h2>两步安装，5 分钟开始看片</h2>
-      <p class="muted">由「本地桌面程序」和「浏览器插件」两部分组成——软件完全免费，注释模型只需填写你自己的 DeepSeek / MiMo / OpenAI API Key。</p>
-    </div>
+  <!-- Section 4: Comparison Table (Orca signature) -->
+  <section class="section" id="compare">
+    <div class="container">
+      <div class="split-head">
+        <h2 class="text-heading">专为看片学英语打造，<br>而非整屏翻译</h2>
+        <p class="text-lede">普通双语插件把每句话全翻成中文，眼睛会本能只盯中文字幕。Adaptive Subs 只在你真正卡壳的词上方给一句简短释义，迫使大脑持续读英文。</p>
+      </div>
 
-    <div class="grid-2">
-      <!-- Step 1: Desktop App -->
-      <div class="glass dl-card featured">
-        <div class="dl-head">
-          <div>
-            <span class="badge-chip gold">第 1 步 · 必装</span>
-            <h3>Windows 桌面程序</h3>
+      <div class="compare-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>能力</th>
+              <th class="col-us">Adaptive Subs</th>
+              <th class="col-other">普通双语字幕插件</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>按你的个人词汇量动态筛选生词，认识的词完全不打扰</td>
+              <td class="col-us">✓</td>
+              <td class="col-other">—</td>
+            </tr>
+            <tr>
+              <td>40,462 词中国学习者专属认知词表（含 25,344 条词形映射）</td>
+              <td class="col-us">✓</td>
+              <td class="col-other">—</td>
+            </tr>
+            <tr>
+              <td>结合上下文识别地道短语、习语与熟词僻义</td>
+              <td class="col-us">✓</td>
+              <td class="col-other">有限</td>
+            </tr>
+            <tr>
+              <td>3 分钟 3PL 四选一自适应测词 + 看视频自动在线校准</td>
+              <td class="col-us">✓</td>
+              <td class="col-other">—</td>
+            </tr>
+            <tr>
+              <td>内置全本地免费离线语音识别（无英文字幕的视频也能看）</td>
+              <td class="col-us">✓</td>
+              <td class="col-other">需付费订阅</td>
+            </tr>
+            <tr>
+              <td>按 UP 主 / 频道记住原画面字幕遮挡板，按 P 一键开关</td>
+              <td class="col-us">✓</td>
+              <td class="col-other">偶尔</td>
+            </tr>
+            <tr>
+              <td>零订阅费、纯本地保存 API Key 与词汇画像（不上传云端）</td>
+              <td class="col-us">✓</td>
+              <td class="col-other">账号制订阅</td>
+            </tr>
+            <tr>
+              <td>完全开源（MIT），所有已生成视频本机缓存二刷免费</td>
+              <td class="col-us">✓</td>
+              <td class="col-other">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 5: Download Bento (Orca inverted white card + dark card) -->
+  <section class="section" id="download">
+    <div class="container">
+      <div class="split-head" style="margin-bottom:0">
+        <h2 class="text-heading">两步安装，5 分钟开始看片</h2>
+        <p class="text-lede">桌面程序负责在本机保存 API Key、运行词汇模型和离线语音识别；浏览器插件负责把字幕精准叠加到 B 站和 YouTube 播放器上。</p>
+      </div>
+
+      <div class="dl-grid">
+        <!-- Inverted white featured card -->
+        <div class="dl-card inverted">
+          <div class="dl-label" id="dlDesktopMeta">第 1 步 · Windows 桌面程序（v0.4.0）</div>
+          <h3>安装 Adaptive Subs 桌面端</h3>
+          <p>免管理员 UAC 弹窗安装到当前用户目录，内置 int8 预量化离线语音模型与 4 万词表，卸载或更新不会丢失你的个人画像。</p>
+          <div class="dl-btns">
+            <a class="btn btn-dark btn-full" id="btnSetupExe" href="#">
+              下载标准安装包 AdaptiveSubs-Setup.exe
+              <span id="sizeSetup" style="opacity:.68;font-size:12.5px"></span>
+            </a>
+            <a class="btn btn-dark-outline btn-full" id="btnPortableZip" href="#">
+              下载绿色便携版 AdaptiveSubs-Windows.zip
+              <span id="sizeZip" style="opacity:.68;font-size:12.5px"></span>
+            </a>
+            <a class="btn btn-dark-outline btn-full" id="btnMirror" href="#" hidden>国内网盘备用下载</a>
           </div>
-          <span class="tiny">Windows 10 / 11 (64 位)</span>
-        </div>
-        <p class="dl-sub">负责在本机生成字幕注释、维护你的个人词汇画像，并内置免费离线的全本地英语语音识别模型。</p>
-
-        <div class="dl-stack">
-          <a class="btn primary lg full" id="btnSetupExe" href="#">
-            下载标准安装包 AdaptiveSubs-Setup.exe
-            <span class="tiny" id="sizeSetup" style="color:var(--gloss-ink);opacity:.8"></span>
-          </a>
-          <a class="btn full" id="btnPortableZip" href="#">
-            下载绿色便携版 AdaptiveSubs-Windows.zip（免安装）
-            <span class="tiny" id="sizeZip"></span>
-          </a>
-          <a class="btn full" id="btnMirror" href="#" hidden>国内网盘备用下载</a>
-        </div>
-
-        <div class="dl-note">
-          <strong>关于 Windows 蓝色安全提示：</strong>个人开源软件未购买昂贵的商业代码签名证书，首次运行 Windows 会提示「Windows 已保护你的电脑」。点击 <strong>「更多信息」→「仍要运行」</strong> 即可安全启动，安装全程无需管理员权限。
-        </div>
-      </div>
-
-      <!-- Step 2: Browser Extension -->
-      <div class="glass dl-card">
-        <div class="dl-head">
-          <div>
-            <span class="badge-chip">第 2 步 · 必装</span>
-            <h3>浏览器插件（Edge / Chrome）</h3>
+          <div class="dl-foot-note">
+            个人开源软件未购买商业签名证书，首次运行若 Windows 提示「Windows 已保护你的电脑」，点击 <strong>更多信息 → 仍要运行</strong> 即可。
           </div>
-          <span class="tiny" id="extSizeTop">约 80 KB</span>
-        </div>
-        <p class="dl-sub">在 B 站和 YouTube 播放器上叠加自适应字幕、处理查词交互和遮挡板，仅与你本机的桌面程序通信。</p>
-
-        <div class="dl-stack">
-          <a class="btn primary lg full" id="btnEdgeStore" href="#">前往 Microsoft Edge 加载项商店一键安装</a>
-          <a class="btn full" id="btnExtZip" href="#">下载插件离线包 AdaptiveSubs-Extension.zip（Chrome / 手动装）</a>
-          <a class="btn full" href="guide.html#extension">查看 3 步手动加载插件图解 →</a>
         </div>
 
-        <div class="dl-note info" id="edgeHint">
-          <strong>Edge 用户免梯子：</strong>Microsoft Edge 商店上架审核通过后可一键安装并自动更新；当前可先下载上方离线包（安装包内也已自带「浏览器插件」文件夹），按教程 30 秒即可加载。
+        <!-- Dark obsidian card -->
+        <div class="dl-card dark">
+          <div class="dl-label">第 2 步 · 浏览器扩展（Edge / Chrome）</div>
+          <h3>安装浏览器插件</h3>
+          <p>体积仅 80 KB，仅在 B 站与 YouTube 视频页运行，通过本机回环地址 <code>127.0.0.1</code> 与桌面程序通信，零外部追踪。</p>
+          <div class="dl-btns">
+            <a class="btn btn-primary btn-full" id="btnEdgeStore" href="#">Edge 商店审核中 · 下载离线插件包</a>
+            <a class="btn btn-outline btn-full" id="btnExtZip" href="#">下载 AdaptiveSubs-Extension.zip（Chrome / 手动装）</a>
+            <a class="btn btn-outline btn-full" href="guide.html#extension">查看 30 秒手动加载插件图解</a>
+          </div>
+          <div class="dl-foot-note" id="edgeHint">
+            安装包内也已自带「浏览器插件」文件夹；Edge 商店过审后将支持免梯子一键安装与自动更新。
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 3-Step Quickstart -->
-  <section class="block">
-    <div class="sec-head">
-      <h2>装好后怎么开始？只需 3 步</h2>
-      <p class="muted">自带 API Key（BYOK）模式：零订阅费，按实际用量付费，生成过的视频会永久缓存在本机，二刷不花钱。</p>
-    </div>
-    <div class="grid-3">
-      <div class="glass card">
-        <div class="step-num">1</div>
-        <h3>填写注释模型 API Key</h3>
-        <p>打开 Adaptive Subs 点「填写 API key」，推荐注册 <strong>DeepSeek</strong>（国内直连、10 分钟视频注释仅约 ¥0.1–0.2），也可以用小米 MiMo 或 OpenAI。<a href="guide.html#apikey">看 1 分钟申请教程 →</a></p>
+  <!-- Section 6: FAQ Accordion -->
+  <section class="section" id="faq">
+    <div class="container">
+      <div class="section-center">
+        <h2 class="text-heading">常见问题</h2>
       </div>
-      <div class="glass card">
-        <div class="step-num">2</div>
-        <h3>3 分钟建立英语画像</h3>
-        <p>在控制台点「英语画像 → 开始」，选考试背景并做 3 分钟四选一自适应测试，系统就会为你绘制各词频段的掌握曲线。</p>
-      </div>
-      <div class="glass card">
-        <div class="step-num">3</div>
-        <h3>打开 B 站 / YouTube 看片</h3>
-        <p>保持桌面程序运行（可最小化），打开英语视频后点左上角「生成注释」或「本地识别英文字幕」，边看边自动校准。</p>
+
+      <div class="faq-list">
+        <details class="faq-item">
+          <summary>软件收费吗？平时看视频大概要花多少钱？</summary>
+          <p>软件本体完全免费。你只需填写自己的大模型 API Key（推荐 DeepSeek，国内直连），生成一集 10 分钟视频的注释和整句翻译大约花费 ¥0.1–0.2；没有英文字幕的视频默认用内置本机模型免费离线转写，零费用。已经处理过的视频会自动保存在本机，再次观看不花钱。</p>
+        </details>
+        <details class="faq-item">
+          <summary>为什么需要配合一个本地桌面程序，而不能只装一个浏览器插件？</summary>
+          <p>本地程序用来安全保存你的 API Key、运行 spaCy 词形还原与 4 万词表打分、维护 3PL 词汇画像，并在没有英文字幕时直接调用本机 CPU 跑 <code>distil-small.en</code> 离线语音识别，同时替浏览器拉取 YouTube 字幕流。纯网页插件无法安全完成这些本地计算。</p>
+        </details>
+        <details class="faq-item">
+          <summary>我的 API Key、词汇画像和观看记录会上传到开发者服务器吗？</summary>
+          <p>不会。本项目不设任何云端账号或统计服务器：API Key 保存在本机 <code>%LOCALAPPDATA%\AdaptiveSubs\config.env</code>，英语画像保存在本机 <code>profile.json</code>，桌面服务仅监听 <code>127.0.0.1</code>。详见 <a href="privacy.html">隐私政策</a>。</p>
+        </details>
+        <details class="faq-item">
+          <summary>B 站视频没有英文字幕怎么办？</summary>
+          <p>打开英语语音视频后，左上角会出现「本地识别英文字幕」按钮。点击后会直接在本机用内置 int8 <code>distil-small.en</code> 离线转写并边看边生成注释（约 2.7× 实时速度，0 费用、0 审核拒答）。如果视频口音很重或专有名词密集，也可以在程序设置里随时切换为云端小米 MiMo（10 分钟约 ¥0.08）。</p>
+        </details>
+        <details class="faq-item">
+          <summary>不会申请 API Key 怎么办？</summary>
+          <p>我们写了 1 分钟图文步骤，跟着 <a href="guide.html#apikey">新手配置教程</a> 在 DeepSeek 开放平台点三下就能拿到密钥，充 ¥10 可以看几十上百集视频。</p>
+        </details>
+        <details class="faq-item">
+          <summary>支持 macOS 或 Linux 吗？</summary>
+          <p>目前一键安装包面向 Windows 10 / 11（64 位）。macOS / Linux 用户可以从 <a id="faqRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">GitHub 源码</a> 通过 Python 虚拟环境运行，后续视需求推出原生安装包。</p>
+        </details>
       </div>
     </div>
   </section>
 
-  <!-- FAQ -->
-  <section class="block" id="faq">
-    <div class="sec-head">
-      <h2>常见问题</h2>
-    </div>
-    <div class="faq">
-      <details class="glass">
-        <summary>软件收费吗？使用成本大概多少？</summary>
-        <p>软件本体完全免费。你需要填写自己的大模型 API Key 来生成字幕注释，推荐 DeepSeek，一集 10 分钟的视频大约花费 ¥0.1–0.2；没有英文字幕的视频默认使用内置的本地 <code>distil-small.en</code> 模型免费离线转写，零费用。已经生成过的视频会保存在本机，重复观看不产生任何费用。</p>
-      </details>
-      <details class="glass">
-        <summary>为什么除了浏览器插件，还要装一个 Windows 桌面程序？</summary>
-        <p>桌面程序负责在本机安全保存你的 API Key、运行 spaCy 词形分析与 4 万词表打分、维护你的英语词汇画像，并在没有英文字幕时用本机 CPU 运行离线语音识别模型。纯浏览器插件无法完成本地语音识别与安全存储，也无法直接获取 YouTube 字幕流。</p>
-      </details>
-      <details class="glass">
-        <summary>我的 API Key 和观看记录会上传到你们服务器吗？</summary>
-        <p>不会。我们目前不设任何云端账号服务器：你的 API Key 仅保存在本机 <code>%LOCALAPPDATA%\AdaptiveSubs\config.env</code>，词汇画像保存在本机 <code>profile.json</code>，桌面服务只监听 <code>127.0.0.1</code>（仅本机可访问）。详见 <a href="privacy.html">隐私政策</a>。</p>
-      </details>
-      <details class="glass">
-        <summary>B 站视频没有自带英文字幕怎么办？</summary>
-        <p>只要视频里说的是英语，打开视频后左上角会提示「本地识别英文字幕」。点击后本机会自动提取音频并用内置的 int8 <code>distil-small.en</code> 模型离线转写并生成注释；如果遇到重口音或大量专有名词，也可以在程序设置里切换为云端小米 MiMo（10 分钟约 ¥0.08）。</p>
-      </details>
-      <details class="glass">
-        <summary>目前支持 macOS 吗？</summary>
-        <p>当前官方安装包面向 Windows 10 / 11（64 位）。macOS / Linux 开发者目前可以直接从 <a id="faqRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">GitHub 源码</a> 通过 Python 虚拟环境运行，后续视用户反馈安排原生打包。</p>
-      </details>
+  <!-- Section 7: Closing CTA -->
+  <section class="closing">
+    <div class="container">
+      <h2 class="text-display">下载 Adaptive Subs</h2>
+      <p class="text-lede">免费开源，本地隐私优先。把每天刷 B 站和 YouTube 的时间，变成毫不费力的可理解输入。</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" id="closingSetup" href="#download">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          下载 Windows 安装包
+        </a>
+        <a class="btn btn-outline" href="guide.html">查看 3 分钟教程</a>
+      </div>
     </div>
   </section>
-
-  <footer class="foot">
-    <div>© <span id="year">2026</span> Adaptive Subs · 开源免费 · 本地隐私优先</div>
-    <div class="foot-links">
-      <a href="guide.html">使用教程</a>
-      <a href="demo/">在线 Demo</a>
-      <a href="privacy.html">隐私政策</a>
-      <a id="footReleases" href="https://github.com/LuoYu2233/adaptive-subs-app/releases" target="_blank" rel="noopener">更新日志</a>
-      <a id="footIssues" href="https://github.com/LuoYu2233/adaptive-subs-app/issues" target="_blank" rel="noopener">问题反馈</a>
-    </div>
-  </footer>
 </main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="./">
+          <img src="assets/icon-256.png" alt="Adaptive Subs">
+          <span>Adaptive Subs</span>
+        </a>
+        <p class="footer-blurb">专为中国英语学习者打造的 B 站 / YouTube 自适应字幕工具。免费开源，本地隐私优先。</p>
+      </div>
+      <div class="footer-col">
+        <h4>产品</h4>
+        <ul>
+          <li><a href="#download">Windows 下载</a></li>
+          <li><a href="demo/">在线互动 Demo</a></li>
+          <li><a href="#workflow">核心能力</a></li>
+          <li><a id="footReleases" href="https://github.com/LuoYu2233/adaptive-subs-app/releases" target="_blank" rel="noopener">更新日志</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>文档与支持</h4>
+        <ul>
+          <li><a href="guide.html">3 分钟上手教程</a></li>
+          <li><a href="guide.html#extension">手动安装插件</a></li>
+          <li><a href="guide.html#apikey">DeepSeek Key 申请</a></li>
+          <li><a id="footIssues" href="https://github.com/LuoYu2233/adaptive-subs-app/issues" target="_blank" rel="noopener">问题反馈</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>开源与合规</h4>
+        <ul>
+          <li><a id="footRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">GitHub 仓库</a></li>
+          <li><a href="privacy.html">隐私政策</a></li>
+          <li><a href="latest.json">版本清单 JSON</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 Adaptive Subs · MIT License</span>
+      <span>Local-first · Zero Telemetry · Powered by Cloudflare Pages</span>
+    </div>
+  </div>
+</footer>
 
 <script>
 (() => {
@@ -271,23 +398,25 @@
   const D = C.downloads || {};
   const $ = (s) => document.querySelector(s);
 
-  // Bind version & download URLs from config.js
+  // 1. Bind links from config.js
   if (C.version) {
-    $("#verBadge").textContent = `v${C.version} 免费开源 · 本地隐私优先`;
-    $("#dlVersion").textContent = `当前版本 v${C.version}（${C.releaseDate || ""}）`;
+    $("#verTag").textContent = `v${C.version}`;
+    $("#dlDesktopMeta").textContent = `第 1 步 · Windows 桌面程序（v${C.version}）`;
   }
   if (D.setupExe) {
     $("#heroSetup").href = D.setupExe;
+    $("#closingSetup").href = D.setupExe;
     $("#btnSetupExe").href = D.setupExe;
-    $("#sizeSetup").textContent = D.setupSize ? `· ${D.setupSize}` : "";
+    $("#sizeSetup").textContent = D.setupSize ? `(${D.setupSize})` : "";
   }
   if (D.portableZip) {
+    $("#subPortable").href = D.portableZip;
     $("#btnPortableZip").href = D.portableZip;
-    $("#sizeZip").textContent = D.portableSize ? `· ${D.portableSize}` : "";
+    $("#sizeZip").textContent = D.portableSize ? `(${D.portableSize})` : "";
   }
   if (D.extensionZip) {
+    $("#subExt").href = D.extensionZip;
     $("#btnExtZip").href = D.extensionZip;
-    if (D.extensionSize) $("#extSizeTop").textContent = D.extensionSize;
   }
   if (D.edgeStoreUrl) {
     const b = $("#btnEdgeStore");
@@ -295,11 +424,10 @@
     b.target = "_blank";
     b.rel = "noopener";
     b.textContent = "前往 Microsoft Edge 加载项商店一键安装";
-    $("#edgeHint").innerHTML = "<strong>推荐 Edge 商店安装：</strong>国内直连免梯子，一键安装且自动静默更新；Chrome 用户可下载下方离线包手动加载。";
+    $("#edgeHint").textContent = "国内直连免梯子，Edge 商店一键安装并自动静默更新；Chrome 用户请下载离线包手动加载。";
   } else {
     const b = $("#btnEdgeStore");
     b.href = D.extensionZip || "guide.html#extension";
-    b.textContent = "Edge 商店审核中 · 先下载离线插件包";
   }
   if (D.mirrorUrl) {
     const m = $("#btnMirror");
@@ -309,16 +437,50 @@
     m.rel = "noopener";
     m.textContent = D.mirrorLabel || "国内网盘备用下载";
   }
-  if (C.repoUrl) $("#faqRepo").href = C.repoUrl;
+  if (C.repoUrl) {
+    $("#navRepo").href = C.repoUrl;
+    $("#faqRepo").href = C.repoUrl;
+    $("#footRepo").href = C.repoUrl;
+  }
   if (C.releasesUrl) $("#footReleases").href = C.releasesUrl;
   if (C.issuesUrl) $("#footIssues").href = C.issuesUrl;
 
-  // Interactive ruby subtitle preview in Hero
+  // 2. Promo video custom play overlay
+  const vid = $("#promoVideo");
+  const cover = $("#videoCover");
+  $("#playPromoBtn").addEventListener("click", () => {
+    cover.classList.add("hidden");
+    vid.controls = true;
+    vid.play().catch(() => {});
+  });
+  vid.addEventListener("play", () => {
+    cover.classList.add("hidden");
+    vid.controls = true;
+  });
+
+  // 3. Hero stage segmented tabs
+  const STAGE_TITLES = {
+    video: "AdaptiveSubs-intro.mp4 · 01:31",
+    live: "bilibili.com / youtube.com — 实时词汇量调节",
+    panel: "Adaptive Subs Desktop — 控制台",
+    popup: "Adaptive Subs Extension — 快捷控制与快捷键",
+  };
+  document.querySelectorAll(".seg-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.stage;
+      document.querySelectorAll(".seg-tab").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+      document.querySelectorAll(".stage-panel").forEach((p) => p.classList.toggle("active", p.id === `stage-${target}`));
+      $("#stageTitle").textContent = STAGE_TITLES[target] || "";
+      if (target !== "video" && !vid.paused) vid.pause();
+    });
+  });
+
+  // 4. Interactive subtitle preview in Hero Tab 2
   const LEVELS = [
-    { lv: 3000, label: "约 3,000 词（高中 / 四级起步）" },
-    { lv: 5000, label: "约 5,000 词（四六级水平）" },
-    { lv: 8000, label: "约 8,000 词（考研 / 雅思水平）" },
-    { lv: 12000, label: "约 12,000 词（托福 / 进阶阅读）" },
+    { lv: 3000, label: "约 3,000 词（高中 / 四级）" },
+    { lv: 5000, label: "约 5,000 词（四六级）" },
+    { lv: 8000, label: "约 8,000 词（考研 / 雅思）" },
+    { lv: 12000, label: "约 12,000 词（托福 / 进阶）" },
   ];
   const TOKENS = [
     { t: "It's a " },
@@ -331,7 +493,6 @@
     { t: "brush off", z: "置之不理", minLv: 9500 },
     { t: "." },
   ];
-
   function renderDemo(idx) {
     const cur = LEVELS[idx] || LEVELS[1];
     $("#demoLevelLabel").textContent = cur.label;
@@ -344,6 +505,85 @@
   const slider = $("#demoSlider");
   slider.addEventListener("input", () => renderDemo(+slider.value));
   renderDemo(+slider.value);
+
+  // 5. Section 2 Interactive Feature Loop Switcher
+  const LOOPS = {
+    lexicon: {
+      title: "为中国学习者定制的 40,462 词认知难度表",
+      body: "直接用母语词频表，会把中国学生初中就会的 data、politics、taxes 判成生词。我们重做了纯认知难度排序，融合中高考、四六级、考研、雅思、托福、GRE 词表，并补齐 25,344 条复数/过去式/比较级精确映射，从根源消灭误标。",
+      meta: "<span><strong>40,462</strong> 规范词条</span><span><strong>25,344</strong> 词形精确映射</span>",
+      preview: `<div class="mock-list">
+        <div class="mock-row"><span class="mock-word">data</span><span class="mock-rank">Rank #412 · 四级核心</span><span class="mock-chip ok">已掌握 · 不注释</span></div>
+        <div class="mock-row"><span class="mock-word">politics</span><span class="mock-rank">Rank #1,185 · 高中词汇</span><span class="mock-chip ok">已掌握 · 不注释</span></div>
+        <div class="mock-row"><span class="mock-word">consensus</span><span class="mock-rank">Rank #6,840 · 雅思 / 考研</span><span class="mock-chip gloss">预计不熟 · 注释「共识」</span></div>
+        <div class="mock-row"><span class="mock-word">burgeoning</span><span class="mock-rank">Rank #13,920 · GRE / 进阶</span><span class="mock-chip gloss">生词 · 注释「迅速兴起的」</span></div>
+      </div>`,
+    },
+    cat: {
+      title: "3 分钟 3PL 自适应测词，画准你的掌握曲线",
+      body: "不再让你盲猜「我大概有 6,000 词汇量」。900 题全新四选一自适应题库（含短语专项）根据每道题的作答实时调整下一题难度，3 分钟即可估出你在每个词频段的认识概率。",
+      meta: "<span><strong>900</strong> 精选四选一题库</span><span><strong>3PL IRT</strong> 能力曲线建模</span>",
+      preview: `<div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2);margin-bottom:8px">
+          <span>各词频段预计掌握比例</span><strong style="color:#fff">估算词汇量 ≈ 8,200 词</strong>
+        </div>
+        <div class="band-bars">
+          ${[["1k",99],["2k",97],["3k",93],["4.5k",86],["6k",74],["8k",58],["11k",39],["15k",22],["20k",11]].map(([l,h]) =>
+            `<div class="band-col"><div class="band-bar" style="height:${h}%"></div><span>${l}</span></div>`
+          ).join("")}
+        </div>
+      </div>`,
+    },
+    calib: {
+      title: "看视频自动在线校准，越用越准",
+      body: "看片时点词查义，系统会自动把该词记为「临时生词」（之后自然复现 3 次后自动衰减）；流畅看完且未查词的高频段落也会被观测模型吸收，在后台平滑微调你的能力参数。",
+      meta: "<span><strong>MAP</strong> 在线贝叶斯求解</span><span><strong>3 次</strong> 查词后自然衰减</span>",
+      preview: `<div class="mock-list">
+        <div class="mock-row"><span class="mock-word">lookup · burgeoning</span><span class="mock-rank">点词查义 → 临时生词</span><span class="mock-chip gloss">接下来 3 次复现保留注释</span></div>
+        <div class="mock-row"><span class="mock-word">mark · consensus</span><span class="mock-rank">点击「我认识」</span><span class="mock-chip ok">永久移除注释 · θ 微升</span></div>
+        <div class="mock-row"><span class="mock-word">watch · 12 min</span><span class="mock-rank">流畅观看 148 句字幕</span><span class="mock-chip dim">后台同步在线校准完成</span></div>
+      </div>`,
+    },
+    asr: {
+      title: "内置 int8 离线语音识别，与云端 MiMo 自由切换",
+      body: "视频没有英文字幕？内置预量化 int8 的 faster-distil-whisper-small.en，无需填写小米 MiMo Key，在普通笔记本 CPU 上即可 2.7 倍实时离线转写，零费用、零内容审核拒答；遇到重口音也可一键切云端 MiMo。",
+      meta: "<span><strong>0.38s</strong> CPU 首次加载</span><span><strong>168 MB</strong> 预量化 int8 体积</span><span><strong>¥0</strong> 离线转写</span>",
+      preview: `<div>
+        <div class="stat-grid">
+          <div class="stat-box"><b>0.38s</b><span>本机加载耗时</span></div>
+          <div class="stat-box"><b>2.7×</b><span>CPU 实时转写倍率</span></div>
+          <div class="stat-box"><b>¥0</b><span>全本地离线费用</span></div>
+        </div>
+        <div class="mock-list">
+          <div class="mock-row"><span class="mock-word">全本地模式（默认）</span><span class="mock-rank">distil-small.en · int8</span><span class="mock-chip ok">免费离线 · 零拒答</span></div>
+          <div class="mock-row"><span class="mock-word">云端模式（可选）</span><span class="mock-rank">mimo-v2.5-asr · ¥0.08/10min</span><span class="mock-chip dim">拒答句自动由本地补齐</span></div>
+        </div>
+      </div>`,
+    },
+    subs: {
+      title: "紧凑 1–2 行字幕与智能遮挡板，不挡画面",
+      body: "客户端按句号、逗号与连词智能切分超长字幕，彻底告别占满半屏的三行大字。画面原本印着硬字幕的视频，按 P 呼出磨砂遮挡板盖住原字，位置和大小按 UP 主或 YouTube 频道自动记住。",
+      meta: "<span><strong>2 档</strong> 精简 55% / 详细 30%</span><span><strong>按频道</strong> 自动记忆遮挡板</span>",
+      preview: `<div class="mock-list">
+        <div class="mock-row"><span class="mock-word">长句自动切分</span><span class="mock-rank">＞78 字符按语义边界拆分</span><span class="mock-chip ok">始终保持 1–2 行</span></div>
+        <div class="mock-row"><span class="mock-word">精简密度（默认）</span><span class="mock-rank">预计不认识概率 ≥ 55% 才注释</span><span class="mock-chip gloss">清爽无干扰</span></div>
+        <div class="mock-row"><span class="mock-word">原字幕遮挡板</span><span class="mock-rank">按 P 开关 · 拖边缘调大小</span><span class="mock-chip dim">自动按频道记忆</span></div>
+      </div>`,
+    },
+  };
+
+  function renderLoop(key) {
+    const it = LOOPS[key] || LOOPS.lexicon;
+    $("#loopCopy").innerHTML = `<h3>${it.title}</h3><p>${it.body}</p><div class="loop-meta">${it.meta}</div>`;
+    $("#loopPreview").innerHTML = it.preview;
+  }
+  document.querySelectorAll(".pill-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".pill-btn").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+      renderLoop(btn.dataset.loop);
+    });
+  });
+  renderLoop("lexicon");
 })();
 </script>
 </body>
