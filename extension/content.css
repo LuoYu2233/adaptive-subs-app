@@ -9,13 +9,15 @@
 .asubs-box {
   position: absolute; left: 50%; bottom: max(58px, 12%); transform: translateX(-50%);
   max-width: 92%; width: max-content; box-sizing: border-box;
-  padding: 0.12em 0.75em 0.18em; border-radius: 0.45em;
+  padding: 0.14em 0.72em 0.18em; border-radius: 0.45em;
   background: rgba(6, 8, 12, 0.74); color: #fff; text-align: center;
   font-size: var(--asubs-size); font-weight: 500; letter-spacing: 0.005em;
 }
+.asubs-box.asubs-box-over { padding-top: 0.34em; }
 .asubs-box[hidden], .asubs-pill[hidden], .asubs-zh[hidden] { display: none !important; }
-.asubs-line { line-height: 1.5; text-wrap: balance; }
-.asubs-line.asubs-has-over { line-height: 2.05; }      /* room for the gloss above the word */
+.asubs-line { line-height: 1.42; text-wrap: balance; }
+.asubs-line.asubs-has-over { line-height: 1.78; }      /* compact room for the gloss above the word */
+.asubs-line.asubs-compact { font-size: 0.88em; }       /* keep long lines cleanly within 1-2 rows */
 .asubs-zh {
   font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   font-size: 0.72em; color: #d5dbe3; padding-bottom: 0.25em; line-height: 1.4;
@@ -23,7 +25,7 @@
 .asubs-g { position: relative; display: inline-block; }
 .asubs-w { background: var(--asubs-gloss-soft); border-radius: 5px; padding: 0 3px; }
 .asubs-gz {
-  position: absolute; left: 50%; bottom: 84%; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: 88%; transform: translateX(-50%);
   font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   font-size: 0.56em; line-height: 1; color: var(--asubs-gloss); white-space: nowrap; font-weight: 500;
 }

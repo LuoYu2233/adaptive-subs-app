@@ -390,8 +390,9 @@ def start_asr(job: Job) -> dict:
     while it arrives (asr.stream_audio + StreamSegmenter). Lines and their tasks are added to the job
     as they are cut, so recognition starts within seconds even for a two-hour video.
     Returns once the first lines exist (or the audio is done / failed)."""
-    if not ASR.configured():
-        raise ASR.AudioError("本地服务器没有配置 MIMO_API_KEY（.env），无法语音识别")
+    asr_ok, _ = asr_ready()
+    if not asr_ok:
+        raise ASR.AudioError("没有可用的语音识别引擎：请安装本地模型或在「程序设置」里填写小米 MiMo API key")
     job.cues, job.texts, job.cands, job.has_text, job.pieces = [], [], [], [], []
     job.feeding = True
     job.audio_error = None
@@ -486,11 +487,42 @@ def add_asr_lines(job: Job, pieces: list, final: bool = False):
         job.cond.notify_all()
 
 
+def asr_mode() -> str:
+    """Preferred ASR mode ('local' | 'cloud'): explicit ASR_MODE env, else cloud if MiMo key set, else local."""
+    m = os.environ.get("ASR_MODE", "").strip().lower()
+    if m in ("local", "cloud"):
+        return m
+    if ASR.configured():
+        return "cloud"
+    return "local" if LOCAL_ASR.available() else "cloud"
+
+
+def asr_ready() -> tuple[bool, str]:
+    """Return (can_run_asr, effective_mode) across local distil-small.en and cloud MiMo."""
+    pref = asr_mode()
+    if pref == "local":
+        if LOCAL_ASR.available():
+            return True, "local"
+        if ASR.configured():
+            return True, "cloud"
+        return False, "local"
+    if ASR.configured():
+        return True, "cloud"
+    if LOCAL_ASR.available():
+        return True, "local"
+    return False, "cloud"
+
+
 def run_asr(job: Job, i: int):
     text, err = "", None
     before, after = ASR.pads(job.pieces, i)
+    _, eff_mode = asr_ready()
     try:
-        text = ASR.transcribe(job.seg.view(), *job.pieces[i], job.asr_usage, before, after)
+        if eff_mode == "local":
+            raw = LOCAL_ASR.transcribe(job.seg.view(), *job.pieces[i], before, after)
+            text = ASR.fix_i(ASR.strip_tags(raw))
+        else:
+            text = ASR.transcribe(job.seg.view(), *job.pieces[i], job.asr_usage, before, after)
     except ASR.ContentRefused:
         # MiMo's content filter refused the line (swearing, "kill", "naked" ...): recognise it on this computer
         text = local_fallback(job.seg.view(), job.pieces[i], before, after, f"{job.vid} #{i}")
@@ -686,16 +718,17 @@ def run_annotation(job: Job, ids: list[int], effort: str):
     payload = []
     for i in ids:
         it = A.context_item(job.texts, i)
-        it["candidates"] = [{"word": c["word"], "rank": c["rank"]} for c in job.cands[i]]
+        it["candidates"] = [c["word"] for c in job.cands[i]]
         payload.append(it)
-    data = A.call_json(client(), P.model(), effort, A.ANNOTATE_PROMPT, payload, usage=job.usage)
+    data = A.call_json(client(), P.model(), effort, A.ANNOTATE_PROMPT,
+                       {"video_title": getattr(job, "title", "") or "", "lines": payload}, usage=job.usage)
     by_id = {}
     for it in data.get("items", []):
         try:
             by_id[int(it["id"])] = it.get("notes", [])
         except (KeyError, TypeError, ValueError):
             pass
-    # second chance for rare words the model skipped (misspellings, everyday words it underrated)
+    # second chance for rarer words the model skipped (misspellings, everyday words it underrated)
     placed = {i: A.place_notes(job.texts[i], by_id.get(i, [])) for i in ids}
     missing = A.missing_candidates(job.texts, ids, job.cands, placed)
     if missing:
@@ -705,15 +738,9 @@ def run_annotation(job: Job, ids: list[int], effort: str):
     chunk = [{"i": i, "text": job.texts[i], "notes": placed[i]} for i in ids]
     with NLP_LOCK:
         A.add_keys(chunk)
-    A.blend_word_levels(chunk)
+    A.assign_difficulty(chunk)
     with job.cond:
         for c in chunk:
-            for n in c["notes"]:
-                k = (n["key"], n["kind"])
-                if k in job.first:
-                    n["zh"], n["lv"] = job.first[k]["zh"], job.first[k]["lv"]
-                else:
-                    job.first[k] = n
             job.ann[c["i"]] = c["notes"]
         if job.first_ann_at is None:
             job.first_ann_at = time.time()
@@ -752,9 +779,8 @@ def run_translation(job: Job, t: dict):
 def finalize(job: Job):
     cues = [{"s": c["s"], "e": c["e"], "text": c["text"], "zh": job.zh.get(i, ""), "notes": job.ann.get(i, [])}
             for i, c in enumerate(job.cues) if c["text"]]
-    A.unify_glosses(cues)   # final pass in video order
     data = {"video": {"id": job.vid, "title": job.title, "duration": job.duration or (cues[-1]["e"] if cues else 0)},
-            "generated": time.strftime("%Y-%m-%d"), "model": P.model(),
+            "generated": time.strftime("%Y-%m-%d"), "model": P.model(), "schema": 2,
             "usage": {**job.usage, "total": A.usage_total(job.usage), **({"asr": job.asr_usage} if job.asr_usage else {})},
             "source": "asr" if job.asr_url else (job.sub or {}).get("source", ""), "cues": cues}
     job.save_dir.mkdir(parents=True, exist_ok=True)
@@ -771,6 +797,8 @@ def finalize(job: Job):
         sec = job.asr_usage.get("asr_seconds", 0)
         print(f"[{job.vid}] speech recognition: {job.asr_usage.get('asr_calls', 0)} requests, "
               f"{sec / 60:.1f} min billed (about ¥{ASR.cost_cny(sec):.2f})")
+    elif job.asr_url:
+        print(f"[{job.vid}] speech recognition: local ({LOCAL_ASR.model_name() or 'whisper'}), free")
     job.seg = None                 # free the audio samples
     job.emit("done", {"file": f"{job.vid}.json", "seconds": round(secs), "usage": data["usage"]})
 
@@ -830,7 +858,7 @@ STATIC_PAGES = {"/": "player.html", "/player.html": "player.html", "/setup": "se
 LAST_EXT = 0.0            # when the browser extension last talked to us (shown in the control panel)
 STARTED = time.time()
 LOCAL_HOST_RE = re.compile(r"(127\.0\.0\.1|localhost|\[::1\])(:\d+)?")
-CONFIG_KEYS = ("ANNOTATION_PROVIDER", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "MIMO_API_KEY")
+CONFIG_KEYS = ("ANNOTATION_PROVIDER", "ASR_MODE", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "MIMO_API_KEY")
 
 
 def save_config(updates: dict):
@@ -863,9 +891,13 @@ def key_hint(name: str) -> str:
 
 
 def extension_dir() -> Path:
-    """The browser extension folder: next to the program in the release zip, or in the source folder."""
+    """The browser extension folder: sibling of exe (Inno Setup) or parent (release zip), or source folder."""
     if FROZEN:
-        return Path(sys.executable).resolve().parent.parent / "浏览器插件"
+        exe_dir = Path(sys.executable).resolve().parent
+        for cand in (exe_dir / "浏览器插件", exe_dir.parent / "浏览器插件"):
+            if cand.exists():
+                return cand
+        return exe_dir.parent / "浏览器插件"
     return Path(__file__).resolve().parent.parent / "extension"
 
 
@@ -909,12 +941,14 @@ def app_status(port: int) -> dict:
                         "asr": bool(j.asr_url), "feeding": j.feeding, "started": j.started})
     running.sort(key=lambda x: -x["started"])
     prof = PROFILE.payload()
+    asr_ok, eff_asr = asr_ready()
     return {
         "port": port, "uptime": int(time.time() - STARTED),
         "provider": P.PROVIDERS[P.current()]["name"], "model": P.model(), "key": P.has_key(),
-        "asr": ASR.configured(), "local_asr": LOCAL_ASR.available(),
+        "asr": asr_ok, "asr_cloud": ASR.configured(), "asr_mode": eff_asr, "asr_pref": asr_mode(),
+        "local_asr": LOCAL_ASR.available(), "local_asr_model": LOCAL_ASR.model_name(),
         "ext_seen": int(time.time() - LAST_EXT) if LAST_EXT else None,
-        "profile": {k: prof[k] for k in ("setup", "level", "test", "lists")} | {"known": prof["stats"]["known"],
+        "profile": {k: prof[k] for k in ("setup", "level", "test", "lists", "irt")} | {"known": prof["stats"]["known"],
                     "marked": prof["stats"]["marked_known"] + prof["stats"]["marked_unknown"]},
         "jobs": running, "recent": recent_videos(),
         "log": applog.tail(60), "home": str(HOME), "extension_dir": str(extension_dir()),
@@ -981,7 +1015,8 @@ class Handler(SimpleHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         if u.path == "/api/health":
             self.note_extension()
-            return self.send_json({"ok": True, "ext": 2, "asr": ASR.configured(), "provider": P.current(),
+            asr_ok, eff_asr = asr_ready()
+            return self.send_json({"ok": True, "ext": 4, "asr": asr_ok, "asr_mode": eff_asr, "provider": P.current(),
                                    "provider_name": P.PROVIDERS[P.current()]["name"], "model": P.model(),
                                    "key": P.has_key(), "setup": "/setup", "profile": "/profile"})
         if u.path == "/api/profile":
@@ -989,7 +1024,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             p = PROFILE.payload()
             if q.get("summary"):        # cheap check the extension polls: has anything changed?
-                return self.send_json({k: p[k] for k in ("rev", "setup", "level", "prior", "test", "lists", "stats")})
+                return self.send_json({k: p[k] for k in ("rev", "version", "setup", "level", "prior", "irt", "calib", "test", "lists", "stats")})
             return self.send_json(p)
         if u.path == "/api/status":
             if not self.ext_ok():
@@ -1002,11 +1037,16 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/settings":
             if not self.ext_ok():
                 return
+            _, eff_asr = asr_ready()
             return self.send_json({
                 "provider": P.current(), "config_file": str(CONFIG),
                 "providers": [{"id": k, "name": v["name"], "model": v["model"], "note": v["note"], "price": v["price"],
                                "key_hint": key_hint(v["key"])} for k, v in P.PROVIDERS.items()],
-                "asr": {"model": os.environ.get("ASR_MODEL", "mimo-v2.5-asr"), "key_hint": key_hint("MIMO_API_KEY")},
+                "asr": {
+                    "mode": asr_mode(), "effective": eff_asr,
+                    "local_available": LOCAL_ASR.available(), "local_model": LOCAL_ASR.model_name(),
+                    "model": os.environ.get("ASR_MODEL", "mimo-v2.5-asr"), "key_hint": key_hint("MIMO_API_KEY"),
+                },
             })
         if u.path == "/api/open":
             vid = parse_video_id(q.get("url", ""))
@@ -1074,7 +1114,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not self.local_only():
             return
         path = urlparse(self.path).path
-        if path not in ("/api/ext/open", "/api/settings", "/api/settings/test", "/api/profile", "/api/mark", "/api/explain",
+        if path not in ("/api/ext/open", "/api/settings", "/api/settings/test", "/api/profile", "/api/mark", "/api/watch", "/api/explain",
                         "/api/open-folder", "/api/quit"):
             return self.send_json({"error": "not found"}, 404)
         if not self.ext_ok():
@@ -1104,8 +1144,18 @@ class Handler(SimpleHTTPRequestHandler):
             threading.Timer(0.3, lambda: os._exit(0)).start()
             return self.send_json({"ok": True})
         if path == "/api/mark":
-            err = PROFILE.mark(body.get("key"), body.get("state"))
-            return self.send_json({"error": err}, 400) if err else self.send_json({"ok": True, "rev": PROFILE.payload()["rev"]})
+            meta = {k: body[k] for k in ("kind", "b", "a", "shown", "zh") if k in body}
+            err = PROFILE.mark(body.get("key"), body.get("state"), meta=meta or None)
+            if err:
+                return self.send_json({"error": err}, 400)
+            pl = PROFILE.payload()
+            return self.send_json({"ok": True, "rev": pl["rev"], "irt": pl["irt"], "calib": pl["calib"]})
+        if path == "/api/watch":
+            err = PROFILE.record_watch(body)
+            if err:
+                return self.send_json({"error": err}, 400)
+            pl = PROFILE.payload()
+            return self.send_json({"ok": True, "rev": pl["rev"], "irt": pl["irt"], "calib": pl["calib"], "temp_unknown": pl["temp_unknown"]})
         if path == "/api/settings":
             return self.save_settings(body)
         if path == "/api/settings/test":
@@ -1122,6 +1172,37 @@ class Handler(SimpleHTTPRequestHandler):
         if youtube and not saved.exists() and (EXT_DATA / f"yt_{vid}_asr.json").exists():
             vid = f"yt_{vid}_asr"
             saved = EXT_DATA / f"{vid}.json"
+        if body.get("force"):
+            # Re-annotate an existing video (reuses existing subtitle/ASR text so ASR isn't paid twice)
+            if not P.has_key():
+                return self.send_json({"error": key_missing_msg()}, 400)
+            reuse_sub = None
+            save_dir = DATA if (youtube and not vid.endswith("_asr")) else EXT_DATA
+            if saved.exists():
+                try:
+                    old = json.loads(saved.read_text(encoding="utf-8"))
+                    old_cues = [{"s": c["s"], "e": c["e"], "text": c["text"]}
+                                for c in (old.get("cues") or []) if c.get("text")]
+                    if old_cues:
+                        vmeta = old.get("video") or {}
+                        reuse_sub = {
+                            "title": vmeta.get("title") or str(body.get("title") or vid)[:200],
+                            "duration": vmeta.get("duration") or float(body.get("duration") or 0),
+                            "source": old.get("source") or ("asr" if vid.endswith("_asr") else "manual"),
+                            "cues": old_cues,
+                        }
+                except (OSError, ValueError):
+                    pass
+                saved.unlink(missing_ok=True)
+            with JOBS_LOCK:
+                old_job = JOBS.pop(vid, None)
+                if old_job:
+                    old_job.aborted = True
+            if reuse_sub:
+                print(f"[{vid}] regenerating annotations ({len(reuse_sub['cues'])} lines, source={reuse_sub['source']})")
+                get_job(vid, start=True, sub=reuse_sub, save_dir=save_dir)
+                return self.send_json({"id": vid, "cached": False})
+            # Fall through if no saved file existed (normal fresh open)
         if saved.exists():          # done before: send the whole result at once
             data = json.loads(saved.read_text(encoding="utf-8"))
             tags = tag_only_lines(data)
@@ -1153,9 +1234,10 @@ class Handler(SimpleHTTPRequestHandler):
             job = get_job(vid, start=False)
             if job and job.state == "running":
                 return self.send_json({"id": vid, "cached": False, "running": True})
-            if body.get("source") == "asr" and not ASR.configured():
+            asr_ok, eff_asr = asr_ready()
+            if body.get("source") == "asr" and not asr_ok:
                 return self.send_json({"error": "noasr"})
-            return self.send_json({"id": vid, "cached": False})
+            return self.send_json({"id": vid, "cached": False, "asr_mode": eff_asr})
         if youtube:
             with YT_SUBS_LOCK:
                 sub = YT_SUBS.pop(vid, None)
@@ -1175,8 +1257,10 @@ class Handler(SimpleHTTPRequestHandler):
                 url = f"https://www.youtube.com/watch?v={yt}"
             else:
                 return self.send_json({"error": "bad video"}, 400)
-            if not ASR.configured():
-                return self.send_json({"error": "还没有填写小米 MiMo 的 API key（语音识别用）：在插件弹窗里点「程序设置」填写"}, 400)
+            asr_ok, eff_asr = asr_ready()
+            if not asr_ok:
+                return self.send_json({"error": "没有可用的语音识别引擎：请安装本地模型或在「程序设置」里填写小米 MiMo API key"}, 400)
+            print(f"[{vid}] starting ASR ({eff_asr}: {LOCAL_ASR.model_name() if eff_asr == 'local' else os.environ.get('ASR_MODEL', 'mimo-v2.5-asr')})")
             get_job(vid, start=True, sub={"title": title, "duration": duration, "source": "asr", "cues": []},
                     save_dir=EXT_DATA, asr_url=url)
             return self.send_json({"id": vid, "cached": False})
@@ -1238,6 +1322,11 @@ class Handler(SimpleHTTPRequestHandler):
             if prov not in P.PROVIDERS:
                 return self.send_json({"error": "未知的注释模型"}, 400)
             updates["ANNOTATION_PROVIDER"] = prov
+        amode = str(body.get("asr_mode", "")).strip().lower()
+        if amode:
+            if amode not in ("local", "cloud"):
+                return self.send_json({"error": "未知的语音识别模式"}, 400)
+            updates["ASR_MODE"] = amode
         keys = body.get("keys") if isinstance(body.get("keys"), dict) else {}
         for pid, val in keys.items():
             if pid not in P.PROVIDERS or not isinstance(val, str):
@@ -1252,9 +1341,10 @@ class Handler(SimpleHTTPRequestHandler):
             else:
                 return self.send_json({"error": f"{P.PROVIDERS[pid]['name']} 的 key 格式不对（不能有空格或中文）"}, 400)
         save_config(updates)
-        print(f"  settings saved: annotation model = {P.model()}, keys: "
+        _, eff_asr = asr_ready()
+        print(f"  settings saved: annotation model = {P.model()}, asr = {eff_asr} (pref={asr_mode()}), keys: "
               + ", ".join(f"{k}={'yes' if P.has_key(k) else 'no'}" for k in P.PROVIDERS))
-        return self.send_json({"ok": True, "provider": P.current()})
+        return self.send_json({"ok": True, "provider": P.current(), "asr_mode": eff_asr, "asr_pref": asr_mode()})
 
     def test_settings(self):
         """Check each saved key with a free request (list models)."""
@@ -1340,17 +1430,19 @@ def main():
     if httpd is None:
         sys.exit(f"No free port between {args.port} and {args.port + 19}.")
 
-    # warm up spaCy + the frequency list in the background, so the first video starts faster
+    # warm up spaCy + the difficulty table in the background, so the first video starts faster
     def warm():
         with NLP_LOCK:
             A.nlp()
-        A.load_ranks()
+        A.load_difficulty()
     threading.Thread(target=warm, daemon=True).start()
 
     key = "yes" if P.has_key() else "NO"
-    asr = "yes" if ASR.configured() else "NO"
+    asr_ok, eff_asr = asr_ready()
+    asr_desc = (f"local ({LOCAL_ASR.model_name()})" if eff_asr == "local" and asr_ok else
+                f"cloud (MiMo)" if eff_asr == "cloud" and asr_ok else "NO")
     print(f"\n  Adaptive Subs: http://{args.host}:{port}/player.html")
-    print(f"  annotation model: {P.PROVIDERS[P.current()]['name']} ({P.model()}), key: {key} | speech recognition key: {asr}")
+    print(f"  annotation model: {P.PROVIDERS[P.current()]['name']} ({P.model()}), key: {key} | speech recognition: {asr_desc}")
     print(f"  settings: http://{args.host}:{port}/setup   (saved in {CONFIG})\n")
     open_browser(port)
     if args.gui and os.environ.get("ASUBS_HEADLESS"):

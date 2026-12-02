@@ -75,10 +75,29 @@
   .mcq-opts { display: flex; flex-wrap: wrap; gap: 6px; }
   .mcq-opts button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 8px; padding: 5px 12px; cursor: pointer; }
   .mcq-opts button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #1b1300; font-weight: 700; }
+  /* 3PL-CAT card */
+  .cat-phase { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-right: 8px; }
+  .cat-card { border: 1px solid var(--line); border-radius: 12px; padding: 20px 18px 18px; text-align: center; background: var(--bg); }
+  .cat-word { font-size: 28px; font-weight: 800; letter-spacing: .01em; line-height: 1.25; }
+  .cat-pos { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 600; color: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; vertical-align: middle; }
+  .cat-ex { color: var(--ink-2); font-size: 15px; font-style: italic; margin: 8px 0 18px; }
+  .cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 520px; margin: 0 auto; }
+  .cat-opt { display: flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-size: 15px; font-weight: 500;
+    border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--card); color: var(--ink); cursor: pointer; transition: border-color .12s, background .12s; }
+  .cat-opt:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .cat-opt.picked { border-color: var(--accent); background: var(--accent); color: #1b1300; font-weight: 700; }
+  .cat-opt .kbd { font-size: 11px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; line-height: 1.5; }
+  .cat-opt.picked .kbd { border-color: rgba(27,19,0,.3); color: #1b1300; }
+  .cat-skip { margin-top: 12px; font: inherit; font-size: 14px; color: var(--ink-2); background: none; border: 1.5px dashed var(--line);
+    border-radius: 10px; padding: 8px 26px; cursor: pointer; transition: border-color .12s, color .12s; }
+  .cat-skip:hover { border-color: var(--accent); color: var(--ink); }
+  .cat-skip.picked { border-style: solid; border-color: var(--ink-2); background: var(--line); color: var(--ink); font-weight: 600; }
+  .cat-hint { font-size: 12px; color: var(--ink-2); margin-top: 10px; }
   .bands { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; height: 90px; align-items: end; margin-top: 14px; }
   .band { background: var(--line); border-radius: 6px 6px 2px 2px; height: 100%; display: flex; align-items: end; }
   .band-bar { width: 100%; background: var(--bar); border-radius: 6px 6px 2px 2px; }
   .band-labels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; font-size: 11px; color: var(--ink-2); text-align: center; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  @media (max-width: 520px) { .cat-grid { grid-template-columns: 1fr; } }
 
   /* marks */
   .marks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -111,14 +130,14 @@
   <div class="topbar"><img class="mark" src="/assets/icon-256.png" alt=""><div class="name">Adaptive Subs</div>
     <a class="back" href="/app" id="backToApp" hidden>← 返回控制台</a></div>
   <h1>我的英语画像</h1>
-  <p class="lead">告诉 Adaptive Subs 你的英语背景，再做一次词汇测试。字幕会据此判断哪些词你已经认识、不再注释。<br>
-  看视频时点任意单词，可以随时标「我认识」或「我不认识」，画像会越用越准。</p>
+  <p class="lead">告诉 Adaptive Subs 你的英语背景，再做一次 3 分钟自适应词汇测试。系统会用统一难度表实时计算每个词和短语的「不认识概率」。<br>
+  看视频时点任意单词或短语，可随时标「我认识」或「我不认识」。</p>
 
   <section id="summary" hidden></section>
 
   <section id="s1">
     <h2><span class="step">1</span>你现在是</h2>
-    <p class="sub">没填考试成绩时，用它推测你学过哪些词表。</p>
+    <p class="sub">没填考试成绩时，用来给测试定一个合理的起始难度。</p>
     <div class="chips" id="identity"></div>
     <label class="k" for="field">专业或行业（可选）</label>
     <input type="text" id="field" list="fields" maxlength="40" placeholder="例如：计算机、医学、金融">
@@ -131,7 +150,7 @@
 
   <section id="s2">
     <h2><span class="step">2</span>考过的英语考试</h2>
-    <p class="sub">填你考过的（填最高的一次），没考过的空着。成绩决定哪些考试词表直接算作"已认识"。</p>
+    <p class="sub">填你考过的（填最高的一次），没考过的空着。成绩只用来确定测试起跑线，不会直接把整个考纲词表划成熟词。</p>
     <div class="exams" id="exams"></div>
     <div class="actions">
       <button class="btn primary" id="saveProfile" type="button">保存，下一步：词汇测试</button>

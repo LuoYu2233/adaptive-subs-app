@@ -1,10 +1,15 @@
-"""Build the Windows package for testers: program + browser extension + instructions, as one zip.
+"""Build the Windows release artifacts: installer (.exe) + portable zip + standalone extension zip.
 
-    .venv/Scripts/python packaging/build.py    # -> release/AdaptiveSubs-Windows.zip
+    .venv/Scripts/python packaging/build.py
+      -> release/AdaptiveSubs-Windows.zip     (portable folder: 程序 + 浏览器插件 + 使用说明)
+      -> release/AdaptiveSubs-Extension.zip   (clean extension zip for Edge/Chrome stores & manual load)
+      -> release/AdaptiveSubs-Setup.exe       (Inno Setup per-user installer, if ISCC.exe is installed)
 
 Needs (once): .venv/Scripts/python -m pip install pyinstaller
-The program holds no API keys: each tester enters their own on its settings page.
+The program holds no API keys: each user enters their own on its settings page.
 """
+import json
+import os
 import shutil
 import subprocess
 import sys
@@ -34,7 +39,8 @@ GUIDE = """Adaptive Subs（测试版）使用说明
        DeepSeek：https://platform.deepseek.com/api_keys
        小米 MiMo：https://platform.xiaomimimo.com
        OpenAI：https://platform.openai.com/api-keys （国内需要海外网络和付款方式）
-   - 语音识别（可选）：填小米 MiMo 的 key。只有在视频没有英文字幕时才用得到。
+   - 语音识别：已内置免费离线的全本地英语识别模型（distil-small.en），开箱即用；
+     也可在设置里切换为云端小米 MiMo（10 分钟约 ¥0.08，专名与重口音更准）。只有在视频没有英文字幕时才用得到。
    - 点「保存并测试」，看到"连接正常"就好了。
 4. 安装浏览器插件（Chrome 或 Edge）：
    - 地址栏打开 chrome://extensions （Edge 是 edge://extensions）
@@ -60,7 +66,7 @@ GUIDE = """Adaptive Subs（测试版）使用说明
 三、费用
 用的是你自己的 API key，按用量付费，大约：
   - 注释：每 10 分钟视频 ¥0.1–0.3（看选的模型）
-  - 语音识别：每 10 分钟 ¥0.1（只有点了「语音识别」才会用）
+  - 语音识别：默认全本地模型免费离线；若切换为云端小米 MiMo，每 10 分钟约 ¥0.08（只有点了「语音识别」才会用）
 生成过的视频会保存下来，再看不花钱。
 
 四、隐私
@@ -89,15 +95,18 @@ def main():
             __import__(mod)
         except ImportError:
             sys.exit(f"缺少 {mod}：先运行 .venv/Scripts/python -m pip install pyinstaller av faster-whisper")
-    model = APP / "models" / "faster-whisper-base.en"
-    # local speech model, bundled (Hugging Face is often blocked in China). The release uses an int8 copy
-    # (76 MB instead of 145 MB, same results), made once with:
-    #   ct2-transformers-converter --model openai/whisper-base.en --output_dir models/faster-whisper-base.en
-    #       --quantization int8 --copy_files tokenizer.json preprocessor_config.json
-    # (needs: pip install ctranslate2 transformers torch). Without it, the fp16 copy is downloaded here.
+    model = APP / "models" / "faster-distil-whisper-small.en"
+    # local speech model, bundled (Hugging Face is often blocked in China):
+    # Systran/faster-distil-whisper-small.en (CTranslate2) handles both full local ASR and cloud refusal fallback.
+    # Quantized on disk to int8 (~169 MB instead of ~335 MB, ~3x faster CPU load, same runtime int8 precision).
     if not (model / "model.bin").exists():
         from huggingface_hub import snapshot_download
-        snapshot_download("Systran/faster-whisper-base.en", local_dir=str(model), allow_patterns=["*.bin", "*.json", "*.txt"])
+        snapshot_download("Systran/faster-distil-whisper-small.en", local_dir=str(model), allow_patterns=["*.bin", "*.json", "*.txt"])
+    sys.path.insert(0, str(ROOT / "tools"))
+    from quantize_whisper_int8 import quantize_dir
+    before_mb, after_mb = quantize_dir(model, "int8")
+    if after_mb < before_mb:
+        print(f"  quantized {model.name} to int8: {before_mb:.1f} MB -> {after_mb:.1f} MB")
     if not (APP / "data" / "ranks_en.txt").exists():
         from wordfreq import top_n_list
         (APP / "data" / "ranks_en.txt").write_text("\n".join(top_n_list("en", 100_000)), encoding="utf-8")
@@ -120,7 +129,35 @@ def main():
         for f in sorted(out.rglob("*")):
             z.write(f, Path(NAME) / f.relative_to(out))
     size = zpath.stat().st_size / 1e6
-    print(f"\n  done: {zpath}  ({size:.0f} MB)")
+    print(f"\n  done: {zpath}  ({size:.1f} MB)")
+
+    # Standalone extension zip (manifest.json at zip root — ready for Edge/Chrome stores & manual install)
+    ext_zip = RELEASE / "AdaptiveSubs-Extension.zip"
+    ext_zip.unlink(missing_ok=True)
+    ext_src = out / "浏览器插件"
+    with zipfile.ZipFile(ext_zip, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for f in sorted(ext_src.rglob("*")):
+            if f.is_file():
+                z.write(f, f.relative_to(ext_src))
+    print(f"  done: {ext_zip}  ({ext_zip.stat().st_size / 1e3:.1f} KB)")
+
+    # Standard per-user Windows installer via Inno Setup 6 (no admin UAC prompt)
+    version = json.loads((ROOT / "extension" / "manifest.json").read_text(encoding="utf-8")).get("version", "0.4.0")
+    iscc_candidates = [
+        shutil.which("ISCC"),
+        os.path.expandvars(r"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"),
+        r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+        r"C:\Program Files\Inno Setup 6\ISCC.exe",
+    ]
+    iscc = next((p for p in iscc_candidates if p and Path(p).is_file()), None)
+    iss = ROOT / "packaging" / "AdaptiveSubs.iss"
+    if iscc and iss.exists():
+        print(f"  building installer with Inno Setup ({version})…")
+        subprocess.run([iscc, "/Q", f"/DMyAppVersion={version}", str(iss)], check=True, cwd=ROOT)
+        setup_exe = RELEASE / "AdaptiveSubs-Setup.exe"
+        print(f"  done: {setup_exe}  ({setup_exe.stat().st_size / 1e6:.1f} MB)")
+    else:
+        print("  skipped AdaptiveSubs-Setup.exe (Inno Setup 6 ISCC.exe not found)")
 
 
 if __name__ == "__main__":

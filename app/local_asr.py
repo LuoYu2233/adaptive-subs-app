@@ -20,18 +20,29 @@ from pathlib import Path
 import numpy as np
 
 SR = 16000
-MODEL_NAME = "faster-whisper-base.en"
+MODEL_CANDIDATES = ("faster-distil-whisper-small.en", "faster-whisper-base.en")
+MODEL_NAME = MODEL_CANDIDATES[0]
 IDLE_UNLOAD = 300            # seconds without use before the model is freed
 
 _lock = threading.Lock()       # one recognition at a time (the model uses several threads itself)
 _model = None
+_loaded_name = ""
 _last_used = 0.0
 _timer: threading.Timer | None = None
 
 
 def model_dir() -> Path:
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))      # packaged program: inside the bundle
+    for name in MODEL_CANDIDATES:
+        d = base / "models" / name
+        if (d / "model.bin").exists():
+            return d
     return base / "models" / MODEL_NAME
+
+
+def model_name() -> str:
+    d = model_dir()
+    return d.name if (d / "model.bin").exists() else ""
 
 
 def available() -> bool:
@@ -49,12 +60,14 @@ def _threads() -> int:
 
 
 def _get_model():
-    global _model
+    global _model, _loaded_name
     if _model is None:
         from faster_whisper import WhisperModel
+        d = model_dir()
         t = time.time()
-        _model = WhisperModel(str(model_dir()), device="cpu", compute_type="int8", cpu_threads=_threads())
-        print(f"  local speech model loaded ({MODEL_NAME}, {_threads()} threads) in {time.time() - t:.1f}s")
+        _model = WhisperModel(str(d), device="cpu", compute_type="int8", cpu_threads=_threads())
+        _loaded_name = d.name
+        print(f"  local speech model loaded ({_loaded_name}, {_threads()} threads) in {time.time() - t:.1f}s")
     return _model
 
 

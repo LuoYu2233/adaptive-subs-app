@@ -8,9 +8,11 @@ APP = os.path.abspath(os.path.join(SPECPATH, "..", "app"))     # every source pa
 datas = [
     (os.path.join(APP, "web"), "web"),                       # control panel, settings, profile, player + assets
     (os.path.join(APP, "data", "vocab_test.json"), "data"),
+    (os.path.join(APP, "data", "vocab_test_cat.json"), "data"),
+    (os.path.join(APP, "data", "word_difficulty.json"), "data"),
     (os.path.join(APP, "data", "exam_words.json"), "data"),  # exam word lists + short meanings (ECDICT, MIT License)
     (os.path.join(APP, "data", "ranks_en.txt"), "data"),     # English word ranks (replaces wordfreq's 58 MB of all languages)
-    (os.path.join(APP, "models", "faster-whisper-base.en"), "models/faster-whisper-base.en"),   # local speech model
+    (os.path.join(APP, "models", "faster-distil-whisper-small.en"), "models/faster-distil-whisper-small.en"),   # local speech model
 ]
 datas += collect_data_files("en_core_web_sm")
 datas += copy_metadata("en_core_web_sm") + copy_metadata("spacy") + copy_metadata("thinc")

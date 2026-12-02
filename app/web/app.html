@@ -517,32 +517,37 @@
     const seen = s.ext_seen;
     status(2, seen != null ? "ok" : "idle", seen == null ? "还没连接过。装好后打开一个 B 站或 YouTube 视频，这里会变成已连接" : `已连接，最近一次联系是${ago(seen)}`);
     const p = s.profile;
-    status(3, p.setup ? "ok" : "idle", p.setup ? `约 ${fmt(p.level)} 词，熟词库 ${fmt(p.known)} 词${p.test ? "" : "，还没做词汇测试"}`
-      : "还没建立。做个 3 分钟的词汇测试，注释会准很多");
+    const phrShort = p.irt && p.irt.phrase_tier ? p.irt.phrase_tier.split("（")[0] : "";
+    status(3, p.setup ? "ok" : "idle", p.setup ? `约 ${fmt(p.level)} 词${phrShort ? `，短语：${phrShort}` : ""}${p.test ? "" : "（还没做自适应测试）"}`
+      : "还没建立。做个 3 分钟四选一自适应测试，注释会准很多");
     $("#b3").textContent = p.setup ? "打开" : "开始";
     $("#b3").className = p.setup ? "btn" : "btn primary";
-    status(4, s.asr ? "ok" : "idle", (s.asr ? "小米 MiMo，没有英文字幕的视频也能用" : "没设置，只影响没有英文字幕的视频") +
-      (s.local_asr ? "；接口拒绝的句子由本机模型补上" : ""));
+    const asrDesc = s.asr
+      ? (s.asr_mode === "local"
+          ? `全本地免费（${s.local_asr_model || "distil-small.en"}），无需 API key，离线零费用`
+          : `云端小米 MiMo，没有英文字幕的视频也能用${s.local_asr ? "；拒答句子由本机模型补齐" : ""}`)
+      : "未就绪，只影响没有英文字幕的视频";
+    status(4, s.asr ? "ok" : "idle", asrDesc);
     const todo = [!s.key, seen == null, !p.setup].filter(Boolean).length;
     $("#readyNote").textContent = todo ? `还有 ${todo} 项没完成` : "都准备好了";
 
     // vocabulary (number counts up; bars grow when drawn)
-    const bands = (p.test && p.test.bands) || [];
+    const bands = (p.test && p.test.bands) || (p.irt && p.irt.bands) || [];
     const labels = ["1k", "2k", "3k", "4.5k", "6k", "8k", "11k", "15k", "20k"];
-    const sig = JSON.stringify([p.setup, p.test && p.test.date, bands, p.known, p.marked]);
+    const sig = JSON.stringify([p.setup, p.test && p.test.date, bands, p.marked, phrShort]);
     if (sig !== lastVocab) {
       const first = !lastVocab;
       lastVocab = sig;
       $("#vocab").innerHTML = `
         <div class="num" id="num"></div>
         <div class="facts">${p.setup
-          ? `<span>${p.test ? `来自 ${esc(p.test.date)} 的词汇测试` : "按考试成绩和身份估计"}</span>
-             <span>熟词库 <strong>${fmt(p.known)}</strong> 词，看视频时标记过 <strong>${p.marked}</strong> 个</span>`
-          : `<span>还没有建立英语画像，现在按默认水平注释</span>`}</div>
+          ? `<span>${p.test ? `来自 ${esc(p.test.date)} 的 3PL 自适应测试` : "按考试 / 身份估算起点"}</span>
+             <span>${phrShort ? `短语：<strong>${esc(phrShort)}</strong>，` : ""}看视频时标记过 <strong>${p.marked}</strong> 个</span>`
+          : `<span>还没有建立英语画像，现在按默认概率模型注释</span>`}</div>
         ${bands.length ? `<div class="bands" role="img" aria-label="各词频段认识的比例">${bands.map((b, i) =>
             `<div title="${labels[i] || ""}：${Math.round(b * 100)}%"><span data-h="${Math.max(4, b * 100)}"></span></div>`).join("")}</div>
           <div class="band-x">${bands.map((_, i) => `<span>${labels[i] || ""}</span>`).join("")}</div>
-          <div class="cap">每一栏是一个词频段里你认识的比例，越往右越难</div>`
+          <div class="cap">每一栏是一个词频段里你预计认识的比例，越往右越难</div>`
           : `<div><a class="btn ${p.setup ? "" : "primary"}" href="/profile?app=1">${p.setup ? "做词汇测试" : "建立英语画像"}</a></div>`}`;
       if (introDone || !first) growBars(first ? 400 : 60);
     }

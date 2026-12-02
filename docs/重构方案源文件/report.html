@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>基于项目反应理论的个性化字幕生词预测：重构方案</title>
+<link rel="stylesheet" href="node_modules/katex/dist/katex.min.css">
+<style>
+@page { size: A4; margin: 22mm 21mm 20mm 21mm;
+  @bottom-center { content: counter(page); font-family: "Times New Roman"; font-size: 9pt; color: #555; } }
+@page :first { @bottom-center { content: none; } }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Times New Roman", "SimSun", serif; font-size: 10.5pt; line-height: 1.68; color: #111; text-align: justify; margin: 0; }
+h1, h2, h3, .sans, figcaption b, caption b, th { font-family: "Times New Roman", "SimHei", sans-serif; }
+h1 { font-size: 19pt; text-align: center; margin: 2mm 0 3mm; line-height: 1.35; font-weight: bold; }
+.subtitle { text-align: center; font-size: 12pt; font-family: "Times New Roman", "KaiTi", "SimKai", serif; margin-bottom: 3mm; }
+.meta { text-align: center; font-size: 10pt; color: #333; margin-bottom: 6mm; }
+h2 { font-size: 13.5pt; margin: 15pt 0 6pt; font-weight: bold; break-after: avoid; }
+h3 { font-size: 11.2pt; margin: 10pt 0 4pt; font-weight: bold; break-after: avoid; }
+p { margin: 0 0 4pt; text-indent: 2em; }
+p.ni { text-indent: 0; }
+.abstract { margin: 0 6mm 4mm; font-size: 10pt; line-height: 1.6; }
+.abstract p { text-indent: 2em; }
+.abstract .kw { text-indent: 0; margin-top: 3pt; }
+.abstract b, .kw b { font-family: "Times New Roman", "SimHei", sans-serif; }
+hr.rule { border: 0; border-top: 0.8px solid #444; margin: 0 0 5mm; }
+ul, ol { margin: 2pt 0 5pt 2.2em; padding: 0; }
+li { margin: 1pt 0; }
+figure { margin: 9pt 0 10pt; text-align: center; break-inside: avoid; }
+figure img { max-width: 100%; }
+figcaption { font-size: 9pt; line-height: 1.5; margin-top: 4pt; text-align: center; padding: 0 6mm; }
+table { border-collapse: collapse; width: 100%; font-size: 9.2pt; line-height: 1.45; margin: 4pt 0 10pt; break-inside: avoid; }
+caption { caption-side: top; font-size: 9pt; margin-bottom: 4pt; }
+thead tr { border-top: 1.4px solid #111; border-bottom: 0.7px solid #111; }
+tbody tr:last-child { border-bottom: 1.4px solid #111; }
+th { font-weight: bold; padding: 3pt 5pt; text-align: left; }
+td { padding: 2.5pt 5pt; vertical-align: top; text-align: left; }
+.katex { font-size: 1.04em; }
+.katex-display { margin: 6pt 0; }
+.note { font-size: 9pt; color: #333; }
+.box { border: 0.8px solid #888; border-radius: 3px; padding: 5pt 8pt; margin: 6pt 0 8pt; background: #fafafa; break-inside: avoid; }
+.box p { text-indent: 0; }
+.refs p { text-align: left; text-indent: -2.2em; padding-left: 2.2em; font-size: 9.2pt; line-height: 1.5; margin-bottom: 2.5pt; }
+.dg text { font-family: "Microsoft YaHei", "SimHei", sans-serif; }
+.dg .t { font-size: 13px; font-weight: bold; fill: #1a202c; }
+.dg .s { font-size: 11px; fill: #4a5568; }
+.dg .l { font-size: 10.5px; fill: #4a5568; }
+.dg .ln { fill: none; stroke: #4a5568; stroke-width: 1.1; }
+.mcq { display: inline-block; width: 78%; border: 0.8px solid #999; border-radius: 6px; padding: 9pt 12pt 10pt; text-align: center; font-family: "Microsoft YaHei", "SimHei", sans-serif; }
+.mcq .w { font-family: "Times New Roman", serif; font-size: 17pt; font-weight: bold; }
+.mcq .ex { font-family: "Times New Roman", serif; font-style: italic; font-size: 10.5pt; color: #333; margin: 2pt 0 7pt; }
+.mcq .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 5pt 8pt; }
+.mcq .o { border: 0.8px solid #aaa; border-radius: 4px; padding: 3pt 0; font-size: 10pt; }
+.mcq .skip { margin-top: 6pt; font-size: 9.5pt; color: #444; border: 0.8px dashed #999; border-radius: 4px; display: inline-block; padding: 2pt 14pt; }
+.pb { break-before: page; }
+</style>
+</head>
+<body>
+
+<h1>基于项目反应理论的个性化字幕生词预测</h1>
+<div class="subtitle">—— Adaptive Subs 词汇判定模块重构方案</div>
+<div class="meta">Adaptive Subs 项目　·　技术报告　·　2026 年 11 月</div>
+<hr class="rule">
+
+<div class="abstract">
+<p><b>摘　要：</b>Adaptive Subs 在 B 站与 YouTube 的英文视频上，只给观看者“可能不认识”的词和短语配中文注释。试用反馈表明，判定结果与用户的实际词汇掌握情况偏差明显。本文提出一套完整的重构方案，将问题分解为三个阶段：（1）用基于三参数项目反应理论（3PL-IRT）的四选一计算机自适应测试，在约 3–4 分钟内估计用户的词汇能力 $\theta$ 及其不确定度；（2）以一张所有阶段共用的“词难度表”为尺度，把能力参数转化为字幕中每个词、短语的“不认识概率”，超过用户选定的阈值即注释；（3）以“全局参数 + 单词例外”的双层用户画像为核心，用显式与隐式反馈持续修正参数，并通过显式的观测模型消除反馈中的选择偏差。模拟实验表明：在同一题库上，自适应选题 25 题的估计误差（RMSE 0.16）不到随机选题的一半（0.34）；在线更新若只使用用户的纠错标记，能力估计会稳定偏低约 25%，而采用本文的观测模型并联合估计用户的反馈倾向后，估计可收敛到真实值附近（误差约 3%）。最后给出评估方案、实施阶段与风险。</p>
+<p class="kw"><b>关键词：</b>词汇量测试；项目反应理论；计算机自适应测试；词汇难度预测；个性化注释；在线学习；选择偏差</p>
+</div>
+
+<h2>1　引言</h2>
+
+<h3>1.1　问题定义</h3>
+<p>给定用户 $u$ 与一段英文字幕，系统需要对字幕中的每个候选项（单词、短语、习语、熟词僻义、专有名词）判断：<b>用户在观看时能否在字幕停留的两三秒内理解它</b>。理解不了的才配中文注释。这本质上是一个个性化的二分类问题，但有三个特殊约束：</p>
+<ul>
+<li><b>冷启动</b>：新用户没有任何历史数据，只能依靠一次简短的测试；</li>
+<li><b>标签稀缺且有偏</b>：用户不会逐词告诉系统认不认识，只会在系统出错时偶尔纠正；</li>
+<li><b>成本敏感</b>：调用大语言模型（下称 AI）按量计费，判定逻辑应尽可能在本地完成，且一个视频只调用一次 AI。</li>
+</ul>
+
+<h3>1.2　设计目标</h3>
+<ol>
+<li><b>准确</b>：漏注（不认识却没注释）的代价远高于多注（认识却注释了），判定应以召回优先，并让用户可以调节取舍；</li>
+<li><b>快速</b>：初始测试控制在 3–4 分钟内；</li>
+<li><b>越用越准</b>：用户的每一次操作都应改进对其水平的估计，而不只影响被操作的那一个词；</li>
+<li><b>零边际成本</b>：用户水平变化、阈值调整都不需要重新调用 AI；</li>
+<li><b>隐私</b>：画像与反馈只保存在用户本机。</li>
+</ol>
+
+<h3>1.3　总体思路</h3>
+<p>方案由三个阶段和一个共享基础组成（图 1）。共享基础是一张<b>词难度表</b>，为每个英语词元给出难度 $b_w$。阶段一用它给测试题定难度，阶段二用它判定字幕中的词，因此测得的能力与判定使用的是<b>同一把尺子</b>。三个阶段分别回答：用户的水平是多少（阶段一）；给定水平，这句字幕里哪些需要注释（阶段二）；如何根据使用中的反馈修正水平（阶段三）。</p>
+
+<figure>
+<svg class="dg" width="100%" viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#4a5568"/></marker></defs>
+<rect x="280" y="14" width="200" height="54" rx="6" fill="#F2F2F2" stroke="#777"/>
+<text class="t" x="380" y="36" text-anchor="middle">词难度表 b<tspan baseline-shift="sub" font-size="9">w</tspan></text>
+<text class="s" x="380" y="56" text-anchor="middle">所有阶段共用的尺子</text>
+<rect x="20" y="112" width="200" height="62" rx="6" fill="#EBF4FF" stroke="#2b6cb0"/>
+<text class="t" x="120" y="137" text-anchor="middle">阶段一　词汇量测量</text>
+<text class="s" x="120" y="158" text-anchor="middle">四选一自适应测试（3PL）</text>
+<rect x="280" y="112" width="200" height="62" rx="6" fill="#E6F6EC" stroke="#2f855a"/>
+<text class="t" x="380" y="137" text-anchor="middle">阶段二　生词判定</text>
+<text class="s" x="380" y="158" text-anchor="middle">AI 抽候选 + 本地算概率</text>
+<rect x="540" y="112" width="200" height="62" rx="6" fill="#FFF1E6" stroke="#c05621"/>
+<text class="t" x="640" y="137" text-anchor="middle">阶段三　在线更新</text>
+<text class="s" x="640" y="158" text-anchor="middle">反馈 → 观测模型 → 重估</text>
+<rect x="230" y="226" width="300" height="58" rx="6" fill="#F7F3FF" stroke="#805ad5"/>
+<text class="t" x="380" y="249" text-anchor="middle">用户画像（仅存本机）</text>
+<text class="s" x="380" y="269" text-anchor="middle">全局层：θ、θ短语、Δ领域、δ、ρ　·　例外层：单词状态</text>
+<path class="ln" d="M330 68 V90 H120 V109" marker-end="url(#ar)"/>
+<text class="l" x="225" y="84" text-anchor="middle">题目难度</text>
+<path class="ln" d="M380 68 V109" marker-end="url(#ar)"/>
+<text class="l" x="388" y="93">词难度</text>
+<path class="ln" d="M480 143 H537" marker-end="url(#ar)"/>
+<text class="l" x="509" y="136" text-anchor="middle">用户操作</text>
+<path class="ln" d="M120 174 V255 H227" marker-end="url(#ar)"/>
+<text class="l" x="128" y="214">初始参数</text>
+<path class="ln" d="M380 226 V177" marker-end="url(#ar)"/>
+<text class="l" x="388" y="205">θ 等参数</text>
+<path class="ln" d="M640 174 V255 H533" marker-end="url(#ar)"/>
+<text class="l" x="648" y="214">更新参数</text>
+</svg>
+<figcaption><b>图 1</b>　系统总体架构。词难度表是三个阶段共用的尺度；用户画像由阶段一初始化、阶段三持续更新，阶段二读取它做判定。</figcaption>
+</figure>
+
+<h2>2　理论基础与相关工作</h2>
+
+<h3>2.1　词汇量测量</h3>
+<p>英语词汇量测试主要有两类题型。一类是 Nation 与 Beglar 的词汇量测试（VST）所采用的多项选择题：给出单词和一个不泄露词义的短句，要求从四个释义中选出正确项 [1]。另一类是“认识 / 不认识”的自评式（Yes/No）测试，速度快，但依赖被试的自我判断，需要混入假词并按假词误报率校正猜测和作答风格 [2]。中国学习者普遍存在“看着眼熟但说不出意思”的部分掌握状态，自评式测试容易高估。本方案选择<b>四选一</b>题型，以验证词义为准，并通过加入“不认识”按钮和在模型中显式建模猜测来控制瞎猜带来的偏差（§4.1）。</p>
+
+<h3>2.2　项目反应理论与自适应测试</h3>
+<p>项目反应理论（IRT）用一条逻辑斯蒂曲线描述被试答对某题的概率 [3, 4]。在双参数模型（2PL）中，用户 $u$ 认识词 $i$ 的概率为</p>
+$$P(X_{ui}=1\mid\theta_u)=\sigma\big(a_i(\theta_u-b_i)\big),\qquad \sigma(z)=\frac{1}{1+e^{-z}}, \tag{1}$$
+<p class="ni">其中 $\theta_u$ 是用户能力，$b_i$ 是题目难度（$b_i=\theta_u$ 时概率恰为 50%），$a_i$ 是区分度（曲线的陡峭程度）。对于有猜测可能的选择题，三参数模型（3PL）在其上加入下限 $c$ [3]。计算机自适应测试（CAT）在每答一题后更新能力估计，并选择在当前估计处信息量最大的下一题，可以用远少于固定试卷的题数达到相同精度 [5, 6]。Duolingo English Test 的实践表明，用语言特征预测题目难度可以替代大规模的预测试，直接支撑自适应测试 [7]；本方案的题库难度同样由词难度表预测，再用答题数据校准。</p>
+
+<h3>2.3　词汇难度预测</h3>
+<p>词频是预测词汇难度最重要的单一因素，但对二语学习者而言，母语（L1）背景会显著改变难度排序。英国文化协会的知识型词表（KVL）对 10 万余名学习者进行测试，分别为汉语、德语、西班牙语母语者估计了英语单词的难度 [8]。以此为数据的 BEA 2026 共享任务中，汉语母语组的最佳系统与真实难度的皮尔逊相关达到 0.889（封闭赛道，基于特征的梯度提升树结合微调编码器）和 0.928（开放赛道，在该数据上微调的大语言模型）[9]。Mayer Martins 等人的分析显示：对汉语母语者，仅用频率、熟悉度与词形等特征的线性模型即可达到 0.77 的相关，梯度提升树为 0.79；由于汉语与英语之间没有同源词可以借力，词形特征对汉语母语者更重要 [10]。需要注意的是，KVL 测的是“根据中文写出英文”的产出性知识，比本场景需要的接受性（看懂）知识更难，只适合作为特征或校准参考。母语者的词汇普及度数据 [11] 也可作为熟悉度特征。</p>
+<p>上述结果给出两点启示：（1）<b>单词难度可以在本地用特征模型计算</b>，无需每次询问 AI；（2）表现最好的系统都把 AI 当作特征来源，再用真实学习者数据校准，而不是直接采用 AI 给出的难度分。</p>
+
+<h3>2.4　个性化与在线反馈</h3>
+<p>Lee 与 Yeung 发现，只需让学习者对少量词给出掌握程度，就能显著改进针对个人的复杂词识别 [12]。Ehara 用 IRT 分析众包得到的学习者词汇数据，证明此类数据可以被可靠建模 [13]。在产品层面，LingQ、Migaku 等语言学习工具都以“每个词一个掌握状态 + 低成本标记”为核心机制。对于学习与遗忘，Settles 与 Meeder 的半衰期回归模型提供了可训练的单词记忆模型 [14]，可作为后续扩展。</p>
+
+<h3>2.5　听觉词汇与书面词汇</h3>
+<p>多项研究发现，二语学习者能听懂的词少于能看懂的词 [15]。观看视频时，字幕只停留两三秒，并伴随语音，认知负荷高于无时限的书面测试。因此，测试测得的能力在观看场景下需要打一个折扣 $\delta$（§5.3），该折扣由阶段三从用户的实际反馈中学习。</p>
+
+<h2>3　共享基础：词难度表</h2>
+
+<h3>3.1　词元与单位</h3>
+<p>所有计数以<b>词元</b>（lemma）为单位：decided、decides 都归入 decide；人名、地名与非词字符串不计入。标准词元表 $\mathcal{L}$ 取最常用的约 30,000 个词元。用户界面上展示的“词汇量”是期望值</p>
+$$\hat V_u=\sum_{w\in\mathcal L}\sigma\big(\bar a(\theta_u-b_w)\big), \tag{2}$$
+<p class="ni">它只是把整条曲线压缩成一个便于理解的数字，<b>程序运行时使用的是参数本身</b>（§4.4）。</p>
+
+<h3>3.2　单词难度模型</h3>
+<p>单词难度由一个可解释的特征模型给出：</p>
+$$b_w=\beta_0+\beta_1\ln r_w+\beta_2\,s_w+\beta_3\,\ell_w+\boldsymbol\beta_4^{\top}\mathbf z_w, \tag{3}$$
+<p class="ni">各特征见表 1。对透明派生词（如 intelligently、darkness、unhappy），难度取词根难度加一个按词缀估计的小增量：</p>
+$$b_{w}=b_{\text{root}(w)}+\kappa_{\text{affix}(w)}. \tag{4}$$
+<p>初始系数可按频率为主、考纲阶段为辅的经验值设定；积累答题数据后，用边际极大似然联合校准各题的 $a_i,b_i$ 与特征系数 $\boldsymbol\beta$。在许可证允许的前提下，KVL 的汉语母语难度可作为额外的校准目标。</p>
+
+<table>
+<caption><b>表 1</b>　词难度表使用的特征</caption>
+<thead><tr><th style="width:24%">特征</th><th>含义</th><th style="width:22%">来源</th></tr></thead>
+<tbody>
+<tr><td>词元频率 $\ln r_w$</td><td>按词元合并后的出现频率排名（语料含影视字幕）</td><td>wordfreq [17]</td></tr>
+<tr><td>最早考纲阶段 $s_w$</td><td>中考 / 高考 / 四级 / 六级·考研 / 雅思·托福 / GRE / 未收录，按顺序编码；反映中国学习者接触该词的早晚</td><td>ECDICT 词表标签 [18]</td></tr>
+<tr><td>词长 $\ell_w$、音节数</td><td>拼写复杂度；汉语母语者无同源词可借，此类特征更重要 [10]</td><td>计算得到</td></tr>
+<tr><td>词族</td><td>透明派生词按式 (4) 继承词根难度</td><td>词形规则 + 词典</td></tr>
+<tr><td>其他 $\mathbf z_w$（可选）</td><td>母语者词汇普及度、具体性、习得年龄等熟悉度指标</td><td>[11] 等，需确认许可证</td></tr>
+<tr><td>校准目标（可选）</td><td>汉语母语学习者的英语词难度</td><td>KVL [8]，需确认许可证</td></tr>
+</tbody>
+</table>
+
+<h3>3.3　短语与熟词僻义的难度</h3>
+<p>短语、习语与熟词僻义的掌握程度与单词词汇量关系较弱：通过背单词表积累词汇的学习者，往往不熟悉 from scratch、screw up 这类口语表达。因此它们使用<b>独立的能力维度</b> $\theta^{\text{phr}}_u$。AI 在抽取时为每个短语给出 1–5 级难度 $g_p$（提示中附带各级的参照例子），再线性映射到难度尺度：</p>
+$$b_p=\gamma_0+\gamma_1 g_p. \tag{5}$$
+<p class="ni">$\gamma_0,\gamma_1$ 先人工设定，再用测试中的短语题和观看中的短语标记校准。PHRASE List 收录了最常见的 505 个非字面多词表达 [16]，可用于检验 AI 的抽取与分级。</p>
+
+<h2>4　阶段一：词汇量测量</h2>
+
+<h3>4.1　测量模型</h3>
+<p>四选一题目的答对概率采用 3PL 模型：</p>
+$$P(Y_{ui}=1\mid\theta_u)=c+(1-c)\,\sigma\big(a_i(\theta_u-b_i)\big). \tag{6}$$
+<p class="ni">若不建模猜测，四选一 25% 的盲猜命中率会使能力被系统性高估（图 2b）。题目下方另设“不认识”按钮：不会的题直接跳过、计为答错，可使有效猜测率 $c$ 降到 25% 以下；$c$ 的实际值从答题数据中估计。</p>
+<p>关于区分度：在标准 IRT 中，$a_i$ 是<b>题目</b>的属性。也有观点主张为每个用户估计一个斜率，用来刻画“偏科”的学习者。本方案不在测试阶段这样做，原因有二。其一，约 30 道题不足以同时稳定估计每个人的两个参数，个人斜率会随一两道题的对错大幅摆动。其二，偏科是<b>有结构的</b>：理工科学生不认识厨房词汇、却认识技术词汇，这不是曲线整体变平（那意味着常见词和罕见词都“随机地”认识或不认识），而是特定领域整体偏移。这种结构由阶段三的领域偏置 $\Delta_{u,d}$ 刻画（§6.3）更准确。个人斜率仅在积累数百条证据后、并在强先验约束下作为可选扩展。</p>
+
+<figure>
+<img src="figs/irt.svg" style="width:100%">
+<figcaption><b>图 2</b>　(a) 两条认识概率曲线的期望词汇量 $\hat V$ 相同（8,000），对具体词的预测却差异很大，圆点为各自的 50% 临界点；(b) 四选一题的答对概率曲线（虚线）高于真实认识概率（实线），差距来自盲猜，估计时必须扣除。</figcaption>
+</figure>
+
+<h3>4.2　题目形式与题库</h3>
+<p>每道题显示一个英文单词和一个不泄露词义、只用来标明词性的短句，下面是四个中文选项和一个“不认识”按钮（图 3）。干扰项的质量直接决定测试效度，生成时遵循以下规则：与正确项同词性、字数相近；取自难度相近的其他词的释义；不使用近义词；不使用能从拼写猜出的意思。题库一次性生成并人工抽检，上线后由答题数据发现区分度异常的题目并自动下线。题库构成见表 2。</p>
+
+<figure>
+<div class="mcq">
+<div class="w">funeral</div>
+<div class="ex">They went to the funeral.</div>
+<div class="opts"><div class="o">葬礼</div><div class="o">庆典</div><div class="o">拍卖会</div><div class="o">研讨会</div></div>
+<div class="skip">不认识</div>
+</div>
+<figcaption><b>图 3</b>　测试题样例。例句只标明词性，不提示词义；干扰项与正确项同为“活动 / 场合”类名词，字数相近。</figcaption>
+</figure>
+
+<table>
+<caption><b>表 2</b>　题库构成</caption>
+<thead><tr><th style="width:16%">部分</th><th style="width:12%">数量</th><th style="width:26%">难度范围</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>单词题</td><td>约 800</td><td>词元排名约 300–25,000</td><td>难度均匀覆盖；剔除专有名词和多义差别过大的词</td></tr>
+<tr><td>短语题</td><td>约 100</td><td>1–5 级</td><td>习语、短语动词、固定搭配，来源包括 PHRASE List [16] 与 AI 抽取</td></tr>
+<tr><td>每题字段</td><td colspan="3">英文、例句、正确释义、3 个干扰项、难度 $b_i$、区分度 $a_i$；短语题另记所属类型</td></tr>
+</tbody>
+</table>
+
+<h3>4.3　自适应算法</h3>
+<p><b>先验。</b>能力的先验取 $\theta_u\sim\mathcal N(\mu_0,\,0.8^2)$。用户填写了考试成绩时，$\mu_0$ 取该成绩对应的典型水平；否则取全体用户的中位数。考试成绩只在这里使用，不推出任何“已掌握词表”。</p>
+<p><b>估计。</b>每答一题后，在能力网格上计算后验，并取后验均值（EAP）作为估计、后验标准差作为标准误 [6]：</p>
+$$\pi(\theta\mid\mathbf y)\ \propto\ \pi_0(\theta)\prod_{i}P_i(\theta)^{y_i}\big(1-P_i(\theta)\big)^{1-y_i},\qquad \hat\theta=\mathbb E[\theta\mid\mathbf y]. \tag{7}$$
+<p><b>选题。</b>下一题从当前估计处 Fisher 信息量最大的 5 道题中随机抽取一道，以避免少数题目被过度使用。3PL 的信息量为</p>
+$$I_i(\theta)=a_i^2\,\frac{1-P_i(\theta)}{P_i(\theta)}\left(\frac{P_i(\theta)-c}{1-c}\right)^2. \tag{8}$$
+<p><b>停止。</b>标准误降到 0.16 以下（且至少 12 题）或达到 40 题时停止。随后追加 6–8 道短语题，以同样方式得到 $\theta^{\text{phr}}_u$ 的初始估计。</p>
+
+<h3>4.4　输出：为什么存参数而不是存词汇量</h3>
+<p>测试输出 $\theta_u$、$\theta^{\text{phr}}_u$ 及各自的标准误，并按式 (2) 计算 $\hat V_u$ 展示给用户。程序只存一个 $\hat V_u$ 是不够的：不同形状的曲线可以积分出相同的 $\hat V$。图 2a 中两位用户的期望词汇量都是 8,000，但面对排名 3,000 的常见词，用户甲不认识的概率是 3%，用户乙是 40%。只有保存参数，阶段二才能对任意一个词 $w$ 直接算出 $P(\text{unknown}_w)$。</p>
+
+
+<h3>4.5　模拟评估</h3>
+<p>为检验算法效率，我们构造了一个 800 题的模拟题库（难度均匀分布于词元排名 300–25,000，区分度围绕 2.0 对数正态分布，有效猜测率 $c=0.10$），并模拟 300 名真实能力在 1,500–15,000 之间的用户；先验均值在真实值附近加入标准差 0.6 的噪声，模拟考试成绩带来的粗略起点。结果（图 4）：</p>
+<ul>
+<li>按停止规则，测试长度中位数为 <b>27 题</b>（10%–90% 分位数为 22–31 题）；按每题约 6 秒计，加上短语题，总时长约 3–4 分钟；</li>
+<li>停止时能力估计的均方根误差为 0.157，折合 50% 临界排名约 ±17%；</li>
+<li>在同一题库中答 25 题时，自适应选题的误差为 0.156，随机选题为 0.339；随机选题即使答满 40 题，误差仍有 0.265。</li>
+</ul>
+<p>需要说明，模拟假设模型完全正确、题目参数精确已知，实际误差会更大，必须用 §7 的真实数据检验。</p>
+
+<figure>
+<img src="figs/cat.svg" style="width:100%">
+<figcaption><b>图 4</b>　自适应测试模拟。(a) 一名真实水平为 5,400 的模拟用户，起点被高估，估计在约 20 题内收敛，阴影为 ±1 个标准误；(b) 300 名模拟用户的平均误差，自适应选题收敛明显快于随机选题。</figcaption>
+</figure>
+
+<h2>5　阶段二：文本生词判定</h2>
+<p>阶段二把字幕和用户画像转化为“哪些位置显示注释”。它分为与用户无关的候选抽取（每个视频只做一次，结果缓存）和与用户相关的判定（在浏览器插件中实时计算），见图 5。</p>
+
+<figure>
+<svg class="dg" width="100%" viewBox="0 0 760 196" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#4a5568"/></marker></defs>
+<rect x="8" y="10" width="452" height="128" rx="8" fill="none" stroke="#2f855a" stroke-dasharray="5 4"/>
+<text class="l" x="234" y="128" text-anchor="middle" style="fill:#2f855a">与用户无关：每个视频做一次，结果缓存</text>
+<rect x="472" y="10" width="280" height="128" rx="8" fill="none" stroke="#2b6cb0" stroke-dasharray="5 4"/>
+<text class="l" x="578" y="128" text-anchor="middle" style="fill:#2b6cb0">按用户实时计算：本地，零成本</text>
+<rect x="20" y="36" width="126" height="62" rx="6" fill="#F2F2F2" stroke="#777"/>
+<text class="t" x="83" y="61" text-anchor="middle">字幕文本</text>
+<text class="s" x="83" y="81" text-anchor="middle">保留整句上下文</text>
+<rect x="170" y="36" width="126" height="62" rx="6" fill="#E6F6EC" stroke="#2f855a"/>
+<text class="t" x="233" y="61" text-anchor="middle">分词与还原</text>
+<text class="s" x="233" y="81" text-anchor="middle">词元、词性、专名</text>
+<rect x="320" y="36" width="128" height="62" rx="6" fill="#E6F6EC" stroke="#2f855a"/>
+<text class="t" x="384" y="61" text-anchor="middle">AI 抽取</text>
+<text class="s" x="384" y="81" text-anchor="middle">短语·僻义·语境释义</text>
+<rect x="484" y="36" width="122" height="62" rx="6" fill="#EBF4FF" stroke="#2b6cb0"/>
+<text class="t" x="545" y="61" text-anchor="middle">难度赋值</text>
+<text class="s" x="545" y="81" text-anchor="middle">查表 / 短语换算</text>
+<rect x="628" y="36" width="114" height="62" rx="6" fill="#EBF4FF" stroke="#2b6cb0"/>
+<text class="t" x="685" y="61" text-anchor="middle">判定与显示</text>
+<text class="s" x="685" y="81" text-anchor="middle">P(不认识) &gt; τ</text>
+<path class="ln" d="M146 67 H167" marker-end="url(#ar2)"/>
+<path class="ln" d="M296 67 H317" marker-end="url(#ar2)"/>
+<path class="ln" d="M448 67 H481" marker-end="url(#ar2)"/>
+<path class="ln" d="M606 67 H625" marker-end="url(#ar2)"/>
+<rect x="520" y="156" width="190" height="34" rx="6" fill="#F7F3FF" stroke="#805ad5"/>
+<text class="s" x="615" y="177" text-anchor="middle" style="fill:#44337a">用户画像（θ、Δ、δ、例外层）</text>
+<path class="ln" d="M690 156 V101" marker-end="url(#ar2)"/>
+</svg>
+<figcaption><b>图 5</b>　阶段二流程。左侧虚线框内的步骤与观看者无关，一个视频只调用一次 AI；右侧的难度赋值与判定在插件中按用户画像实时完成。</figcaption>
+</figure>
+
+<h3>5.1　候选抽取</h3>
+<ul>
+<li><b>单词</b>：本地分词并还原词元 [19]。除所有用户都认识的最基础词元（全局下限，约等于初中词表）外，实词全部作为候选。全局下限以下的词如被用户标为“不认识”，用本地词典释义补充。</li>
+<li><b>短语、习语、熟词僻义</b>：只能由 AI 识别。AI 同时判断该表达<b>能否按字面理解</b>（如 rather than、found out 能，丢弃），对保留项给出 1–5 级难度。</li>
+<li><b>专有名词</b>：AI 标注类型（人名 / 地名 / 机构 / 作品）；有文化背景的给一句解释（如 PBS → 美国公共电视网）。</li>
+<li><b>语境释义</b>：AI 按所在句子给出 2–6 个汉字的释义；多义词在每次出现时分别给出，不在全片强制统一。</li>
+</ul>
+
+<h3>5.2　难度赋值</h3>
+<p>单词查词难度表，透明派生词按式 (4) 处理；短语与熟词僻义按式 (5) 映射；专有名词不参与难度判定，默认在首次出现时显示类型或解释，用户可以关闭。</p>
+
+<h3>5.3　判定规则</h3>
+<p>用户 $u$ 在领域为 $d(v)$ 的视频 $v$ 中遇到单词 $w$ 时，不认识它的概率为</p>
+$$P_{\text{unk}}(w\mid u,v)=1-\sigma\Big(a_w\big(\theta_u+\Delta_{u,d(v)}-\delta_u-b_w\big)\Big), \tag{9}$$
+<p class="ni">其中 $\Delta_{u,d}$ 是用户在该领域的偏置（如计算机专业学生在科技类视频中为正），$\delta_u$ 是观看相对于测试的折扣（§2.5）。短语与熟词僻义使用 $\theta^{\text{phr}}_u$ 代替 $\theta_u$。显示规则为</p>
+$$\text{显示注释}\iff P_{\text{unk}}\ \ge\ \tau,\qquad \tau\in\{0.3,\ 0.5,\ 0.7\}, \tag{10}$$
+<p class="ni">三档分别对应用户设置中的“宁多勿缺”“适中”“精简”；阈值越低，处于“半生不熟”边界区的词也会被注释（图 6）。此外：</p>
+<ul>
+<li>例外层中有明确状态的词直接按状态处理，优先于式 (10)；</li>
+<li>同一个词在一个视频中只注释前几次（三档依次为 3 / 2 / 1 次）；</li>
+<li>判定只是一次查表加一次指数运算，用户水平或阈值变化时，所有视频立即按新参数重新显示。</li>
+</ul>
+
+<figure>
+<img src="figs/decision.svg" style="width:92%">
+<figcaption><b>图 6</b>　判定规则示意（$\theta=\ln 5400$，$a=2$）。实线为观看场景（扣除折扣 $\delta=0.35$），虚线为直接使用测试水平；横线为三档阈值。以 funeral 为例，按测试水平其不认识概率约 33%，计入观看折扣后约 50%。为便于展示，图中难度仅用词频近似。</figcaption>
+</figure>
+
+<h3>5.4　为什么在显示阶段而不是在调用 AI 之前过滤</h3>
+<p>一种直观的做法是：先按用户的 $\theta$ 过滤掉高概率认识的词，只把边界区的词交给 AI，并在提示中附上用户“刚好认识 / 刚好不认识”的锚点词。本方案不这样做，理由如下：</p>
+<ol>
+<li><b>参数会持续变化。</b>阶段三会不断更新 $\theta$。若在调用 AI 前按旧参数过滤，参数变化后，当初被过滤掉的词需要注释时却没有释义，只能重新调用 AI；</li>
+<li><b>阈值应当可随时调整。</b>过滤放在显示阶段，切换“宁多勿缺 / 精简”立即生效；</li>
+<li><b>节省有限。</b>短语和熟词僻义必须读完整句才能识别，整句字幕无论如何都要发送给 AI，多给一些单词配释义只增加少量输出；</li>
+<li><b>一次生成，处处可用。</b>不同水平的用户、同一用户的不同时期共用同一份注释，也不需要锚点词。</li>
+</ol>
+
+<h2>6　阶段三：在线更新闭环</h2>
+
+<h3>6.1　双层用户画像</h3>
+<p>用户画像分为两层（图 7）。<b>全局层</b>负责“没见过的词怎么猜”，包括 $\theta_u$、$\theta^{\text{phr}}_u$、各领域偏置 $\Delta_{u,d}$、观看折扣 $\delta_u$ 和反馈倾向 $\rho$，每个量都带不确定度。<b>例外层</b>负责“这个词怎么处理”，为每个有过交互的词记录状态和计数。两层由同一份<b>证据记录</b>驱动：每条证据记录事件类型、单词、视频领域、当时是否显示了注释，以及时间。</p>
+
+<figure>
+<svg class="dg" width="100%" viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#4a5568"/></marker></defs>
+<rect x="16" y="64" width="176" height="128" rx="6" fill="#F2F2F2" stroke="#777"/>
+<text class="t" x="104" y="88" text-anchor="middle">证据记录</text>
+<text class="s" x="104" y="111" text-anchor="middle">测试答题</text>
+<text class="s" x="104" y="129" text-anchor="middle">标记 · 查词 · 点掉注释</text>
+<text class="s" x="104" y="147" text-anchor="middle">看到但未操作（按视频汇总）</text>
+<text class="s" x="104" y="165" text-anchor="middle">每条带时间、领域、显示状态</text>
+<rect x="236" y="32" width="150" height="58" rx="6" fill="#FFF1E6" stroke="#c05621"/>
+<text class="t" x="311" y="55" text-anchor="middle">观测模型 + MAP</text>
+<text class="s" x="311" y="75" text-anchor="middle">用全部证据重新估计</text>
+<rect x="424" y="16" width="176" height="90" rx="6" fill="#F7F3FF" stroke="#805ad5"/>
+<text class="t" x="512" y="40" text-anchor="middle">全局层</text>
+<text class="s" x="512" y="61" text-anchor="middle">θ、θ短语（带不确定度）</text>
+<text class="s" x="512" y="78" text-anchor="middle">Δ领域、δ 观看折扣</text>
+<text class="s" x="512" y="95" text-anchor="middle">ρ 反馈倾向</text>
+<rect x="424" y="148" width="176" height="84" rx="6" fill="#F7F3FF" stroke="#805ad5"/>
+<text class="t" x="512" y="172" text-anchor="middle">例外层</text>
+<text class="s" x="512" y="193" text-anchor="middle">每个词：明确认识 / 明确不认识</text>
+<text class="s" x="512" y="210" text-anchor="middle">/ 临时不认识 + 计数</text>
+<rect x="636" y="90" width="112" height="64" rx="6" fill="#EBF4FF" stroke="#2b6cb0"/>
+<text class="t" x="692" y="116" text-anchor="middle">阶段二判定</text>
+<text class="s" x="692" y="136" text-anchor="middle">例外优先</text>
+<path class="ln" d="M192 96 H214 V61 H233" marker-end="url(#ar3)"/>
+<path class="ln" d="M386 61 H421" marker-end="url(#ar3)"/>
+<path class="ln" d="M192 168 H300 V190 H421" marker-end="url(#ar3)"/>
+<text class="l" x="310" y="182">状态规则</text>
+<path class="ln" d="M600 61 H692 V87" marker-end="url(#ar3)"/>
+<path class="ln" d="M600 190 H692 V157" marker-end="url(#ar3)"/>
+</svg>
+<figcaption><b>图 7</b>　双层用户画像。全局层由观测模型在全部证据上重新估计；例外层按状态规则逐词更新；阶段二判定时例外层优先。</figcaption>
+</figure>
+
+<h3>6.2　证据与观测模型</h3>
+<p>在线反馈存在严重的<b>选择偏差</b>：用户只在系统出错时才会操作。没注释的词，用户才会去标“不认识”；有注释的词，用户才会点“认识”。试用中，一位用户共标记了 82 个“不认识”，“认识”只有 2 个。如果把这些标记当作普通的带标签样本拿去训练，模型只看到纠错、看不到确认，估计会系统性偏低（§6.5）。</p>
+<p>解决办法是<b>对用户的反馈行为本身建模</b>。记 $p=\sigma\big(a_w(\theta_u+\Delta_{u,d(v)}-\delta_u-b_w)\big)$ 为用户认识 $w$ 的概率，$g\in\{0,1\}$ 为该词当时是否显示了注释，则一次观看中该词上发生的事件 $A$ 的概率为</p>
+$$P(A\mid g,p)=\begin{cases}
+\rho_M(1-p)+\varepsilon_M\,p, & g=0,\ A=\text{标“不认识”}\\[2pt]
+\rho_L(1-p)+\varepsilon_L\,p, & g=0,\ A=\text{查词}\\[2pt]
+1-(\rho_M+\rho_L)(1-p)-(\varepsilon_M+\varepsilon_L)\,p, & g=0,\ A=\text{未操作}\\[2pt]
+\rho_K\,p, & g=1,\ A=\text{点“认识”/点掉注释}\\[2pt]
+1-\rho_K\,p, & g=1,\ A=\text{未操作}
+\end{cases} \tag{11}$$
+<p class="ni">其中 $\rho_M,\rho_L,\rho_K$ 是用户在系统出错时出手纠正的倾向，$\varepsilon_M,\varepsilon_L$ 是对认识的词误标或出于确认而查词的概率。“看到但未操作”也进入似然：大量未操作的未注释词，构成对“认识”的弱支持，正好抵消纠错标记带来的单向压力。表 3 汇总了各类证据。</p>
+
+<table>
+<caption><b>表 3</b>　证据类型及其作用（$p$ 为当前模型下认识该词的概率）</caption>
+<thead><tr><th style="width:22%">事件</th><th style="width:15%">发生条件</th><th style="width:27%">概率</th><th>主要作用</th></tr></thead>
+<tbody>
+<tr><td>测试答题</td><td>测试中</td><td>$c+(1-c)\,\sigma(a_i(\theta-b_i))$</td><td>确定 $\theta$、$\theta^{\text{phr}}$ 的起点</td></tr>
+<tr><td>标“不认识”</td><td>词未被注释</td><td>$\rho_M(1-p)+\varepsilon_M p$</td><td>强证据；同时写入例外层</td></tr>
+<tr><td>查词</td><td>词未被注释</td><td>$\rho_L(1-p)+\varepsilon_L p$</td><td>较弱证据（$\varepsilon_L$ 较大）；例外层记为临时不认识</td></tr>
+<tr><td>点“认识”/点掉注释</td><td>词被注释</td><td>$\rho_K\,p$</td><td>强证据；写入例外层</td></tr>
+<tr><td>未操作</td><td>任意</td><td>式 (11) 的补集</td><td>极弱证据，数量大，按视频与难度段汇总计数</td></tr>
+</tbody>
+</table>
+
+<h3>6.3　参数估计</h3>
+<p>每当新证据到来（实际可在每个视频结束时批量进行），用全部证据重新求最大后验估计，而不是每次点击就沿梯度推一步。后者的误差会累积，结果还依赖点击顺序。目标函数为</p>
+$$\hat\Phi_u=\arg\max_{\Phi}\ \log\pi_0(\Phi)+\sum_{e}\omega(t_e)\,\log P(e\mid\Phi),\qquad \omega(t)=2^{-(t_{\text{now}}-t)/h}, \tag{12}$$
+<p class="ni">其中 $\Phi=(\theta,\theta^{\text{phr}},\{\Delta_d\},\delta,\rho)$，$\omega$ 按半衰期 $h$（如 90 天）降低旧证据的权重，以跟踪水平增长。各参数的先验与可识别性如下：</p>
+<ul>
+<li>$\theta,\theta^{\text{phr}}$：以测试结果为中心的正态先验，标准差取测试标准误；</li>
+<li>$\Delta_d\sim\mathcal N(0,\sigma_\Delta^2)$：领域偏置默认为 0，证据少时几乎不动，某领域证据积累后才逐渐偏离（层级收缩）；</li>
+<li>$\delta$：测试证据约束 $\theta$，观看证据约束 $\theta+\Delta-\delta$，两类证据同时存在时 $\delta$ 可识别；先验取全体用户的平均值；</li>
+<li>$\rho$：Beta 先验，可与 $\theta$ 联合估计（§6.5 显示联合估计可行）；积累多用户数据后改用总体均值作为先验中心；</li>
+<li>不参与估计的证据：专有名词与字幕识别错误产生的非词；短语只更新 $\theta^{\text{phr}}$，不影响 $\theta$。</li>
+</ul>
+<p>参数只有个位数到十几个，似然可按（难度段 × 显示状态 × 事件）汇总计数，优化在毫秒级完成。</p>
+
+<h3>6.4　例外层的状态转换</h3>
+<p>例外层为每个有过交互的词维护一个状态（图 8）。“查词”只把词置为<b>临时不认识</b>，之后几次出现都注释；若此后多次被注释而用户再未查看，说明可能已经学会，状态自动解除并回到模型判断。只有显式标记才会进入永久状态，且用户可以随时改标。永久状态之外的词完全由全局层判断。</p>
+
+<figure>
+<svg class="dg" width="100%" viewBox="0 0 760 236" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#4a5568"/></marker></defs>
+<rect x="305" y="101" width="150" height="48" rx="24" fill="#F2F2F2" stroke="#777"/>
+<text class="t" x="380" y="130" text-anchor="middle">按模型判断</text>
+<rect x="40" y="26" width="150" height="48" rx="24" fill="#FFF1E6" stroke="#c05621"/>
+<text class="t" x="115" y="55" text-anchor="middle">临时不认识</text>
+<rect x="40" y="170" width="150" height="48" rx="24" fill="#FDE8E8" stroke="#c53030"/>
+<text class="t" x="115" y="199" text-anchor="middle">明确不认识</text>
+<rect x="570" y="101" width="150" height="48" rx="24" fill="#E6F6EC" stroke="#2f855a"/>
+<text class="t" x="645" y="130" text-anchor="middle">明确认识</text>
+<path class="ln" d="M305 112 H250 V44 H193" marker-end="url(#ar4)"/>
+<text class="l" x="252" y="36">查了这个词</text>
+<path class="ln" d="M190 60 H228 V132 H302" marker-end="url(#ar4)"/>
+<text class="l" x="236" y="146">多次注释未再查</text>
+<path class="ln" d="M115 74 V167" marker-end="url(#ar4)"/>
+<text class="l" x="123" y="125">标“不认识”</text>
+<path class="ln" d="M380 149 V190 H193" marker-end="url(#ar4)"/>
+<text class="l" x="286" y="183" text-anchor="middle">标“不认识”</text>
+<path class="ln" d="M455 125 H567" marker-end="url(#ar4)"/>
+<text class="l" x="511" y="116" text-anchor="middle">标“认识”/点掉注释</text>
+<path class="ln" d="M193 206 H645 V152" marker-start="url(#ar4)" marker-end="url(#ar4)"/>
+<text class="l" x="420" y="223" text-anchor="middle">用户改标（双向）</text>
+</svg>
+<figcaption><b>图 8</b>　例外层中单词的状态转换。查词只带来临时状态，并会随“多次注释未再查”自动解除；显式标记带来永久状态，可由用户改标。</figcaption>
+</figure>
+
+<h3>6.5　模拟：选择偏差与观测模型</h3>
+<p>模拟设定：用户真实水平为 5,000（50% 临界排名），测试给出的起点被高估为 9,000（先验标准差 0.3）；每个视频含 120 个不同的实词，词频排名的对数服从 $\mathcal N(\ln 3000,1)$；阈值 $\tau=0.3$；用户对未注释的生词以 $\rho_U=0.4$ 的概率标记，对已注释的熟词以 $\rho_K=0.1$ 的概率点掉，对认识的词误查概率 $\varepsilon=0.01$；连续观看 80 个视频，重复 100 次取平均。比较五种策略（图 9）：</p>
+<ul>
+<li><b>不更新</b>：估计停在 9,000，最后 20 个视频的漏注率为 44%；</li>
+<li><b>只用标记</b>（把标记当普通标签）：约 20 个视频后稳定在 <b>3,740</b>，比真实值低 25%，此后不再纠正；每个视频多注 31.8 个已认识的词；</li>
+<li><b>观测模型，$\rho$ 已知</b>：收敛到 5,040，每个视频多注 21.0 个词；</li>
+<li><b>观测模型，$\rho$ 设错 30%</b>：稳定在 4,020（偏低 20%），说明 $\rho$ 必须估计，不能随意假设；</li>
+<li><b>观测模型，$\rho$ 与 $\theta$ 联合估计</b>（Beta(1.5, 1.5) 弱先验）：第 20 个视频时为 6,040，第 80 个视频时为 <b>5,170</b>（偏差约 3%），每个视频多注 20.0 个词。</li>
+</ul>
+<p>正确模型下最后 20 个视频的漏注率约 18%–19%。这一数值由阈值 $\tau=0.3$ 决定，是一个明确、可调的取舍：希望漏得更少，可以选择更低的阈值。而“只用标记”策略漏注率更低（9%），代价是被低估的水平带来大量多余注释，而且偏差是隐性的，无法通过调阈值纠正。</p>
+
+<figure>
+<img src="figs/bias.svg" style="width:100%">
+<figcaption><b>图 9</b>　在线更新的选择偏差模拟。(a) 只用标记会让估计稳定偏低约 25%；观测模型在 $\rho$ 已知或与 $\theta$ 联合估计时收敛到真实值附近；(b) 最后 20 个视频的漏注率（橙）与每个视频多注的词数（蓝）。</figcaption>
+</figure>
+
+<h2>7　评估方案</h2>
+
+<h3>7.1　标注数据</h3>
+<p>在动手实现前先建立评估集。插件增加一个“标注模式”：试用者观看指定的视频片段，每句暂停，把自己不认识的单词与短语全部点出。计划招募 8–10 名不同水平的试用者，每人标注 3 个约 10 分钟的片段（科技、日常口语、新闻各一），并完成阶段一的测试，部分人隔数日重测一次。数据只保存在试用者本机，由其主动导出交给开发者。</p>
+
+<h3>7.2　指标</h3>
+<table>
+<caption><b>表 4</b>　评估指标</caption>
+<thead><tr><th style="width:22%">指标</th><th>定义</th><th style="width:22%">用途</th></tr></thead>
+<tbody>
+<tr><td>漏注率</td><td>未注释的真生词 / 全部真生词</td><td>首要指标</td></tr>
+<tr><td>多注数</td><td>每分钟视频中被注释的已认识词数</td><td>干扰程度</td></tr>
+<tr><td>F2</td><td>召回权重为精确率两倍的 F 值</td><td>综合比较</td></tr>
+<tr><td>对数损失、AUC</td><td>$P_{\text{unk}}$ 对真实标签的概率预测质量</td><td>模型比较，与阈值无关</td></tr>
+<tr><td>校准曲线</td><td>预测概率分箱后与实际不认识比例的对比</td><td>保证阈值含义可解释</td></tr>
+<tr><td>重测信度</td><td>同一用户两次测试 $\hat\theta$ 的相关与差值</td><td>阶段一</td></tr>
+<tr><td>前瞻式评估</td><td>只用此前的证据预测下一个视频</td><td>阶段三</td></tr>
+</tbody>
+</table>
+
+<h3>7.3　对照与消融</h3>
+<p>主要对照包括：仅用词频的难度与完整特征难度；有无领域偏置；有无观看折扣；有无“未操作”证据；$\rho$ 固定与联合估计。每一项改动都必须在同一评估集上改善对数损失或漏注率，才进入正式版本。</p>
+
+<h2>8　实施计划与风险</h2>
+
+<table>
+<caption><b>表 5</b>　实施阶段</caption>
+<thead><tr><th style="width:15%">阶段</th><th>内容</th><th style="width:21%">产出</th><th style="width:16%">AI 费用</th></tr></thead>
+<tbody>
+<tr><td>P0 评估集</td><td>标注模式；招募试用者标注并完成测试；评测脚本</td><td>标准答案集与评测工具</td><td>无</td></tr>
+<tr><td>P1 难度表与题库</td><td>特征抽取与初始难度模型；生成 800 词 + 100 短语题库并人工抽检</td><td>词难度表、题库</td><td>一次性少量（生成干扰项）</td></tr>
+<tr><td>P2 测试与判定</td><td>四选一自适应测试；插件端概率判定；AI 只负责候选抽取与语境释义</td><td>阶段一、二上线</td><td>每视频一次，与现有量级相当</td></tr>
+<tr><td>P3 在线闭环</td><td>证据记录、观测模型与 MAP 估计、例外层、低成本反馈交互</td><td>阶段三上线</td><td>无</td></tr>
+<tr><td>P4 校准与扩展</td><td>用积累数据校准 $a_i,b_i,\boldsymbol\beta,\rho,\delta$；领域偏置；学习与遗忘模型 [14]</td><td>参数更新</td><td>无</td></tr>
+</tbody>
+</table>
+
+<p class="ni"><b>主要风险与对策：</b></p>
+<ul>
+<li><b>数据许可</b>：KVL 与词汇普及度数据的许可证尚未确认。若不能使用，词难度表以 wordfreq、ECDICT 与自有答题数据校准，不影响整体方案。</li>
+<li><b>干扰项质量</b>：决定测试效度。生成后人工抽检，上线后监测每题的区分度，异常题自动下线。</li>
+<li><b>冷启动</b>：初期题目参数来自难度模型的预测，存在误差；积累数十名用户的答题后用边际极大似然重新校准。</li>
+<li><b>模型假设</b>：单一能力维度无法完整刻画个体差异，由领域偏置与例外层补充；短语单独成维。</li>
+<li><b>字幕识别错误</b>：自动生成字幕中的错词由 AI 推断原词并给释义，但不参与参数估计。</li>
+<li><b>隐私</b>：画像与证据只存本机；用于总体校准的数据须由用户主动导出。</li>
+</ul>
+
+<h2>9　结论</h2>
+<p>本文将个性化字幕注释重构为三个衔接的环节：以 3PL 四选一自适应测试快速、可靠地估计能力；以共享的词难度表把能力转化为每个词的不认识概率，并在显示阶段按可调阈值决定注释；以双层画像和显式的反馈观测模型实现无偏的在线更新。该设计使判定逻辑全部在本地完成，一个视频只需调用一次 AI，用户水平与偏好的变化可即时生效。模拟结果支持自适应测试的效率和观测模型在消除选择偏差上的必要性；方案的实际效果需要用 §7 的真实标注数据检验，各项参数也将随数据积累持续校准。</p>
+
+<h2>参考文献</h2>
+<div class="refs">
+<p>[1] Nation, I. S. P., &amp; Beglar, D. (2007). A vocabulary size test. <i>The Language Teacher</i>, 31(7), 9–13.</p>
+<p>[2] Huibregtse, I., Admiraal, W., &amp; Meara, P. (2002). Scores on a yes–no vocabulary test: Correction for guessing and response style. <i>Language Testing</i>, 19(3), 227–245.</p>
+<p>[3] Lord, F. M., &amp; Novick, M. R. (1968). <i>Statistical Theories of Mental Test Scores</i> (with contributions by A. Birnbaum). Addison-Wesley.</p>
+<p>[4] Embretson, S. E., &amp; Reise, S. P. (2000). <i>Item Response Theory for Psychologists</i>. Lawrence Erlbaum.</p>
+<p>[5] van der Linden, W. J., &amp; Glas, C. A. W. (Eds.). (2010). <i>Elements of Adaptive Testing</i>. Springer.</p>
+<p>[6] Bock, R. D., &amp; Mislevy, R. J. (1982). Adaptive EAP estimation of ability in a microcomputer environment. <i>Applied Psychological Measurement</i>, 6(4), 431–444.</p>
+<p>[7] Settles, B., LaFlair, G. T., &amp; Hagiwara, M. (2020). Machine learning–driven language assessment. <i>Transactions of the Association for Computational Linguistics</i>, 8, 247–263.</p>
+<p>[8] Schmitt, N., Dunn, K., O’Sullivan, B., Anthony, L., &amp; Kremmel, B. (2024). <i>Knowledge-based Vocabulary Lists</i>. Equinox / British Council.</p>
+<p>[9] Felice, M., &amp; Skidmore, L. (2026). Findings of the BEA 2026 shared task on vocabulary difficulty prediction for English learners. In <i>Proceedings of the 21st Workshop on Innovative Use of NLP for Building Educational Applications</i> (pp. 964–984).</p>
+<p>[10] Mayer Martins, J., Huang, Z., Herygers, A., &amp; Beinborn, L. (2026). What makes a word hard to learn? Modeling L1 influence on English vocabulary difficulty. arXiv:2605.12281.</p>
+<p>[11] Brysbaert, M., Mandera, P., McCormick, S. F., &amp; Keuleers, E. (2019). Word prevalence norms for 62,000 English lemmas. <i>Behavior Research Methods</i>, 51, 467–479.</p>
+<p>[12] Lee, J., &amp; Yeung, C. Y. (2018). Personalizing lexical simplification. In <i>Proceedings of the 27th International Conference on Computational Linguistics (COLING)</i>.</p>
+<p>[13] Ehara, Y. (2018). Building an English vocabulary knowledge dataset of Japanese English-as-a-second-language learners using crowdsourcing. In <i>Proceedings of LREC 2018</i>.</p>
+<p>[14] Settles, B., &amp; Meeder, B. (2016). A trainable spaced repetition model for language learning. In <i>Proceedings of the 54th Annual Meeting of the ACL</i>.</p>
+<p>[15] Milton, J., &amp; Hopkins, N. (2006). Comparing phonological and orthographic vocabulary size: Do vocabulary tests underestimate the knowledge of some learners? <i>The Canadian Modern Language Review</i>, 63(1), 127–147.</p>
+<p>[16] Martinez, R., &amp; Schmitt, N. (2012). A phrasal expressions list. <i>Applied Linguistics</i>, 33(3), 299–320.</p>
+<p>[17] Speer, R., Chin, J., Lin, A., Jewett, S., &amp; Nathan, L. (2018). <i>wordfreq</i> (software). Zenodo. https://doi.org/10.5281/zenodo.1443582</p>
+<p>[18] skywind3000. <i>ECDICT: Free English to Chinese Dictionary Database</i> (MIT License). https://github.com/skywind3000/ECDICT</p>
+<p>[19] Honnibal, M., Montani, I., Van Landeghem, S., &amp; Boyd, A. (2020). <i>spaCy: Industrial-strength Natural Language Processing in Python</i>. Zenodo.</p>
+</div>
+
+<h2>附录 A　符号表</h2>
+<table>
+<thead><tr><th style="width:22%">符号</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td>$u,\ w,\ p,\ v$</td><td>用户、单词（词元）、短语、视频</td></tr>
+<tr><td>$d(v)$</td><td>视频所属领域（科技、日常口语、医学、金融等）</td></tr>
+<tr><td>$b_w,\ a_w$</td><td>词的难度与区分度（来自词难度表与校准）</td></tr>
+<tr><td>$\theta_u,\ \theta^{\text{phr}}_u$</td><td>用户的单词能力与短语能力</td></tr>
+<tr><td>$\Delta_{u,d}$</td><td>用户在领域 $d$ 的能力偏置</td></tr>
+<tr><td>$\delta_u$</td><td>观看相对于测试的能力折扣</td></tr>
+<tr><td>$c$</td><td>四选一题的有效猜测率</td></tr>
+<tr><td>$\tau$</td><td>注释阈值（0.3 / 0.5 / 0.7）</td></tr>
+<tr><td>$\rho_M,\rho_L,\rho_K,\ \varepsilon_M,\varepsilon_L$</td><td>反馈倾向：标记、查词、点掉注释的概率与误操作概率</td></tr>
+<tr><td>$\hat V_u$</td><td>期望词汇量（仅用于展示）</td></tr>
+<tr><td>$\omega(t),\ h$</td><td>证据的时间权重与半衰期</td></tr>
+</tbody>
+</table>
+
+</body>
+</html>

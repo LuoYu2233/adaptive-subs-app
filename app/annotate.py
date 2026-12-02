@@ -1,21 +1,16 @@
-"""Adaptive subtitles: generate level-tagged annotations for a subtitle file.
+"""Adaptive subtitles: generate contextual annotations with unified IRT difficulty parameters.
 
-One run produces annotations for learners of ALL levels. Each annotation carries a
-difficulty "level" (vocabulary size at which a Chinese learner knows it in this meaning);
-the web player filters by the viewer's own level in real time.
+One run produces user-independent annotations for a video:
+  - Words get contextual Chinese glosses from the LLM, and IRT difficulty (b, a) from the local
+    30k-lemma word_difficulty.json table (calibrated on British Council KVL Mandarin + ECDICT + wordfreq).
+  - Phrases / idioms and non-primary word senses ("sense" with short English meaning anchors) are
+    extracted by the LLM and graded 1-5 on a Chinese-learner scale, then mapped to (b, a).
+  - Culturally notable proper nouns ("proper") get short background glosses (shown on first occurrence).
+The browser extension and web player compute P(unknown) locally in real time for any learner profile.
 
-    python annotate.py data/ID.en.srt --title "Video title"   # full run (needs OPENAI_API_KEY)
-    python annotate.py data/ID.en.srt --dry-run               # frequency step only, no API
+    python annotate.py data/ID.en.srt --title "Video title"   # full run
+    python annotate.py data/ID.en.srt --dry-run               # candidate step only, no API
     python annotate.py data/ID.en.srt --export-srt 5000       # .srt for one level, from the JSON
-
-Pipeline:
-  1. spaCy over the whole transcript (sentences that span cues keep their context)
-  2. wordfreq rank of each content word; rank > MIN_RANK -> candidate
-  3. LLM: keep/drop candidates, add idioms / phrasal verbs / uncommon senses,
-     short Chinese gloss for this context, difficulty level per item
-  4. LLM: natural Chinese translation of every line (for the bilingual comparison mode)
-  5. post-process: locate spans, normalise glosses, lemma keys, one gloss per key
-Output: data/ID.json (read by player.html)
 """
 
 from __future__ import annotations
@@ -24,15 +19,15 @@ import argparse
 import functools
 import hashlib
 import json
+import math
 import os
 import re
 import sys
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
-
-import threading
-import time
 
 import srt
 
@@ -41,14 +36,21 @@ sys.stdout.reconfigure(encoding="utf-8")
 ROOT = Path(__file__).parent          # app/: data/ next to the code
 PROJECT = ROOT.parent                 # repository root: .env and the API cache when run from source
 CACHE_DIR = PROJECT / ".cache"
-MIN_RANK = 1500
+MIN_RANK = 1500                       # fallback only if word_difficulty.json is absent
 LEVELS = [1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10000, 12000, 15000, 20000]
+
+# Chinese-learner calibrated 1-5 grade -> IRT difficulty b_p (matches vocab_test_cat.json v2)
+GRADE_B = {1: 6.8, 2: 7.7, 3: 8.6, 4: 9.5, 5: 10.4}
+PHRASE_A = 1.8
+OOV_WORD_B = 10.3                     # ~30,000 rank fallback for rare / misspelled words not in the 30k table
+PROPER_B = 9.0
 
 SKIP_ENTS = {
     "PERSON", "ORG", "GPE", "LOC", "NORP", "FAC", "DATE", "TIME",
     "MONEY", "PERCENT", "QUANTITY", "ORDINAL", "CARDINAL", "PRODUCT", "EVENT", "WORK_OF_ART",
 }
 CONTENT_POS = {"NOUN", "VERB", "ADJ", "ADV"}
+BASIC_ACRONYMS = {"US", "UK", "TV", "OK", "AI", "IT", "PC", "AM", "PM", "VIP", "APP", "ID", "VS", "CD", "DVD", "USB", "URL", "PDF", "GPS"}
 
 _nlp = None
 
@@ -73,14 +75,35 @@ def snap_level(x) -> int:
     return min(LEVELS, key=lambda lv: abs(lv - x))
 
 
-# ---------------------------------------------------------- candidate step ---
+# ------------------------------------------------ local difficulty & ranks ---
 
-RANKS_FILE = Path(__file__).parent / "data" / "ranks_en.txt"   # wordfreq's English top 100k, one word per line
+DIFF_FILE = Path(__file__).parent / "data" / "word_difficulty.json"
+RANKS_FILE = Path(__file__).parent / "data" / "ranks_en.txt"
+
+
+@functools.lru_cache(maxsize=1)
+def load_difficulty() -> tuple[dict[str, tuple[float, float]], set[str], float]:
+    """Load the 30k-lemma IRT difficulty table -> ({lemma: (b, a)}, basic_floor_set, default_a)."""
+    if DIFF_FILE.exists():
+        d = json.loads(DIFF_FILE.read_text(encoding="utf-8"))
+        words = {w: (float(v[0]), float(v[1])) for w, v in d.get("words", {}).items()}
+        floor = set(d.get("basic_floor") or [])
+        return words, floor, float(d.get("default_a", 2.0))
+    return {}, set(), 2.0
+
+
+@functools.lru_cache(maxsize=1)
+def load_aliases() -> dict[str, str]:
+    """Load exact inflection -> base lemma alias map exported alongside word_difficulty.json."""
+    if DIFF_FILE.exists():
+        d = json.loads(DIFF_FILE.read_text(encoding="utf-8"))
+        return d.get("aliases") or {}
+    return {}
 
 
 @functools.lru_cache(maxsize=2)
 def load_ranks(n: int = 100_000) -> dict[str, int]:
-    if RANKS_FILE.exists():           # the packaged program ships this instead of wordfreq (all languages, 58 MB)
+    if RANKS_FILE.exists():
         words = RANKS_FILE.read_text(encoding="utf-8").splitlines()[:n]
     else:
         from wordfreq import top_n_list
@@ -88,10 +111,28 @@ def load_ranks(n: int = 100_000) -> dict[str, int]:
     return {w: i + 1 for i, w in enumerate(words) if w}
 
 
+def lookup_word(diff_map: dict[str, tuple[float, float]], raw: str, lemma: str) -> tuple[str, tuple[float, float] | None]:
+    """Resolve a single word against diff_map + inflection aliases, guarding against spaCy mis-lemmatisation
+    (e.g. data->datum, politics->politic, taxes->taxis, comics->comic_strip, cookies->cooky, higher->higher)."""
+    aliases = load_aliases()
+    best_k: str | None = None
+    best_h: tuple[float, float] | None = None
+    for cand in (raw, aliases.get(raw), lemma, aliases.get(lemma)):
+        if not cand:
+            continue
+        h = diff_map.get(cand)
+        if h and (best_h is None or h[0] < best_h[0]):
+            best_k, best_h = cand, h
+    return (best_k, best_h) if best_h is not None else (lemma, None)
+
+
 def find_candidates(texts: list[str]) -> list[list[dict]]:
-    """For each cue: [{word, lemma, rank}] content words rarer than MIN_RANK."""
-    ranks = load_ranks()
+    """For each cue: [{word, lemma, b}] content words above the global basic floor."""
+    diff_map, basic_floor, _ = load_difficulty()
+    use_diff = bool(diff_map)
+    ranks = {} if use_diff else load_ranks()
     big = 10**9
+
     starts, pos = [], 0
     for t in texts:
         starts.append(pos)
@@ -108,120 +149,128 @@ def find_candidates(texts: list[str]) -> list[list[dict]]:
                 hi = mid - 1
         return lo
 
-    # sound tags like "[laughter]" / "[snorts]" are not words to learn
     tags = [m.span() for m in re.finditer(r"\[[^\]]*\]", doc.text)]
 
     out: list[list[dict]] = [[] for _ in texts]
     seen: list[set[str]] = [set() for _ in texts]
     for tok in doc:
-        if not tok.is_alpha or tok.is_stop or len(tok.text) < 3:
+        if not tok.is_alpha:
             continue
         if any(a <= tok.idx < b for a, b in tags):
+            continue
+        # Preserve non-basic ALL-CAPS acronyms (e.g. AIDS, PTSD, FDA, NATO, IPO, STEM) even though spaCy tags them PROPN
+        if tok.text.isupper() and 2 <= len(tok.text) <= 6 and tok.text not in BASIC_ACRONYMS:
+            i = cue_of(tok.idx)
+            k = tok.text.lower()
+            if k not in seen[i]:
+                seen[i].add(k)
+                out[i].append({"word": tok.text, "lemma": k, "b": PROPER_B, "acronym": True})
+            continue
+        if tok.is_stop or len(tok.text) < 3:
             continue
         if tok.ent_type_ in SKIP_ENTS or tok.pos_ == "PROPN" or tok.pos_ not in CONTENT_POS:
             continue
         lemma = tok.lemma_.lower()
-        r = min(ranks.get(lemma, big), ranks.get(tok.text.lower(), big))
-        if r <= MIN_RANK:
-            continue
+        low = tok.text.lower()
+        if use_diff:
+            lemma, hit = lookup_word(diff_map, low, lemma)
+            if lemma in basic_floor or low in basic_floor:
+                continue
+            b = hit[0] if hit else OOV_WORD_B
+        else:
+            r = min(ranks.get(lemma, big), ranks.get(low, big))
+            if r <= MIN_RANK:
+                continue
+            b = math.log(min(r, 50_000))
         i = cue_of(tok.idx)
         if lemma in seen[i]:
             continue
         seen[i].add(lemma)
-        out[i].append({"word": tok.text, "lemma": lemma, "rank": r if r < big else 50000})
+        out[i].append({"word": tok.text, "lemma": lemma, "b": round(b, 3)})
     return out
 
 
 # ---------------------------------------------------------------- LLM step ---
 
-ANNOTATE_PROMPT = """You annotate English video subtitles for Chinese learners of English at ALL levels.
-A web player will show each annotation only to learners whose vocabulary is smaller than the
-annotation's "level" — so you estimate difficulty; you do not decide for one learner.
+ANNOTATE_PROMPT = """You annotate English video subtitles for Chinese learners of English.
+Do NOT guess difficulty levels for ordinary single words — a local psychometric table handles single-word difficulty.
+Your job is strictly contextual: give accurate contextual glosses, extract non-literal phrases, catch non-primary word senses, and briefly explain culturally notable proper nouns.
 
-Input: JSON list of lines: id, prev, line, next, and "candidates" — words a frequency list flags as
-non-basic, each with its frequency rank (1 = most common English word).
-
-Recall matters more than precision: a learner seeing a gloss for a word they know loses a second;
-a learner missing a word they don't know loses the whole sentence. When unsure, include the item.
+Input: JSON object {"video_title": "...", "lines": [...]} where each line has id, prev, line, next, and "candidates" (non-basic single words found in the line). Use "video_title" and neighbours to understand the topic, speakers, and cultural references.
 
 For each line, output the items worth annotating:
-1. Candidate words: return EVERY candidate. The only ones you may leave out are names of people /
-   companies / places / products, sound effects ("[laughter]"), interjections and filler words
-   (yeah, um, wow, bye).
-   - Misspelled or garbled words (subtitles are often auto-generated) and invented words: infer the
-     intended word from context and still gloss it, e.g. "unmarable" (= unmarriageable) → 嫁不出去的.
-     Learners can't look these up, so give them level 10000 or higher.
-2. ADD what a frequency list can't see. Read EVERY line, even with no candidates:
-   - phrasal verbs / idioms / fixed expressions whose meaning isn't obvious from the single words,
-     e.g. "get this right" (做对), "take on" (承担), "thus far" (迄今), "call for" (需要),
-     "end to end" (端到端), "bring on" (引入), "turn out to be" (结果是), "at the heart of" (核心)
-   - common words used in an uncommon sense here, e.g. "upset the order" (打乱, not 难过),
-     "address these risks" (应对, not 地址)
-   These are the most valuable annotations — don't skip them.
-   But do NOT add transparent phrases whose meaning is just the sum of easy words — a learner who
-   knows the words already understands them: go away, call me back, go to the bathroom,
-   take it with you, what's going on, give me a call, wait a minute.
-3. For each item:
-   - "span": copied EXACTLY from the line (same case and spelling). For an expression, the whole
-     expression, but no extra words around it ("retrieve", not "retrieve information").
-   - "zh": ONE short Simplified Chinese gloss for THIS context, ideally 2-6 characters.
-     No "/", "；", alternatives, parentheses or explanations.
-   - "kind": "word" | "phrase" | "sense"   (sense = common word used in an uncommon meaning)
-   - "level": vocabulary size at which a typical Chinese learner understands this item IN THIS
-     MEANING. One of: 1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10000, 12000, 15000, 20000.
-     Calibrate to how Chinese learners actually build vocabulary — through exam word lists:
-       junior-high list ≈ 1500-2000 · senior-high syllabus (3500 words) ≈ 3000-3500 ·
-       CET-4 ≈ 4500 · CET-6 / 考研 ≈ 6000 · IELTS / TOEFL ≈ 8000 · GRE ≈ 12000+.
-     A "3000" learner is a typical high-school student: a word outside the senior-high syllabus is
-     4000 or higher, however common it is for native speakers.
-     Everyday words that textbooks rarely teach are often UNKNOWN to Chinese learners even though
-     natives use them constantly: household objects, food, clothing, body parts, chores, family life
-     (pillow, toes, throat, knapsack, jello, nap, mop, faucet, sneeze) → 4000-6000.
-     Colloquial expressions and phrasal verbs whose meaning can NOT be worked out from the single
-     words (freak out, hang out, how come, keep someone on their toes, upside down, my bad) → 4000+.
-     Slang → 6000+.
-     For "phrase" and "sense", estimate when the MEANING becomes clear — often 4000+ even though
-     the single words are easy.
-     Reference points (word: level): mathematics 2000, biology 2500, coding 3000, discovery 2500,
-     enormous 4000, determined 3000, essence 5000, profound 6000, implication 5000, cognition 8000,
-     deploy 6000, sharpen 5000, replicate 6000, multiplicative 12000, "take on" (承担) 5000,
-     "port" (移植代码, sense) 8000, "thus far" 6000, pillow 4000, gossip 5000, fundamentally 5000.
+1. "word" (ordinary candidate words used in their normal primary sense):
+   - Return EVERY candidate word, EXCEPT plain filler words / interjections (yeah, um, wow, bye, okay) and sound effects ("[laughter]").
+   - If a candidate word is misspelled or garbled (auto captions), infer the intended word from context and gloss it.
+   - If a candidate word is actually used in a NON-PRIMARY meaning here, mark it as "sense" instead (see #3).
+   - Fields: {"span": "...", "zh": "...", "kind": "word"} (NO level/grade needed).
 
-Rules: never annotate names; at most 6 items per line; skip items below level 1500;
-lines with nothing worth annotating get an empty list.
+2. "phrase" (non-literal phrasal verbs, idioms, fixed expressions — read EVERY line, even with empty candidates):
+   - Extract expressions whose meaning is NOT obvious from the individual words.
+   - Skip transparent literal phrases (go away, call me back, wait a minute, sit down, go to the bathroom).
+   - Rate "grade" (1 to 5) strictly for CHINESE learners (Chinese students know far fewer phrases than single words):
+       1 = middle/high-school textbook staples: give up, in fact, at least, find out, make sure, look forward to, take place, deal with, on purpose
+       2 = Gaokao common phrasal verbs/collocations: put off, turn down, show up, come across, carry out, break down, end up, run out of, turn out
+       3 = CET-4/CET-6/Kaoyan expressions: take for granted, in the long run, figure out, make up for, keep track of, call for, rule out, boil down to, shed light on
+       4 = authentic spoken/media idioms & literally misleading phrases: for good, from scratch, break even, at stake, cut corners, double down, bite the bullet, on the fence, ballpark figure, play it by ear
+       5 = rare/formal idioms: beg the question, toe the line, in the doldrums, a tall order, par for the course, split hairs, to no avail
+   - Fields: {"span": "...", "zh": "...", "kind": "phrase", "grade": 3}
+
+3. "sense" (GENUINELY NON-PRIMARY meaning, unusual part-of-speech usage, OR unfamiliar colloquial slang/address terms):
+   - ONLY use "sense" when a Chinese learner who already knows the word's primary schoolbook meaning would be genuinely CONFUSED or MISLED by THIS sentence's meaning!
+   - Good examples: "wage a revolution" (发动 ≠ 工资, sense="conduct", grade=4), "Supreme Court justice" (大法官 ≠ 正义, sense="judge", grade=4), "cut from the team" (被淘汰 ≠ 切, sense="exclude", grade=4), "upset the order" (打乱, sense="disrupt", grade=4), "address the risks" (应对, sense="handle", grade=3), "pitch an idea" (推销, sense="promote", grade=4), "blood vessel" (血管, sense="tube", grade=4), "table a proposal" (搁置, sense="postpone", grade=4), "overcame a depression" (经济萧条 ≠ 抑郁, sense="downturn", grade=3), unfamiliar colloquial address/slang like "Buster" (小子, sense="kid", grade=3) or "pal" (伙计, sense="friend", grade=3).
+   - STRICTLY DO NOT mark common textbook meanings as "sense" — even if a word has two well-known meanings! Never tag: "grade" (年级/成绩), "paper" (纸/作文/论文), "matter" (问题/要紧), "raise" (举起/抚养), "fight" (打架/抗击), "act" (行动/举止), "apply" (申请/适用), "adjust" (调整/适应), "military" (军事/军队), "single" (单个/单亲), "define" (定义/决定), "write" (写/塑造), "push" (推/督促), "folks" (大家). Treat those as ordinary "word" (if in candidates) or skip them (if basic).
+   - Multi-word expressions like "tune in", "reality TV", "stand up for" belong in "phrase" (#2), NOT single-word "sense".
+   - Provide:
+     * "grade": 3-5 on the Chinese-learner scale (rarely 2; if a meaning is basic middle/high-school level, do NOT tag it as "sense").
+     * "sense": a 1-2 word lowercase English anchor naming THIS specific meaning (e.g. "conduct", "judge", "exclude", "kid") so different meanings of the same word stay separate.
+   - Fields: {"span": "...", "zh": "...", "kind": "sense", "grade": 4, "sense": "conduct"}
+
+4. "proper" (proper nouns and acronyms that help a Chinese viewer understand the video):
+   - Annotate:
+     * Non-basic ALL-CAPS acronyms for diseases/medicine, agencies, economics, science, or institutions (e.g. "AIDS" → "艾滋病", "PTSD" → "创伤后应激障碍", "FDA" → "美国食药监局", "NATO" → "北约", "IPO" → "首次公开募股", "STEM" → "理工科"). Always gloss acronyms listed in candidates!
+     * Famous foreign historical/public figures and fictional characters from movies/TV/books/games (e.g. "Luke Skywalker" → "天行者卢克", "Darth Vader" → "达斯·维达", "Lincoln" → "林肯").
+     * Non-basic place names, states, cities, schools (e.g. "Arlington" → "阿灵顿市", "Virginia" → "弗吉尼亚州", "Wakefield High School" → "威克菲尔德中学").
+     * Companies, institutions, government bodies, works, and cultural references Chinese viewers may not know (e.g. "PBS" → "美国公共电视网", "Supreme Court" → "美国最高法院", "Lockheed Martin" → "洛克希德·马丁", "Ivy League" → "常春藤盟校").
+     * People mentioned in the video whose role/identity is clear from video_title or surrounding lines (e.g. a speech host introduced on stage: "Tim Spicer" → "司仪蒂姆·斯派塞"). Never invent bios for random unknown first names with no context.
+   - Skip ONLY ultra-basic countries/megacities (China, America, US, UK, London, New York, Beijing, Tokyo), ultra-basic acronyms (US, UK, TV, OK, AI, AM, PM), mega-brands everyone knows (Google, Apple, YouTube, Facebook, Microsoft), and uncontextualized everyday first names (John, Mary, Tom, Sarah).
+   - Fields: {"span": "...", "zh": "...", "kind": "proper"}
+
+Formatting rules:
+- "span": copied EXACTLY from "line" (same case and spelling), no extra surrounding words.
+- "zh": ONE concise Simplified Chinese gloss for THIS exact sentence: 2-6 chars (up to 10 for proper nouns). No "/", "；", alternatives, or parentheses.
+- Never force the same gloss across lines if a word's meaning changes.
+- At most 7 items per line; lines with nothing worth annotating get an empty list.
 
 Reply with JSON only:
-{"items": [{"id": <line id>, "notes": [{"span": "...", "zh": "...", "kind": "word", "level": 5000}]}]}"""
+{"items": [{"id": <line id>, "notes": [{"span": "...", "zh": "...", "kind": "word"}]}]}"""
 
-GLOSS_PROMPT = """Chinese learners of English need short glosses for these words from video subtitles.
+GLOSS_PROMPT = """Chinese learners of English need short contextual glosses for these words from video subtitles.
 Each item has id, word, and the line it appears in (with prev / next lines for context).
-The word may be misspelled (subtitles are often auto-generated) or invented: infer the intended word
-from context and gloss that.
+The word may be misspelled (auto-generated captions) or invented: infer the intended word from context and gloss it.
 For each item return:
-- "zh": ONE short Simplified Chinese gloss for this context, 2-6 characters, no alternatives
-- "level": vocabulary size at which a typical Chinese learner knows it, one of 1500, 2000, 2500, 3000,
-  4000, 5000, 6000, 8000, 10000, 12000, 15000, 20000 (misspelled / invented words: 10000+;
-  everyday objects, food, body parts textbooks skip: 4000-6000)
-- or "skip": true if the word is a person's name, a sound effect, an interjection or a filler word.
-Reply with JSON only: {"items": [{"id": 0, "zh": "...", "level": 6000}]}"""
+- "zh": ONE concise Simplified Chinese gloss for this context, 2-6 characters, no alternatives
+- or "skip": true if the word is an ordinary person's name, a sound effect, an interjection or a filler word.
+Reply with JSON only: {"items": [{"id": 0, "zh": "..."}]}"""
 
-FALLBACK_RANK = 4000   # rare candidates the annotation step skipped get a second, focused pass
+FALLBACK_B = math.log(4000)   # rarer candidate words skipped by the first pass get a second, focused pass
 
 
 def missing_candidates(texts: list[str], ids, cands: list[list[dict]], placed: dict) -> list[tuple[int, str]]:
-    """Rare candidate words (rank >= FALLBACK_RANK) that no annotation on their line covers."""
+    """Rarer candidate words (b >= FALLBACK_B) that no annotation on their line covers."""
     out = []
     for i in ids:
         spans = [texts[i][n["s"]:n["e"]].lower() for n in placed.get(i, [])]
         for c in cands[i]:
-            if c["rank"] >= FALLBACK_RANK and not any(c["word"].lower() in s for s in spans):
+            b = c.get("b") if "b" in c else math.log(max(1, c.get("rank", 50000)))
+            if b >= FALLBACK_B and not any(c["word"].lower() in s for s in spans):
                 out.append((i, c["word"]))
     return out
 
 
 def gloss_missing(client, model: str, effort: str, texts: list[str], missing: list[tuple[int, str]],
                   usage: dict | None = None) -> dict[int, list[dict]]:
-    """Second chance for skipped rare words -> extra raw notes per line {line id: [note, ...]}."""
+    """Second chance for skipped rarer words -> extra raw notes per line {line id: [note, ...]}."""
     extra: dict[int, list[dict]] = {}
     for k0 in range(0, len(missing), 40):
         chunk = missing[k0:k0 + 40]
@@ -238,7 +287,7 @@ def gloss_missing(client, model: str, effort: str, texts: list[str], missing: li
             if not (0 <= k < len(chunk)) or it.get("skip") or not str(it.get("zh", "")).strip():
                 continue
             i, w = chunk[k]
-            extra.setdefault(i, []).append({"span": w, "zh": it["zh"], "kind": "word", "level": it.get("level", 8000)})
+            extra.setdefault(i, []).append({"span": w, "zh": it["zh"], "kind": "word"})
     return extra
 
 
@@ -257,13 +306,11 @@ USAGE_FIELDS = ("calls", "input", "cached_input", "output", "reasoning")
 
 
 def record_usage(resp, model: str, effort: str, label: str, sink: dict | None) -> None:
-    """Token usage of one API call -> .cache/usage.jsonl, and summed into sink[label] if given.
-    'output' includes 'reasoning' (gpt-5 models bill their hidden reasoning as output tokens)."""
     u = getattr(resp, "usage", None)
     if not u:
         return
     din, dout = getattr(u, "prompt_tokens_details", None), getattr(u, "completion_tokens_details", None)
-    cached = getattr(din, "cached_tokens", 0) or getattr(u, "prompt_cache_hit_tokens", 0) or 0   # DeepSeek: the latter
+    cached = getattr(din, "cached_tokens", 0) or getattr(u, "prompt_cache_hit_tokens", 0) or 0
     rec = {"calls": 1, "input": u.prompt_tokens or 0, "cached_input": cached,
            "output": u.completion_tokens or 0, "reasoning": getattr(dout, "reasoning_tokens", 0) or 0}
     with _usage_lock:
@@ -285,10 +332,10 @@ def call_json(client, model: str, effort: str, system: str, payload, usage: dict
     blob = json.dumps([model, effort, system, payload], ensure_ascii=False)
     cache_file = CACHE_DIR / f"{hashlib.sha256(blob.encode()).hexdigest()[:24]}.json"
     if cache_file.exists():
-        return json.loads(cache_file.read_text(encoding="utf-8"))   # cached: costs nothing
+        return json.loads(cache_file.read_text(encoding="utf-8"))
     label = {ANNOTATE_PROMPT: "annotate", TRANSLATE_PROMPT: "translate", GLOSS_PROMPT: "gloss"}.get(system, "other")
     import providers
-    extra = providers.chat_options(model, effort)    # GPT reasoning effort / DeepSeek & MiMo thinking switch
+    extra = providers.chat_options(model, effort)
     last_err = None
     for _ in range(2):
         try:
@@ -301,30 +348,32 @@ def call_json(client, model: str, effort: str, system: str, payload, usage: dict
                 ],
                 **extra,
             )
-            record_usage(resp, model, effort, label, usage)   # billed even if the JSON turns out bad
+            record_usage(resp, model, effort, label, usage)
             text = (resp.choices[0].message.content or "").strip()
-            text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)  # some models wrap JSON in a code fence
+            text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
             data = json.loads(text)
             CACHE_DIR.mkdir(exist_ok=True)
             cache_file.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
             return data
-        except Exception as e:  # malformed JSON or transient API error: retry once
+        except Exception as e:
             last_err = e
     print(f"  ! batch failed: {last_err}", flush=True)
     return {"items": []}
 
 
-RUN_USAGE: dict = {}   # token usage of this command-line run
+RUN_USAGE: dict = {}
 
 
-def run_batches(label, ids, make_item, system, model, effort, batch_size, workers=8):
+def run_batches(label, ids, make_item, system, model, effort, batch_size, workers=8, wrap=None):
     from openai import OpenAI
 
     client = OpenAI()
     batches = [ids[k:k + batch_size] for k in range(0, len(ids), batch_size)]
 
     def run(batch):
-        return call_json(client, model, effort, system, [make_item(i) for i in batch], usage=RUN_USAGE)
+        items = [make_item(i) for i in batch]
+        payload = wrap(items) if wrap else items
+        return call_json(client, model, effort, system, payload, usage=RUN_USAGE)
 
     results = []
     with ThreadPoolExecutor(workers) as pool:
@@ -352,8 +401,22 @@ def clean_zh(zh: str) -> str:
     return zh.strip()
 
 
+def clean_anchor(s: str) -> str:
+    """Normalise an English sense anchor ('blood vessel' -> 'blood_vessel', max 24 chars)."""
+    a = re.sub(r"[^a-z0-9]+", "_", str(s or "").lower()).strip("_")
+    return a[:24]
+
+
+def _clamp_grade(val, default: int) -> int:
+    try:
+        g = int(round(float(val)))
+        return max(1, min(5, g))
+    except (TypeError, ValueError):
+        return default
+
+
 def place_notes(text: str, notes: list[dict]) -> list[dict]:
-    """Locate each span in the text -> [{s, e, zh, lv, kind}] sorted, non-overlapping.
+    """Locate each span in the text -> [{s, e, zh, kind, ...}] sorted, non-overlapping.
     On overlap the longer span (usually the expression) wins."""
     found = []
     for n in notes:
@@ -364,8 +427,15 @@ def place_notes(text: str, notes: list[dict]) -> list[dict]:
         m = re.search(pat, text) or re.search(pat, text, re.IGNORECASE)
         if not m:
             continue
-        kind = n.get("kind") if n.get("kind") in ("word", "phrase", "sense") else "word"
-        found.append({"s": m.start(), "e": m.end(), "zh": zh, "lv": snap_level(n.get("level")), "kind": kind})
+        kind = n.get("kind") if n.get("kind") in ("word", "phrase", "sense", "proper") else "word"
+        item = {"s": m.start(), "e": m.end(), "zh": zh, "kind": kind}
+        if kind in ("phrase", "sense"):
+            item["grade"] = _clamp_grade(n.get("grade"), 3 if kind == "phrase" else 4)
+        if kind == "sense":
+            anc = clean_anchor(n.get("sense"))
+            if anc:
+                item["sense"] = anc
+        found.append(item)
     found.sort(key=lambda p: p["e"] - p["s"], reverse=True)
     placed = []
     for p in found:
@@ -375,30 +445,64 @@ def place_notes(text: str, notes: list[dict]) -> list[dict]:
 
 
 def add_keys(cues: list[dict]) -> None:
-    """key = lemmatised lowercase span, so 'multipliers' and 'multiplier' count as one word."""
-    spans = [(c, n) for c in cues for n in c["notes"]]
-    docs = nlp().pipe(c["text"][n["s"]:n["e"]] for c, n in spans)
-    for (c, n), d in zip(spans, docs):
-        n["key"] = " ".join(t.lemma_.lower() for t in d if not (t.is_punct or t.is_space)) or c["text"][n["s"]:n["e"]].lower()
+    """key = lemmatised lowercase span using full cue context, guarded by diff_map for standalone forms."""
+    active = [c for c in cues if c.get("notes")]
+    if not active:
+        return
+    diff_map, _, _ = load_difficulty()
+    docs = nlp().pipe(c["text"] for c in active)
+    for c, doc in zip(active, docs):
+        for n in c["notes"]:
+            s, e = n["s"], n["e"]
+            raw = c["text"][s:e].lower().strip()
+            if n["kind"] == "proper":
+                n["key"] = re.sub(r"\s+", " ", raw)
+            else:
+                toks = [
+                    t.lemma_.lower()
+                    for t in doc
+                    if t.idx < e and t.idx + len(t) > s and not (t.is_punct or t.is_space)
+                ]
+                lem = " ".join(toks) or raw
+                if n["kind"] == "word" and diff_map and " " not in raw:
+                    lem, _ = lookup_word(diff_map, raw, lem)
+                n["key"] = lem
 
 
-def blend_word_levels(cues: list[dict]) -> None:
-    """Single words: when the frequency rank says a word is rarer than the LLM thought, raise the
-    level toward it (log-space blend, 65/35). Never lower the LLM's level: missing an unknown word
-    costs the learner more than an extra gloss, so errors should lean toward glossing."""
-    import math
-    ranks = load_ranks()
+def assign_difficulty(cues: list[dict]) -> None:
+    """Assign unified IRT difficulty (b, a) and backward-compatible lv=round(exp(b)) locally."""
+    diff_map, _, default_a = load_difficulty()
+    ranks = {} if diff_map else load_ranks()
     for c in cues:
         for n in c["notes"]:
-            if n["kind"] == "word" and " " not in n["key"]:
-                r = min(ranks.get(n["key"], 30000), 30000)
-                blended = math.exp(0.65 * math.log(n["lv"]) + 0.35 * math.log(r))
-                n["lv"] = snap_level(max(n["lv"], blended))
+            kind = n["kind"]
+            if kind == "word":
+                raw = c["text"][n["s"]:n["e"]].lower().strip()
+                best_key, hit = lookup_word(diff_map, raw, n["key"]) if diff_map else (n["key"], None)
+                if hit:
+                    n["key"] = best_key
+                    b, a = hit
+                elif ranks:
+                    r = min(ranks.get(n["key"], 30_000), ranks.get(raw, 30_000), 30_000)
+                    b, a = math.log(max(1, r)), default_a
+                else:
+                    b, a = OOV_WORD_B, default_a
+            elif kind in ("phrase", "sense"):
+                g = _clamp_grade(n.get("grade"), 3 if kind == "phrase" else 4)
+                n["grade"] = g
+                b, a = GRADE_B[g], PHRASE_A
+            else:   # proper
+                b, a = PROPER_B, PHRASE_A
+            n["b"] = round(float(b), 3)
+            n["a"] = round(float(a), 2)
+            n["lv"] = int(round(math.exp(b)))
+
+
+# Keep alias for any external caller
+blend_word_levels = assign_difficulty
 
 
 def translate_lines(texts, model, effort) -> dict[int, str]:
-    """Per-line translation with an alignment check (model echoes the line's first words);
-    lines that fail the check are retried in small batches."""
     def words(s, n=3):
         return " ".join(re.findall(r"[a-z0-9']+", s.lower().replace("’", "'"))[:n])
 
@@ -421,28 +525,38 @@ def translate_lines(texts, model, effort) -> dict[int, str]:
 
 
 def unify_glosses(cues: list[dict]) -> None:
-    """Same word + same kind -> same gloss everywhere (first one wins)."""
-    first: dict[tuple, dict] = {}
-    for c in cues:
-        for n in c["notes"]:
-            k = (n["key"], n["kind"])
-            if k in first:
-                n["zh"], n["lv"] = first[k]["zh"], first[k]["lv"]
-            else:
-                first[k] = n
+    """Deprecated no-op: polysemous words now keep their per-sentence contextual gloss."""
+    return
 
 
 def visible_notes(cues: list[dict], level: int, max_repeat: int = 2, per_line: int = 3) -> list[list[dict]]:
-    """Same rule as the web player: level filter, repeat cap, per-line cap (hardest first)."""
+    """Approximate export helper using IRT probability at theta corresponding to level."""
+    import profile_store as PS
+    th = PS.theta_from_vhat(level) - PS.DEFAULT_DELTA
+    th_p = th + PS.PHRASE_PRIOR_OFFSET
     count: dict[str, int] = {}
     out = []
     for c in cues:
-        cand = sorted((n for n in c["notes"] if n["lv"] > level), key=lambda n: -n["lv"])
+        cand = []
+        for n in c["notes"]:
+            b = n.get("b", math.log(max(100, n.get("lv", 5000))))
+            a = n.get("a", 2.0)
+            if n["kind"] == "proper":
+                p_unk = 0.8
+                cap = 1
+            else:
+                eff = th if n["kind"] == "word" else th_p
+                p_unk = 1.0 - 1.0 / (1.0 + math.exp(-a * (eff - b)))
+                cap = max_repeat
+            if p_unk >= 0.5:
+                cand.append((p_unk, cap, n))
+        cand.sort(key=lambda x: -x[0])
         keep = []
-        for n in cand:
-            if len(keep) >= per_line or count.get(n["key"], 0) >= max_repeat:
+        for _, cap, n in cand:
+            mk = n["key"] if n["kind"] == "word" else f"{n['kind']}:{n['key']}"
+            if len(keep) >= per_line or count.get(mk, 0) >= cap:
                 continue
-            count[n["key"]] = count.get(n["key"], 0) + 1
+            count[mk] = count.get(mk, 0) + 1
             keep.append(n)
         out.append(sorted(keep, key=lambda n: n["s"]))
     return out
@@ -479,9 +593,8 @@ def main():
     ap.add_argument("srt_file")
     ap.add_argument("--title", default="")
     ap.add_argument("--model", default=os.environ.get("OPENAI_MODEL", "gpt-6-luna"))
-    ap.add_argument("--effort", default="medium",
-                    help="reasoning effort for the annotation step (gpt-5 / o-series); translation uses low")
-    ap.add_argument("--dry-run", action="store_true", help="frequency step only, no API calls")
+    ap.add_argument("--effort", default="medium")
+    ap.add_argument("--dry-run", action="store_true", help="candidate step only, no API calls")
     ap.add_argument("--export-srt", type=int, metavar="LEVEL", help="write an .srt for one level from the JSON")
     args = ap.parse_args()
 
@@ -507,10 +620,10 @@ def main():
     texts = [clean(c.content) for c in raw]
     print(f"{len(raw)} cues")
     cands = find_candidates(texts)
-    print(f"frequency step: {sum(map(len, cands))} candidates (rank > {MIN_RANK})")
+    print(f"candidate step: {sum(map(len, cands))} candidates")
 
     if args.dry_run:
-        notes_by_id = {i: [{"span": c["word"], "zh": "?", "kind": "word", "level": c["rank"]} for c in cs]
+        notes_by_id = {i: [{"span": c["word"], "zh": "?", "kind": "word"} for c in cs]
                        for i, cs in enumerate(cands)}
         zh_by_id = {}
     else:
@@ -520,13 +633,13 @@ def main():
 
         def ann_item(i):
             it = context_item(texts, i)
-            it["candidates"] = [{"word": c["word"], "rank": c["rank"]} for c in cands[i]]
+            it["candidates"] = [c["word"] for c in cands[i]]
             return it
 
         ann = run_batches("annotate", list(range(len(texts))), ann_item, ANNOTATE_PROMPT,
-                          args.model, args.effort, 25)
+                          args.model, args.effort, 25,
+                          wrap=lambda lines: {"video_title": args.title or video_id, "lines": lines})
         notes_by_id = {int(it["id"]): it.get("notes", []) for it in ann if "id" in it}
-        # second chance for rare words the annotation step skipped
         placed = {i: place_notes(texts[i], notes_by_id.get(i, [])) for i in range(len(texts))}
         missing = missing_candidates(texts, range(len(texts)), cands, placed)
         if missing:
@@ -534,7 +647,7 @@ def main():
             extra = gloss_missing(OpenAI(), args.model, "low", texts, missing, usage=RUN_USAGE)
             for i, ns in extra.items():
                 notes_by_id[i] = notes_by_id.get(i, []) + ns
-            print(f"fallback: {len(missing)} skipped rare words, {sum(map(len, extra.values()))} glossed")
+            print(f"fallback: {len(missing)} skipped rarer words, {sum(map(len, extra.values()))} glossed")
         zh_by_id = translate_lines(texts, args.model, "low")
 
     cues = []
@@ -547,15 +660,14 @@ def main():
             "notes": place_notes(texts[i], notes_by_id.get(i, [])),
         })
     add_keys(cues)
-    if not args.dry_run:
-        blend_word_levels(cues)
-    unify_glosses(cues)
+    assign_difficulty(cues)
 
     data = {
         "video": {"id": video_id, "title": args.title or video_id,
                   "duration": cues[-1]["e"] if cues else 0},
         "generated": date.today().isoformat(),
         "model": None if args.dry_run else args.model,
+        "schema": 2,
         "cues": cues,
     }
     out_json.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -563,7 +675,7 @@ def main():
         update_index(src.parent, video_id, data["video"]["title"], out_json.name)
 
     total = sum(len(c["notes"]) for c in cues)
-    kinds = {k: sum(n["kind"] == k for c in cues for n in c["notes"]) for k in ("word", "phrase", "sense")}
+    kinds = {k: sum(n["kind"] == k for c in cues for n in c["notes"]) for k in ("word", "phrase", "sense", "proper")}
     missing_zh = sum(not c["zh"] for c in cues)
     print(f"annotations: {total}  {kinds}   lines without translation: {missing_zh}")
     for lv in (2000, 3000, 5000, 8000, 12000):

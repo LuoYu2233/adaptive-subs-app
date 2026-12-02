@@ -56,8 +56,8 @@ async function handle(msg) {
   const s = await findServer(msg.type === "health");
   if (!s) return { error: "noserver" };
   if (msg.type === "health") {
-    return { ok: true, base: s.base, ext: !!s.h.ext, key: !!s.h.key, asr: !!s.h.asr, model: s.h.model,
-             provider: s.h.provider_name || "", setup: s.h.setup ? s.base + s.h.setup : "",
+    return { ok: true, base: s.base, ext: !!s.h.ext, key: !!s.h.key, asr: !!s.h.asr, asr_mode: s.h.asr_mode || "",
+             model: s.h.model, provider: s.h.provider_name || "", setup: s.h.setup ? s.base + s.h.setup : "",
              profile: s.h.profile ? s.base + s.h.profile : "" };
   }
   if (!s.h.ext) return { error: "oldserver" };
@@ -73,8 +73,8 @@ async function handle(msg) {
       const r = await fetch(`${s.base}/api/profile${msg.summary ? "?summary=1" : ""}`, { headers: HEADERS, cache: "no-store" });
       return await json(r);
     }
-    if (msg.type === "mark" || msg.type === "setprofile" || msg.type === "explain") {
-      const r = await fetch(`${s.base}/api/${{ mark: "mark", setprofile: "profile", explain: "explain" }[msg.type]}`, {
+    if (msg.type === "mark" || msg.type === "watch" || msg.type === "setprofile" || msg.type === "explain") {
+      const r = await fetch(`${s.base}/api/${{ mark: "mark", watch: "watch", setprofile: "profile", explain: "explain" }[msg.type]}`, {
         method: "POST",
         headers: { ...HEADERS, "Content-Type": "application/json" },
         body: JSON.stringify(msg.payload),

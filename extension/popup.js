@@ -1,6 +1,7 @@
 "use strict";
 const LEVELS = [1500, 2000, 2500, 3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000];
-const DEFAULTS = { enabled: true, level: 3000, pref: "more", mode: "adaptive", gloss: "over", hideNative: true, pos: "bottom", cover: "on" };
+const DEFAULTS = { enabled: true, level: 3000, pref: "concise", mode: "adaptive", gloss: "over", hideNative: true, pos: "bottom", cover: "on", showProper: true };
+const normPref = (v) => (v === "detailed" ? "detailed" : "concise");
 const $ = (s) => document.querySelector(s);
 let cfg = { ...DEFAULTS };
 let prof = null;          // profile summary from the local program (null: program not running / old version)
@@ -11,12 +12,13 @@ const level = () => (prof ? nearest(prof.level) : cfg.level);
 function render() {
   $("#enabled").checked = cfg.enabled;
   $("#hideNative").checked = cfg.hideNative;
+  $("#showProper").checked = cfg.showProper !== false;
   const i = Math.max(0, LEVELS.indexOf(level()));
   $("#level").value = i;
   $("#levelValue").textContent = `≈ ${LEVELS[i].toLocaleString("en-US")} 词`;
   $("#levelNote").textContent = !prof ? "程序没开时只保存在这个浏览器里" : prof.test
-    ? `来自词汇测试（${prof.test.date}）· 拖动可以手动调整`
-    : prof.setup ? "按考试成绩 / 身份估计 · 做一次词汇测试会更准" : "拖动调整，或建立英语画像自动设置";
+    ? `3PL 自适应测试（${prof.test.date}）· 拖动可临时微调`
+    : prof.setup ? "按考试 / 身份估算起点 · 做一次测试会准很多" : "拖动调整，或建立英语画像自动测准";
   document.querySelectorAll(".seg[data-key]").forEach((seg) => {
     seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(cfg[seg.dataset.key] === b.dataset.v)));
   });
@@ -29,10 +31,11 @@ function renderProfile() {
   if (!prof) { box.hidden = true; return; }
   box.hidden = false;
   box.classList.toggle("todo", !prof.setup);
+  const marked = (prof.stats.marked_known || 0) + (prof.stats.marked_unknown || 0);
+  const phr = prof.irt && prof.irt.phrase_tier ? prof.irt.phrase_tier.split("（")[0] : "";
   $("#profileText").innerHTML = !prof.setup
-    ? "<b>还没有建立英语画像。</b>填一下考试成绩、做个 3 分钟的词汇测试，注释会准很多。"
-    : `熟词库 <b>${prof.stats.known.toLocaleString("en-US")}</b> 词${prof.lists.length ? ` · 含${prof.lists.join("、")}词表` : ""}` +
-      ` · 标记过 <b>${prof.stats.marked_known + prof.stats.marked_unknown}</b> 个词`;
+    ? "<b>还没有建立英语画像。</b>做个 3 分钟四选一自适应测试，注释会准很多。"
+    : `${phr ? `短语：<b>${phr}</b> · ` : ""}看视频标记过 <b>${marked}</b> 个词`;
   $("#openProfile").textContent = prof.setup ? "英语画像 ›" : "建立英语画像（约 3 分钟）";
 }
 
@@ -45,11 +48,13 @@ function save() {
 // below turns it on — so there is no list of UP 主s it was closed for any more.)
 chrome.storage.local.get(["settings"], (r) => {
   cfg = { ...DEFAULTS, ...((r && r.settings) || {}) };
+  cfg.pref = normPref(cfg.pref);
   render();
 });
 
 $("#enabled").addEventListener("change", (e) => { cfg.enabled = e.target.checked; save(); });
 $("#hideNative").addEventListener("change", (e) => { cfg.hideNative = e.target.checked; save(); });
+$("#showProper").addEventListener("change", (e) => { cfg.showProper = e.target.checked; save(); });
 $("#level").addEventListener("input", (e) => {
   cfg.level = LEVELS[+e.target.value];
   save();
@@ -64,24 +69,49 @@ $("#level").addEventListener("input", (e) => {
   }
   render();
 });
+let activeTabId = null;
+let setHereUI = null;
+
 document.querySelectorAll(".seg[data-key]").forEach((seg) => {
   seg.addEventListener("click", (e) => {
     const b = e.target.closest("button");
-    if (b) { cfg[seg.dataset.key] = b.dataset.v; save(); }
+    if (!b) return;
+    const key = seg.dataset.key;
+    cfg[key] = b.dataset.v;
+    save();
+    // Clicking "遮挡板：开 / 关" on a video page immediately shows / hides the board on this video too
+    if (key === "cover" && activeTabId != null) {
+      chrome.tabs.sendMessage(activeTabId, { type: "cover", on: cfg.cover === "on" }, (r) => {
+        if (!chrome.runtime.lastError && r && setHereUI) setHereUI(!!r.cover);
+      });
+    }
   });
 });
 
-// the video in the current tab: cover board on / off for its UP 主 / YouTube channel
-// (the tab's content script answers; on other pages nobody does and the row stays hidden)
+// the video in the current tab: cover board on / off for its UP 主 / YouTube channel + regen button
 chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
   const tab = tabs && tabs[0];
   if (!tab || tab.id == null) return;
   chrome.tabs.sendMessage(tab.id, { type: "where" }, (w) => {
-    if (chrome.runtime.lastError || !w || !w.owner) return;
+    if (chrome.runtime.lastError || !w) return;
+    if (w.hasVideo) activeTabId = tab.id;
+    if (w.canRegen) {
+      const rr = $("#regenRow"), rb = $("#regenBtn");
+      rr.hidden = false;
+      rb.addEventListener("click", () => {
+        rb.disabled = true;
+        rb.textContent = "已开始重新生成…";
+        chrome.tabs.sendMessage(tab.id, { type: "regen" }, () => {
+          setTimeout(() => window.close(), 350);
+        });
+      });
+    }
+    if (!w.hasVideo) return;
     const row = $("#coverHere"), seg = row.querySelector(".seg");
-    const name = w.name.length > 14 ? `${w.name.slice(0, 13)}…` : w.name;
-    $("#coverHereLabel").textContent = `${w.here}${name ? `（${name}）` : ""}`;
+    const name = w.name && w.name.length > 14 ? `${w.name.slice(0, 13)}…` : (w.name || "");
+    $("#coverHereLabel").textContent = w.owner ? `${w.here}${name ? `（${name}）` : ""}` : "当前视频";
     const show = (on) => seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String((b.dataset.v === "on") === on)));
+    setHereUI = show;
     show(w.cover);
     row.hidden = false;
     seg.addEventListener("click", (e) => {
@@ -123,6 +153,8 @@ chrome.runtime.sendMessage({ type: "health" }, (r) => {
   } else if (!r.key) {
     status("bad", `已连接，但还没填 ${r.provider || "注释模型"} 的 API key：点右下角「程序设置」`);
   } else {
-    status("ok", `已连接 · 注释用 ${r.provider}` + (r.asr ? " · 可以语音识别" : " · 语音识别未设置"));
+    const asrText = !r.asr ? " · 语音识别未设置"
+      : r.asr_mode === "local" ? " · 全本地语音识别（免费）" : " · 云端语音识别（MiMo）";
+    status("ok", `已连接 · 注释用 ${r.provider}` + asrText);
   }
 });

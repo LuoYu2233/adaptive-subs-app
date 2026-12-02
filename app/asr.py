@@ -31,7 +31,7 @@ import numpy as np
 
 SR = 16000
 FRAME = 0.03                 # analysis frame, seconds
-MAX_LINE = 7.0               # longest piece (one subtitle line)
+MAX_LINE = 5.2               # longest piece (one subtitle line; keeps captions cleanly 1-2 rows)
 MIN_PAUSE = 0.3              # a pause at least this long ends a line
 MAX_HOURS = 3                # refuse longer videos (memory: ~115 MB of samples per hour)
 PRICE_PER_HOUR_CNY = 0.5     # MiMo V2.5 ASR list price

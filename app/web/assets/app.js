@@ -7,16 +7,14 @@
 
   const LEVELS = [1500, 2000, 2500, 3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000];
   const GAP_GRACE = 0.6;  // seconds a line stays visible after it ends, then the screen goes blank
-  // How eagerly to gloss. Default "more": better a few known words glossed than unknown ones missed.
-  //   factor: a note shows when its level > your vocabulary × factor
-  //   perLine / repeat: max glosses per line / times the same word is glossed per video
+  // How eagerly to gloss. Default "concise" (55%): clean everyday watching; "detailed" (30%): catch borderline words.
   const PREFS = {
-    more: { factor: 0.7, perLine: 4, repeat: 3 },
-    normal: { factor: 1.0, perLine: 3, repeat: 2 },
-    less: { factor: 1.3, perLine: 2, repeat: 1 },
+    concise: { tau: 0.55, perLine: 2, repeat: 2 },
+    detailed: { tau: 0.30, perLine: 4, repeat: 3 },
   };
+  const normPref = (v) => (v === "detailed" ? "detailed" : "concise");
   const STORE_KEY = "adaptive-subs:v2";
-  const KIND_LABEL = { word: "单词", phrase: "短语", sense: "熟词僻义" };
+  const KIND_LABEL = { word: "单词", phrase: "短语", sense: "熟词僻义", proper: "专有名词" };
 
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -30,11 +28,12 @@
     level: LEVELS.includes(saved.level) ? saved.level : 5000,
     mode: saved.mode || "adaptive",          // adaptive | plain | bilingual
     gloss: saved.gloss || "over",            // over | paren
-    pref: PREFS[saved.pref] ? saved.pref : "more",   // more | normal | less (how many glosses)
+    pref: normPref(saved.pref),              // concise (55%) | detailed (30%)
     subPos: saved.subPos || "inside",        // inside (over the video) | below
     autoPause: !!saved.autoPause,
     known: new Set(saved.known || []),       // never gloss
     unknown: new Set(saved.unknown || []),   // always gloss
+    tempUnknown: new Map(),                  // recent lookups (auto-decaying)
     book: Array.isArray(saved.book) ? saved.book : [],
     introSeen: !!saved.introSeen,
     test: saved.test || null,
@@ -47,10 +46,22 @@
     statusMsg: "",                           // message shown before subtitles arrive
   };
   const isDone = (ci) => !S.annDone || S.annDone.has(ci);
-  const isHard = (n) => n.lv > S.level * PREFS[S.pref].factor;   // above the viewer's level?
-  // marks / known-word library are keyed by word; phrases and special senses get their own keys,
-  // so knowing a word never hides its uncommon meaning
-  const markKey = (n) => (n.kind === "word" ? n.key : `${n.kind}:${n.key}`);
+  const sig = (x) => (x >= 0 ? 1 / (1 + Math.exp(-x)) : Math.exp(x) / (1 + Math.exp(x)));
+  function probUnknown(n) {
+    const b = n.b != null ? Number(n.b) : Math.log(Math.max(100, Number(n.lv) || 5000));
+    const a = n.a != null ? Number(n.a) : (n.kind === "word" ? 2.0 : 1.8);
+    const th = (shared && shared.irt && shared.irt.theta) ? Number(shared.irt.theta) : Math.log(Math.max(500, S.level / 1.55));
+    const thP = (shared && shared.irt && shared.irt.theta_phr) ? Number(shared.irt.theta_phr) : (th - 1.0);
+    const delta = (shared && shared.irt && shared.irt.delta != null) ? Number(shared.irt.delta) : 0.50;
+    const eff = (n.kind === "phrase" ? thP : th) - delta;
+    return 1 - sig(a * (eff - b));
+  }
+  const isHard = (n) => (n.kind === "proper" ? true : probUnknown(n) >= PREFS[S.pref].tau);
+  const markKey = (n) => (
+    n.kind === "word" ? n.key
+    : n.kind === "sense" ? (n.sense ? `sense:${n.key}:${n.sense}` : `sense:${n.key}`)
+    : `${n.kind}:${n.key}`
+  );
   // Opened from the local program: the profile (level + known-word library + marks) lives there,
   // shared with the Bilibili extension and the profile page. On GitHub Pages: this browser only.
   let shared = null;
@@ -84,16 +95,18 @@
       const cand = [];
       c.notes.forEach((n, i) => {
         const mk = markKey(n);
-        const forced = S.unknown.has(mk);
+        const forced = S.unknown.has(mk) || S.tempUnknown.has(mk);
         if (!forced && S.known.has(mk)) return;
-        if (forced || isHard(n)) cand.push({ i, forced, lv: n.lv, key: mk });
+        if (forced || isHard(n)) {
+          cand.push({ i, forced, pUnk: n.kind === "proper" ? 0.55 : S.tempUnknown.has(mk) ? 0.90 : probUnknown(n), key: mk, repeatCap: n.kind === "proper" ? 1 : PREFS[S.pref].repeat });
+        }
       });
-      cand.sort((a, b) => (b.forced - a.forced) || (b.lv - a.lv));
+      cand.sort((a, b) => (b.forced - a.forced) || (b.pUnk - a.pUnk));
       const keep = new Set();
       for (const x of cand) {
         if (keep.size >= PREFS[S.pref].perLine) break;
         const seen = count.get(x.key) || 0;
-        if (!x.forced && seen >= PREFS[S.pref].repeat) continue;
+        if (!x.forced && seen >= x.repeatCap) continue;
         count.set(x.key, seen + 1);
         keep.add(x.i);
       }
@@ -354,13 +367,27 @@
       S.level = nearestLevel(p.level);
       S.known = new Set(p.known);
       S.unknown = new Set(p.unknown);
+      S.tempUnknown = new Map(Object.entries(p.temp_unknown || {}));
       if (S.cues.length) renderAll(); else renderControls();
     } catch { /* old program version: keep this browser's own marks */ }
+  }
+  function noteMetaForKey(key) {
+    for (let ci = 0; ci < S.cues.length; ci++) {
+      const c = S.cues[ci], vis = S.visible[ci] || new Set();
+      for (let ni = 0; ni < c.notes.length; ni++) {
+        const n = c.notes[ni];
+        if (markKey(n) === key) {
+          return { kind: n.kind, shown: vis.has(ni), ...(n.b != null ? { b: n.b, a: n.a } : {}) };
+        }
+      }
+    }
+    return {};
   }
   async function pushMark(key, state) {
     if (!shared) return;
     try {
-      const r = await fetch("api/mark", { method: "POST", headers: API_H, body: JSON.stringify({ key, state }) });
+      const meta = (state === "known" || state === "unknown") ? noteMetaForKey(key) : {};
+      const r = await fetch("api/mark", { method: "POST", headers: API_H, body: JSON.stringify({ key, state, ...meta }) });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       loadShared();
     } catch { toast("标记没能保存到 Adaptive Subs 程序（只保存在这个浏览器里）"); }

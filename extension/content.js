@@ -14,11 +14,12 @@
 
   const LEVELS = [1500, 2000, 2500, 3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000];
   const PREFS = {
-    more: { factor: 0.7, perLine: 4, repeat: 3 },
-    normal: { factor: 1.0, perLine: 3, repeat: 2 },
-    less: { factor: 1.3, perLine: 2, repeat: 1 },
+    concise: { tau: 0.55, perLine: 2, repeat: 2 },
+    detailed: { tau: 0.30, perLine: 4, repeat: 3 },
   };
-  const DEFAULTS = { enabled: true, level: 3000, pref: "more", mode: "adaptive", gloss: "over", hideNative: true, pos: "bottom", cover: "on" };
+  const normPref = (v) => (v === "detailed" ? "detailed" : "concise");
+  const curPref = () => PREFS[normPref(cfg.pref)];
+  const DEFAULTS = { enabled: true, level: 3000, pref: "concise", mode: "adaptive", gloss: "over", hideNative: true, pos: "bottom", cover: "on", showProper: true };
   const GAP_GRACE = 0.5;     // a line stays this long after it ends, then the box disappears
   // Bilibili request signature ("WBI"): fixed shuffle of the two keys published by /nav
   const MIXIN = [46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35, 27, 43, 5, 49, 33, 9, 42, 19, 29, 28,
@@ -62,15 +63,32 @@
     coverByDefault: false,      // off until the viewer turns it on for an UP 主 (P, or the popup)
   };
 
-  // Learner profile from the local program (shared with the profile page and the player):
-  //   known   = known-word library (exam lists + frequent words + test + "我认识" marks)
-  //   unknown = always gloss ("我不认识" marks + words answered 不认识 in the test)
-  // Phrase and special-sense notes use their own keys ("phrase:…", "sense:…"), so knowing a word
-  // never hides its uncommon meaning.
-  const PF = { ok: false, rev: -1, level: 0, known: new Set(), unknown: new Set(), marks: new Map(), lastCheck: 0 };
-  let defs = {};    // key -> short Chinese meaning, for words marked 不认识 that had no annotation
-  const markKey = (n) => (n.kind === "word" ? n.key : `${n.kind}:${n.key}`);
+  // Learner IRT profile from the local program (shared with the profile page and the player):
+  //   theta / thetaPhr / delta = IRT ability parameters + watching discount
+  //   known / unknown          = explicit exception marks (always overrides the model)
+  // Polysemy isolation: primary word uses "<lemma>", non-primary sense uses "sense:<lemma>:<anchor>",
+  // phrase uses "phrase:<expr>", proper noun uses "proper:<key>".
+  const PF = { ok: false, rev: -1, level: 0, theta: 0, thetaPhr: 0, delta: 0.50,
+               known: new Set(), unknown: new Set(), tempUnknown: new Map(), marks: new Map(), lastCheck: 0 };
+  const WATCH = { vid: "", cues: new Set(), dwell: new Map(), acted: new Set(), lookups: new Map(),
+                  tempSeen: new Set(), decayed: new Set(), dirty: false, lastFlushAt: 0 };
+  let defs = {};    // key -> short Chinese meaning, for words marked 不认识 / temporary unknown that had no annotation
+  const markKey = (n) => (
+    n.kind === "word" ? n.key
+    : n.kind === "sense" ? (n.sense ? `sense:${n.key}:${n.sense}` : `sense:${n.key}`)
+    : `${n.kind}:${n.key}`
+  );
   const effLevel = () => (PF.ok && PF.level) || cfg.level;
+  const sig = (x) => (x >= 0 ? 1 / (1 + Math.exp(-x)) : Math.exp(x) / (1 + Math.exp(x)));
+  function probUnknown(n) {
+    const b = n.b != null ? Number(n.b) : Math.log(Math.max(100, Number(n.lv) || 5000));
+    const a = n.a != null ? Number(n.a) : (n.kind === "word" ? 2.0 : 1.8);
+    const th = PF.ok && PF.theta ? PF.theta : Math.log(Math.max(500, effLevel() / 1.55));
+    const thP = PF.ok && PF.thetaPhr ? PF.thetaPhr : (th - 1.0);
+    const delta = PF.ok && PF.delta != null ? PF.delta : 0.50;
+    const eff = (n.kind === "phrase" ? thP : th) - delta;
+    return 1 - sig(a * (eff - b));
+  }
 
   // ------------------------------------------------------------ helpers ---
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -148,8 +166,10 @@
 
   // ------------------------------------------------------------- loading ---
   async function load(key) {
+    flushWatch(true);
+    resetWatch(key.str);
     const gen = ++S.gen;
-    Object.assign(S, { key: key.str, page: key, id: null, asr: false, cues: [], visible: [], annDone: null, since: 0, cur: -2, dirty: true,
+    Object.assign(S, { key: key.str, page: key, id: null, asr: false, regenPayload: null, cues: [], visible: [], annDone: null, since: 0, cur: -2, dirty: true,
       owner: null, ownerName: "" });
     lastLayout = "";
     if (!cfg.enabled) return;
@@ -164,13 +184,18 @@
     if (gen !== S.gen) return;
     if (r.cached) {
       S.id = r.id;
+      S.regenPayload = r.id === key.v ? { id: key.v, source: "youtube" } : { id: r.id, source: "asr", yt: key.v };
       setCues(r.data.cues);
-      return pill(r.id === key.v ? "注释已载入（这个视频之前生成过）" : "已载入之前语音识别的英文字幕和注释", { hideAfter: 4000 });
+      return pill(r.id === key.v ? "注释已载入（之前生成过）" : "已载入之前语音识别的英文字幕和注释", {
+        hideAfter: 6000,
+        action: { label: "重新生成注释", fn: () => regenGloss(gen) },
+      });
     }
     if (r.nosubs && S.page) return offerASR(gen, ytASR(S.page), "这个视频没有英文字幕");
     if (r.error) return pill(serverMsg(r), r.retry ? { sticky: true, action: { label: "重试", fn: () => { S.key = null; } } } : { sticky: true });
     // started before (another tab), or an older program that starts generating right away
     if (r.running || !r.cues) return follow(gen, r.id || key.v, "正在获取 YouTube 英文字幕…");
+    S.regenPayload = { id: key.v, source: "youtube" };
     setCues(r.cues);                               // plain English now; glosses after a click
     offerGloss(gen, { id: key.v, source: "youtube" }, `已载入 YouTube ${r.source === "auto" ? "自动生成的" : "上传者提供的"}英文字幕`);
   }
@@ -179,6 +204,7 @@
   // as plain English, and the glosses are generated only after a click — like speech recognition. A video
   // done (or started) before just loads.
   function offerGloss(gen, payload, label) {
+    S.regenPayload = payload;
     pill(`${label} · 生词注释按你的 key 计费（10 分钟约 ¥0.1–0.3）`, {
       sticky: true,
       action: { label: "生成注释", fn: () => startGloss(gen, payload, label) },
@@ -186,12 +212,23 @@
   }
   async function startGloss(gen, payload, label) {
     if (gen !== S.gen) return;
+    S.regenPayload = payload;
     pill("正在开始生成注释…", { sticky: true });
     const r = await bg({ type: "open", payload });
     if (gen !== S.gen) return;
     if (r.error) return pill(serverMsg(r), { sticky: true, action: { label: "重试", fn: () => startGloss(gen, payload, label) } });
     if (r.cached) { S.id = r.id || payload.id; setCues(r.data.cues); return pill("注释已载入", { hideAfter: 3000 }); }
     follow(gen, r.id || payload.id, "正在生成注释，先处理你正在看的位置…");
+  }
+  async function regenGloss(gen) {
+    if (gen !== S.gen || !S.regenPayload) return;
+    pill("正在重新生成注释…", { sticky: true });
+    S.cues.forEach((c) => { c.notes = []; });
+    computeVisible();
+    const r = await bg({ type: "open", payload: { ...S.regenPayload, force: true } });
+    if (gen !== S.gen) return;
+    if (r.error) return pill(serverMsg(r), { sticky: true, action: { label: "重试", fn: () => regenGloss(gen) } });
+    follow(gen, r.id || S.id || S.regenPayload.id, "正在用新版模型重新生成注释，先处理你正在看的位置…");
   }
 
   function ytASR(key) {
@@ -257,8 +294,12 @@
       if (gen !== S.gen) return;
       if (r.error) return pill(serverMsg(r), { sticky: true });
       if (r.cached) {
+        S.regenPayload = { ...meta, cues };
         setCues(r.data.cues);
-        return pill("注释已载入（这个视频之前生成过）", { hideAfter: 4000 });
+        return pill("注释已载入（之前生成过）", {
+          hideAfter: 6000,
+          action: { label: "重新生成注释", fn: () => regenGloss(gen) },
+        });
       }
       if (r.running) return follow(gen, S.id, "正在生成注释，先处理你正在看的位置…");
       offerGloss(gen, { ...meta, cues }, label);
@@ -276,13 +317,23 @@
     if (gen !== S.gen) return;
     if (probe.cached) {
       S.id = payload.id;
+      S.regenPayload = payload;
       setCues(probe.data.cues);
-      return pill("已载入之前语音识别的英文字幕和注释", { hideAfter: 4000 });
+      return pill("已载入之前语音识别的英文字幕和注释", {
+        hideAfter: 6000,
+        action: { label: "重新生成注释", fn: () => regenGloss(gen) },
+      });
     }
     if (probe.running) return follow(gen, payload.id, "语音识别进行中…");
     if (probe.error && probe.error !== "noasr") return pill(`${why}。${serverMsg(probe)}`, { sticky: true });
-    if (probe.error === "noasr") return pill(`${why}。要用语音识别，先在程序设置里填写小米 MiMo 的 API key`, { sticky: true });
-    pill(`${why}。视频说的是英语的话，可以用语音识别生成英文字幕（10 分钟约 ¥0.1）`, {
+    if (probe.error === "noasr") return pill(`${why}。要用语音识别，请安装本地模型或在程序设置里填写小米 MiMo API key`, { sticky: true });
+    if (probe.asr_mode === "local") {
+      return pill(`${why}。视频说的是英语的话，可以用本机模型免费生成英文字幕（离线零费用）`, {
+        sticky: true,
+        action: { label: "本地识别英文字幕", fn: () => startASR(gen, payload) },
+      });
+    }
+    pill(`${why}。视频说的是英语的话，可以用云端语音识别生成英文字幕（10 分钟约 ¥0.08）`, {
       sticky: true,
       action: { label: "语音识别英文字幕", fn: () => startASR(gen, payload) },
     });
@@ -290,6 +341,7 @@
 
   async function startASR(gen, payload) {
     if (gen !== S.gen) return;
+    S.regenPayload = payload;
     pill("正在启动语音识别…", { sticky: true });
     const r = await bg({ type: "open", payload });
     if (gen !== S.gen) return;
@@ -306,8 +358,49 @@
     poll(gen);
   }
 
-  function setCues(cues) {
-    S.cues = cues.map((c) => ({ s: c.s, e: c.e, text: c.text, zh: c.zh || "", notes: c.notes || [] }));
+  // Split overly long subtitle cues (>78 chars, or >64 chars across sentences) into compact 1-2 line chunks
+  // without ever cutting inside an annotation note span, scaling timestamps proportionally.
+  function splitOneCue(c, depth = 0) {
+    const text = c.text || "";
+    const L = text.length;
+    if (depth >= 2 || L <= 64) return [c];
+    const notes = c.notes || [];
+    const safe = (idx) => !notes.some((n) => n.s < idx && idx < n.e);
+    const lo = Math.floor(L * 0.28), hi = Math.ceil(L * 0.75), mid = L / 2;
+    let bestSent = -1, bestClause = -1, bestConj = -1, bestAny = -1;
+    const closer = (prev, cur) => (prev < 0 || Math.abs(cur - mid) < Math.abs(prev - mid)) ? cur : prev;
+    const conjRe = /^(and|but|so|or|because|that|which|when|if|while|though|although)\b/i;
+    for (let i = lo; i <= hi; i++) {
+      if (text[i] !== " " || !safe(i)) continue;
+      const prevCh = text[i - 1];
+      if (prevCh === "." || prevCh === "!" || prevCh === "?") bestSent = closer(bestSent, i);
+      else if (prevCh === "," || prevCh === ";" || prevCh === ":" || prevCh === "—") bestClause = closer(bestClause, i);
+      else if (conjRe.test(text.slice(i + 1, i + 12))) bestConj = closer(bestConj, i);
+      bestAny = closer(bestAny, i);
+    }
+    // Between 65..78 chars, only split if there's an explicit sentence boundary
+    const cut = bestSent >= 0 ? bestSent : (L <= 78 ? -1 : (bestClause >= 0 ? bestClause : bestConj >= 0 ? bestConj : bestAny));
+    if (cut < 0) return [c];
+    const leftText = text.slice(0, cut).trimEnd();
+    let rightStart = cut + 1;
+    while (rightStart < L && text[rightStart] === " ") rightStart++;
+    const rightText = text.slice(rightStart).trimEnd();
+    if (!leftText || !rightText) return [c];
+    const frac = leftText.length / Math.max(1, leftText.length + rightText.length);
+    const tMid = +(c.s + (c.e - c.s) * frac).toFixed(3);
+    const leftNotes = [], rightNotes = [];
+    for (const n of notes) {
+      if (n.e <= leftText.length) leftNotes.push(n);
+      else if (n.s >= rightStart) rightNotes.push({ ...n, s: n.s - rightStart, e: n.e - rightStart });
+    }
+    const c1 = { s: c.s, e: tMid, text: leftText, zh: c.zh || "", notes: leftNotes };
+    const c2 = { s: tMid, e: c.e, text: rightText, zh: c.zh || "", notes: rightNotes };
+    return [...splitOneCue(c1, depth + 1), ...splitOneCue(c2, depth + 1)];
+  }
+
+  function setCues(cues, split = !S.annDone) {
+    const base = cues.map((c) => ({ s: c.s, e: c.e, text: c.text, zh: c.zh || "", notes: c.notes || [] }));
+    S.cues = split ? base.flatMap((c) => splitOneCue(c)) : base;
     computeVisible();
   }
 
@@ -349,6 +442,7 @@
         } else if (type === "done") {
           finished = true;
           S.annDone = null;
+          setCues(S.cues, true);
           pill(`注释已全部生成（用时 ${d.seconds} 秒），下次打开会直接载入`, { hideAfter: 5000 });
         } else if (type === "fail") {
           finished = true;
@@ -364,13 +458,15 @@
   }
 
   // ------------------------------------------- which glosses to show (core) ---
-  // "forced" (marked 不认识) > "known" (in the library / marked 认识) > level rule ("hard" / "easy")
+  // "forced" (marked 不认识) > "known" (marked 认识) > "temp" (recent lookup) > proper noun > IRT P(unknown) >= tau
   function noteState(n) {
     const mk = markKey(n);
     if (PF.unknown.has(mk)) return "forced";
     if (PF.known.has(mk)) return "known";
-    const pref = PREFS[cfg.pref] || PREFS.more;
-    return n.lv > effLevel() * pref.factor ? "hard" : "easy";
+    if (PF.tempUnknown.has(mk)) return "temp";
+    if (n.kind === "proper") return cfg.showProper === false ? "easy" : "proper";
+    const pref = curPref();
+    return probUnknown(n) >= pref.tau ? "hard" : "easy";
   }
 
   // rough base forms of a word as written, to match the library's lemma keys ("decided" -> "decide")
@@ -387,36 +483,47 @@
     return out;
   }
 
-  // Words marked 不认识 that this video has no annotation for: show the dictionary meaning instead.
+  // Words marked 不认识 or temp_unknown that this video has no annotation for: show the dictionary meaning instead.
   function addMarkedWords(c) {
     c.notes = c.notes.filter((n) => !n.local);
-    if (!PF.unknown.size) return;
+    if (!PF.unknown.size && !PF.tempUnknown.size) return;
     const extra = [];
     for (const m of c.text.matchAll(WORD_RE)) {
       const s = m.index, e = s + m[0].length;
       if (c.notes.some((n) => n.s < e && s < n.e)) continue;
-      const key = lemmaGuesses(m[0]).find((k) => PF.unknown.has(k) && defs[k]);
-      if (key) extra.push({ s, e, zh: defs[key], lv: 99999, kind: "word", key, local: true });
+      const key = lemmaGuesses(m[0]).find((k) => (PF.unknown.has(k) || PF.tempUnknown.has(k)) && (defs[k] || (PF.tempUnknown.get(k) && PF.tempUnknown.get(k).zh)));
+      if (key) {
+        const zh = (PF.tempUnknown.get(key) && PF.tempUnknown.get(key).zh) || defs[key];
+        extra.push({ s, e, zh, lv: 99999, kind: "word", key, local: true });
+      }
     }
     if (extra.length) c.notes = c.notes.concat(extra).sort((a, b) => a.s - b.s);
   }
 
   function computeVisible() {
-    const pref = PREFS[cfg.pref] || PREFS.more;
+    const pref = curPref();
     const count = new Map();
     S.visible = S.cues.map((c) => {
       addMarkedWords(c);
       const cand = [];
       c.notes.forEach((n, i) => {
         const st = noteState(n);
-        if (st === "forced" || st === "hard") cand.push({ i, lv: n.lv, key: markKey(n), forced: st === "forced" });
+        if (st === "forced" || st === "temp" || st === "hard" || st === "proper") {
+          cand.push({
+            i,
+            pUnk: st === "proper" ? 0.55 : st === "temp" ? 0.90 : probUnknown(n),
+            key: markKey(n),
+            forced: st === "forced" || st === "temp",
+            repeatCap: st === "proper" ? 1 : pref.repeat,
+          });
+        }
       });
-      cand.sort((a, b) => (b.forced - a.forced) || (b.lv - a.lv));
+      cand.sort((a, b) => (b.forced - a.forced) || (b.pUnk - a.pUnk));
       const keep = new Set();
       for (const x of cand) {
         if (keep.size >= pref.perLine) break;
         const seen = count.get(x.key) || 0;
-        if (!x.forced && seen >= pref.repeat) continue;
+        if (!x.forced && seen >= x.repeatCap) continue;
         count.set(x.key, seen + 1);
         keep.add(x.i);
       }
@@ -426,12 +533,32 @@
   }
 
   // ------------------------------------------------------------- profile ---
+  function applyTempMap(rawTemp) {
+    PF.tempUnknown = new Map();
+    if (!rawTemp || typeof rawTemp !== "object") return;
+    let defsDirty = false;
+    for (const [k, v] of Object.entries(rawTemp)) {
+      if (!v || !(Number(v.rem) > 0)) continue;
+      PF.tempUnknown.set(k, { rem: Number(v.rem), zh: String(v.zh || "") });
+      if (v.zh && !defs[k]) { defs[k] = v.zh; defsDirty = true; }
+    }
+    if (defsDirty) { try { chrome.storage.local.set({ asubsDefs: defs }); } catch { /* ignore */ } }
+  }
+
   async function loadProfile() {
     const r = await bg({ type: "profile" });
     PF.lastCheck = Date.now();
     if (r.error || !Array.isArray(r.known)) { PF.ok = false; computeVisible(); return; }
-    Object.assign(PF, { ok: true, rev: r.rev, level: r.level, known: new Set(r.known), unknown: new Set(r.unknown),
-      marks: new Map([...r.marks.known.map((k) => [k, "known"]), ...r.marks.unknown.map((k) => [k, "unknown"])]) });
+    const irt = r.irt || {};
+    Object.assign(PF, {
+      ok: true, rev: r.rev, level: r.level,
+      theta: Number(irt.theta) || 0,
+      thetaPhr: Number(irt.theta_phr) || 0,
+      delta: irt.delta != null ? Number(irt.delta) : 0.50,
+      known: new Set(r.known), unknown: new Set(r.unknown),
+      marks: new Map([...r.marks.known.map((k) => [k, "known"]), ...r.marks.unknown.map((k) => [k, "unknown"])]),
+    });
+    applyTempMap(r.temp_unknown);
     computeVisible();
   }
 
@@ -443,21 +570,107 @@
     if (r.rev !== PF.rev || !PF.ok) loadProfile();
   }
 
-  async function mark(key, state, word, zhShort) {
-    if (state === "unknown" && zhShort && !defs[key]) {
+  function resetWatch(vid) {
+    WATCH.vid = vid || "";
+    WATCH.cues.clear(); WATCH.dwell.clear(); WATCH.acted.clear();
+    WATCH.lookups.clear(); WATCH.tempSeen.clear(); WATCH.decayed.clear();
+    WATCH.dirty = false; WATCH.lastFlushAt = Date.now();
+  }
+
+  function recordLookup(key, note, zhShort) {
+    if (!PF.ok || !key || PF.known.has(key) || PF.unknown.has(key)) return;
+    const kind = note ? note.kind : "word";
+    if (kind === "proper") return;
+    WATCH.acted.add(key);
+    const prev = WATCH.lookups.get(key);
+    WATCH.lookups.set(key, {
+      key, kind,
+      b: note && note.b != null ? Number(note.b) : null,
+      a: note && note.a != null ? Number(note.a) : null,
+      zh: zhShort || (prev && prev.zh) || "",
+    });
+    if (zhShort && !defs[key]) {
+      defs[key] = zhShort;
+      try { chrome.storage.local.set({ asubsDefs: defs }); } catch { /* ignore */ }
+    }
+    PF.tempUnknown.set(key, { rem: 3, zh: zhShort || (prev && prev.zh) || "" });
+    WATCH.dirty = true;
+    computeVisible();
+  }
+
+  function flushWatch(applyDecay) {
+    if (!PF.ok || !WATCH.dirty) return;
+    const vid = S.id || WATCH.vid || S.key;
+    if (!vid) return;
+    const wordBins = new Map(), phrBins = new Map();
+    const seenWordKeys = new Set(), seenPhrKeys = new Set();
+    for (const ci of WATCH.cues) {
+      const c = S.cues[ci], vis = S.visible[ci] || new Set();
+      if (!c || !c.notes) continue;
+      c.notes.forEach((n, ni) => {
+        if (n.local || (n.kind !== "word" && n.kind !== "phrase") || n.b == null) return;
+        const mk = markKey(n);
+        if (PF.known.has(mk) || PF.unknown.has(mk) || PF.tempUnknown.has(mk) || WATCH.acted.has(mk)) return;
+        const seenSet = n.kind === "word" ? seenWordKeys : seenPhrKeys;
+        if (seenSet.has(mk)) return;
+        seenSet.add(mk);
+        const bm = (Math.round(Number(n.b) * 4) / 4).toFixed(2);
+        const map = n.kind === "word" ? wordBins : phrBins;
+        const row = map.get(bm) || [Number(bm), 0, 0];
+        if (vis.has(ni)) row[2] += 1; else row[1] += 1;
+        map.set(bm, row);
+      });
+    }
+    const lookups = [...WATCH.lookups.values()];
+    const tempSeen = applyDecay ? [...WATCH.tempSeen].filter((k) => !WATCH.decayed.has(k) && !WATCH.acted.has(k)) : [];
+    if (!lookups.length && !tempSeen.length && !wordBins.size && !phrBins.size) { WATCH.dirty = false; return; }
+    WATCH.lookups.clear();
+    tempSeen.forEach((k) => WATCH.decayed.add(k));
+    WATCH.dirty = false;
+    WATCH.lastFlushAt = Date.now();
+    bg({
+      type: "watch",
+      payload: { vid, lookups, temp_seen: tempSeen, word_bins: [...wordBins.values()], phr_bins: [...phrBins.values()] },
+    }).then((r) => {
+      if (!r || r.error) return;
+      if (r.irt) {
+        PF.theta = Number(r.irt.theta) || PF.theta;
+        PF.thetaPhr = Number(r.irt.theta_phr) || PF.thetaPhr;
+        if (r.irt.delta != null) PF.delta = Number(r.irt.delta);
+        if (r.irt.vhat) PF.level = Number(r.irt.vhat);
+      }
+      if (r.rev) PF.rev = r.rev;
+      if (r.temp_unknown) applyTempMap(r.temp_unknown);
+      computeVisible();
+    });
+  }
+
+  async function mark(key, state, word, zhShort, meta) {
+    if ((state === "unknown" || state === "temp_unknown") && zhShort && !defs[key]) {
       defs[key] = zhShort;
       chrome.storage.local.set({ asubsDefs: defs });
     }
-    // update right away, then let the server recompute the library
-    PF.known.delete(key); PF.unknown.delete(key); PF.marks.delete(key);
+    WATCH.acted.add(key);
+    WATCH.lookups.delete(key);
+    // update right away, then let the server recompute the library & online MAP
+    PF.known.delete(key); PF.unknown.delete(key); PF.tempUnknown.delete(key); PF.marks.delete(key);
     if (state === "known") { PF.known.add(key); PF.marks.set(key, "known"); }
     if (state === "unknown") { PF.unknown.add(key); PF.marks.set(key, "unknown"); }
+    if (state === "temp_unknown") { PF.tempUnknown.set(key, { rem: 3, zh: zhShort || "" }); }
     computeVisible();
-    const r = await bg({ type: "mark", payload: { key, state } });
+    const payload = { key, state, ...(meta || {}), ...(zhShort ? { zh: zhShort } : {}) };
+    const r = await bg({ type: "mark", payload });
     if (r.error) return pill(`标记没保存：${serverMsg(r)}`, { hideAfter: 5000 });
-    const shown = key.replace(/^(sense|phrase):/, "");
-    pill(state === "known" ? `已加入熟词库：${shown}，不再注释` : state === "unknown" ? `已标为生词：${shown}，以后总会注释` : `已恢复：${shown}，按画像判断`,
-      { hideAfter: 3500 });
+    const shown = key.startsWith("sense:")
+      ? key.split(":")[1] + "（该义项）"
+      : key.replace(/^(phrase|proper):/, "");
+    pill(
+      state === "known" ? `已标为认识：${shown}，不再注释`
+      : state === "unknown" ? `已标为生词：${shown}，以后总会注释`
+      : state === "temp_unknown" ? `已设为临时生词：${shown}（后续再看 3 次不查自动恢复）`
+      : `已恢复：${shown}，按概率模型判断`,
+      { hideAfter: 3500 }
+    );
     loadProfile();
   }
 
@@ -511,7 +724,7 @@
     host.append(ui.root);
     ui.ro = new ResizeObserver(() => {     // subtitle size follows the player (also in fullscreen)
       const w = host.clientWidth || 800;
-      ui.root.style.setProperty("--asubs-size", `${Math.max(16, Math.min(46, w * 0.027)).toFixed(1)}px`);
+      ui.root.style.setProperty("--asubs-size", `${Math.max(15, Math.min(40, w * 0.0245)).toFixed(1)}px`);
     });
     ui.ro.observe(host);
     S.dirty = true;
@@ -702,20 +915,24 @@
   // ---------------------------------------------------------- word card ---
   // Click a word: pause, show its meaning and why it is / isn't glossed, mark 认识 / 不认识.
   const CARD = { open: false, paused: false, key: "", word: "", zh: "", short: "", note: null, ci: -1, defReq: 0 };
-  const KIND = { phrase: "短语", sense: "特殊意思" };
+  const KIND = { phrase: "短语", sense: "特殊意思", proper: "专有名词" };
 
   function openCard(tok) {
     if (!tok || S.cur < 0) return;
     const c = S.cues[S.cur];
-    const note = tok.dataset.n != null ? c.notes[+tok.dataset.n] : null;
+    const ni = tok.dataset.n != null ? +tok.dataset.n : -1;
+    const note = ni >= 0 ? c.notes[ni] : null;
     const word = note ? c.text.slice(note.s, note.e) : tok.dataset.w;
-    const key = note ? markKey(note) : (lemmaGuesses(word).find((k) => PF.known.has(k) || PF.unknown.has(k)) || word.toLowerCase());
+    const key = note ? markKey(note) : (lemmaGuesses(word).find((k) => PF.known.has(k) || PF.unknown.has(k) || PF.tempUnknown.has(k)) || word.toLowerCase());
     if (CARD.open && CARD.key === key) return closeCard();
     const v = findVideo();
     if (!CARD.open && v && !v.paused) { v.pause(); CARD.paused = true; }
+    const wasShown = ni >= 0 && !!(S.visible[S.cur] && S.visible[S.cur].has(ni));
     const looking = !note || note.local;
-    Object.assign(CARD, { open: true, key, word, note, ci: S.cur, zh: note && !note.local ? note.zh : "", short: note ? note.zh : "",
+    Object.assign(CARD, { open: true, key, word, note, shown: wasShown, ci: S.cur, zh: note && !note.local ? note.zh : "", short: note ? note.zh : "",
       lists: null, dict: null, dictState: looking ? "loading" : "", ctx: null, ctxState: looking ? "loading" : "" });
+    // Looking up an un-glossed word automatically records a temporary-unknown lookup (auto-decays after 3 exposures)
+    if (!wasShown && note && !note.local) recordLookup(key, note, note.zh);
     renderCard();
     placeCard(tok);
     if (!looking) return;
@@ -735,31 +952,39 @@
       CARD.dict = d.zh ? d : null;
       CARD.dictState = d.zh ? "done" : "none";
       CARD.lists = d.lists || null;
+      if (!wasShown && d.short) recordLookup(CARD.key, null, d.short);
       renderCard();
     })();
     bg({ type: "explain", payload: { word, sentence: S.cues[S.cur] ? S.cues[S.cur].text : "" } }).then((r) => {
       if (!live()) return;
-      if (r.zh) { CARD.ctx = r; CARD.ctxState = "done"; }
-      else { CARD.ctxState = r.error ? "error" : "none"; CARD.ctxError = r.error === "noserver" || r.error === "oldserver" ? "" : (r.error || ""); }
+      if (r.zh) {
+        CARD.ctx = r; CARD.ctxState = "done";
+        if (!wasShown) recordLookup(CARD.key, null, r.zh);
+      } else { CARD.ctxState = r.error ? "error" : "none"; CARD.ctxError = r.error === "noserver" || r.error === "oldserver" ? "" : (r.error || ""); }
       renderCard();
     });
   }
 
   function cardReason() {
-    const n = CARD.note, k = CARD.key, mk = PF.marks.get(k);
+    const n = CARD.note, k = CARD.key, mk = PF.marks.get(k), tmp = PF.tempUnknown.get(k);
     if (!PF.ok) return "打开 Adaptive Subs 程序后可以标记";
     if (mk === "unknown") return "你标记过「不认识」，所以总会注释";
-    if (mk === "known") return "你标记过「认识」，所以不注释";
-    if (PF.unknown.has(k)) return "词汇测试里选了「不认识」，所以总会注释";
-    if (PF.known.has(k)) return n && n.kind !== "word" ? "你标记过认识这个用法" : "在你的熟词库里（考试词表 / 常见词 / 测试），所以不注释";
-    if (!n) return "这一集没有给它注释";
-    return noteState(n) === "hard" ? `难度约 ${n.lv.toLocaleString("en-US")} 词，高于你的水平（≈ ${effLevel().toLocaleString("en-US")}），所以注释`
-      : `难度约 ${n.lv.toLocaleString("en-US")} 词，按你的水平（≈ ${effLevel().toLocaleString("en-US")}）不注释`;
+    if (mk === "known") return n && n.kind === "sense" ? "你标记过懂这个意思（不影响该词其他意思）" : "你标记过「认识」，所以不再注释";
+    if (tmp) return `已记为临时生词（再看 ${tmp.rem} 次不查会自动恢复，不会永久多注）`;
+    if (!n) return "基础词或未收录在本次注释里";
+    if (n.kind === "proper") return cfg.showProper === false ? "专有名词提示已关闭" : "专有名词，首次出现自动提示（可在插件设置里关闭）";
+    const pref = curPref();
+    const pct = Math.round(probUnknown(n) * 100);
+    const thPct = Math.round(pref.tau * 100);
+    return pct >= thPct
+      ? `预计不认识概率 ${pct}%（≥ 当前阈值 ${thPct}%），所以注释`
+      : `预计不认识概率 ${pct}%（< 当前阈值 ${thPct}%），所以不注释`;
   }
 
   function renderCard() {
-    const n = CARD.note, mk = PF.marks.get(CARD.key);
+    const n = CARD.note, mk = PF.marks.get(CARD.key), tmp = PF.tempUnknown.get(CARD.key);
     const known = n && n.kind !== "word" ? "我懂这个意思" : "我认识";
+    const easyGuard = !mk && (!n || (n.kind === "word" && probUnknown(n) < 0.10));
     const dim = (t) => h("div", "asubs-card-dim", t);
     const zhLine = (pos, zh) => h("div", "asubs-card-zh", pos ? h("span", "asubs-card-pos", pos) : null, zh);
     let meaning;
@@ -792,8 +1017,12 @@
       ...meaning,
       ...(CARD.lists && CARD.lists.length ? [dim(`考试词表：${CARD.lists.join("、")}`)] : []),
       h("div", "asubs-card-why", cardReason()),
-      h("div", "asubs-card-btns", btn("known", known, mk === "known"), btn("unknown", "我不认识", mk === "unknown"),
-        mk ? btn("clear", "恢复默认") : null, dict));
+      h("div", "asubs-card-btns",
+        btn("known", known, mk === "known"),
+        easyGuard ? btn("temp_unknown", "临时标（3次）", !!tmp) : null,
+        btn("unknown", easyGuard ? "永久标生词" : "我不认识", mk === "unknown"),
+        (mk || tmp) ? btn("clear", "恢复默认") : null,
+        dict));
     ui.card.hidden = false;
   }
 
@@ -820,10 +1049,18 @@
     if (!b || b.disabled) return;
     const act = b.dataset.act;
     if (act === "close") return closeCard();
-    const st = act === "clear" ? "clear" : PF.marks.get(CARD.key) === act ? "clear" : act;
+    const st = act === "clear" ? "clear"
+      : act === "temp_unknown" ? (PF.tempUnknown.has(CARD.key) ? "clear" : "temp_unknown")
+      : PF.marks.get(CARD.key) === act ? "clear" : act;
     // gloss shown later for a word marked 不认识: its meaning in the line where it was met, else the dictionary's
     const short = (CARD.ctx && CARD.ctx.zh) || (CARD.dict && CARD.dict.short) || CARD.short;
-    mark(CARD.key, st, CARD.word, short);
+    const n = CARD.note;
+    const meta = {
+      kind: n ? n.kind : "word",
+      shown: !!CARD.shown,
+      ...(n && n.b != null ? { b: n.b, a: n.a } : {}),
+    };
+    mark(CARD.key, st, CARD.word, short, meta);
     closeCard();
   }
 
@@ -876,6 +1113,8 @@
     }
     try { setCoverHere(on); } catch { /* extension reloaded: still shows / hides on this page */ }
     lastLayout = "";
+    const v = findVideo();
+    if (v && ui.root) layout(v);
     toast(on ? `遮挡板：开（${SITE.here}的视频会记住）` : "遮挡板：关");
   }
   window.addEventListener("keydown", (e) => {
@@ -942,7 +1181,10 @@
     if (!show) return;
     const c = S.cues[i], vis = S.visible[i] || new Set();
     const style = cfg.mode === "adaptive" ? cfg.gloss : "none";
-    ui.line.className = "asubs-line" + (style === "paren" ? " asubs-paren" : "") + (style === "over" && vis.size ? " asubs-has-over" : "");
+    const hasOver = style === "over" && vis.size > 0;
+    const compact = c.text.length > 68;
+    ui.box.classList.toggle("asubs-box-over", hasOver);
+    ui.line.className = "asubs-line" + (style === "paren" ? " asubs-paren" : "") + (hasOver ? " asubs-has-over" : "") + (compact ? " asubs-compact" : "");
     ui.line.replaceChildren();
     // every word is a clickable token: annotated ones carry their note index, others just the word
     const plainText = (s) => {
@@ -1031,6 +1273,34 @@
       S.cur = live; S.dirty = false;
       renderLine(live);
     }
+    // P3 real-playback dwell tracking: excludes paused, seek jumps, fast-forward (>1.75x), and hidden tabs
+    const dt = t - S.lastT;
+    if (
+      PF.ok && cfg.enabled && cfg.mode === "adaptive" &&
+      !video.paused && !video.ended && (video.playbackRate || 1) <= 1.75 &&
+      document.visibilityState === "visible" &&
+      live >= 0 && S.cues[live] && dt > 0 && dt <= 0.35
+    ) {
+      const c = S.cues[live];
+      const dw = (WATCH.dwell.get(live) || 0) + dt;
+      WATCH.dwell.set(live, dw);
+      const need = Math.min(0.8, Math.max(0.3, 0.4 * ((c.e - c.s) || 2)));
+      if (dw >= need && !WATCH.cues.has(live)) {
+        WATCH.cues.add(live);
+        WATCH.dirty = true;
+        const vis = S.visible[live];
+        if (vis && c.notes) {
+          for (const ni of vis) {
+            const n = c.notes[ni];
+            if (!n) continue;
+            const mk = markKey(n);
+            if (PF.tempUnknown.has(mk) && !WATCH.acted.has(mk)) WATCH.tempSeen.add(mk);
+          }
+        }
+      }
+    }
+    if (video.ended && WATCH.dirty) flushWatch(true);
+    else if (WATCH.dirty && Date.now() - WATCH.lastFlushAt > 90000) flushWatch(false);
     // while glosses are being generated, tell the server where the viewer is (after a jump, or every 20 s)
     if (S.annDone && S.id) {
       const jumped = Math.abs(t - S.lastT) > 3;
@@ -1054,16 +1324,36 @@
     loadProfile();
     setInterval(tick, 100);
     setInterval(checkProfile, 5000);
-    document.addEventListener("visibilitychange", () => { PF.lastCheck = 0; checkProfile(); });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) flushWatch(true);
+      else { PF.lastCheck = 0; checkProfile(); }
+    });
+    window.addEventListener("pagehide", () => flushWatch(true));
   });
   // the popup asks whose video this is, and turns the cover board on / off for that UP 主 / channel
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (sender.id !== chrome.runtime.id || !msg) return;
     if (msg.type === "where") {
-      reply({ here: SITE.here, owner: S.key && S.owner != null ? String(S.owner) : "", name: S.ownerName || "", cover: coverHere() });
-    } else if (msg.type === "cover" && S.key && S.owner != null) {
+      reply({
+        hasVideo: !!S.key,
+        here: SITE.here,
+        owner: S.key && S.owner != null ? String(S.owner) : "",
+        name: S.ownerName || "",
+        cover: cfg.cover !== "off" && coverHere(),
+        canRegen: !!(S.regenPayload && S.cues.length && !S.annDone),
+      });
+    } else if (msg.type === "cover" && S.key) {
+      if (msg.on && cfg.cover === "off") {
+        cfg.cover = "on";
+        try { chrome.storage.local.set({ settings: cfg }); } catch { /* ignore */ }
+      }
       setCoverHere(!!msg.on);
-      reply({ ok: true, cover: coverHere() });
+      const v = findVideo();
+      if (v && ui.root) layout(v);
+      reply({ ok: true, cover: cfg.cover !== "off" && coverHere() });
+    } else if (msg.type === "regen" && S.regenPayload && !S.annDone) {
+      regenGloss(S.gen);
+      reply({ ok: true });
     }
   });
 

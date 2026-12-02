@@ -23,7 +23,7 @@ release/
 site/
 
 # videos you processed when running from source (other people's content, made locally)
-data/
+/data/
 
 # editors / OS
 .vscode/
@@ -31,5 +31,9 @@ data/
 .DS_Store
 Thumbs.db
 
-# logs when run from source
+# logs & WebView2 cache when run from source
 logs/
+webview/
+
+# raw third-party datasets used to build app/data/* (keep out of git)
+tools/raw_data/

@@ -123,9 +123,8 @@
     <h2>显示</h2>
     <div class="row"><span>注释多少</span>
       <div class="seg" role="radiogroup" aria-label="注释多少" data-key="pref">
-        <button type="button" role="radio" data-v="more">宁多勿缺</button>
-        <button type="button" role="radio" data-v="normal">适中</button>
-        <button type="button" role="radio" data-v="less">精简</button>
+        <button type="button" role="radio" data-v="concise" title="不认识概率 ≥ 55% 才注释">精简</button>
+        <button type="button" role="radio" data-v="detailed" title="不认识概率 ≥ 30% 即注释">详细</button>
       </div></div>
     <div class="row"><span>注释位置</span>
       <div class="seg" role="radiogroup" aria-label="注释位置" data-key="gloss">
@@ -144,6 +143,10 @@
         <button type="button" role="radio" data-v="bottom">底部</button>
         <button type="button" role="radio" data-v="top" title="视频画面底部本来就印着字幕时，放到顶部避免重叠">顶部</button>
       </div></div>
+    <div class="row toggle"><label for="showProper"><span>专有名词首次提示</span></label>
+      <label class="switch"><input type="checkbox" id="showProper"><span class="track"></span></label></div>
+    <div class="row toggle" id="regenRow" hidden><span>当前视频注释</span>
+      <button type="button" class="btn" id="regenBtn" style="padding:3px 10px;font-size:12px">重新生成注释</button></div>
     <h2>画面</h2>
     <div class="row"><span>遮挡板</span>
       <div class="seg" role="radiogroup" aria-label="遮挡板" data-key="cover">

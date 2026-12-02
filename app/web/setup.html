@@ -82,14 +82,9 @@
   </section>
 
   <section>
-    <h2>2. 语音识别：小米 MiMo（固定）</h2>
-    <p class="sub">视频没有英文字幕时，用它把英语语音转成字幕（10 分钟约 ¥0.1）。有英文字幕的视频用不到。</p>
-    <div id="asrBox">
-      <label class="k" for="key-mimo-asr">小米 MiMo API key</label>
-      <input type="password" id="key-mimo-asr" autocomplete="off" spellcheck="false" placeholder="sk-…">
-      <div class="hint" id="hint-mimo-asr"></div>
-      <div class="hint">在 <a href="https://platform.xiaomimimo.com" target="_blank" rel="noopener">platform.xiaomimimo.com</a> 注册后创建 API key。注释模型也选 MiMo 的话，两边共用这一个 key。</div>
-    </div>
+    <h2>2. 语音识别（没有英文字幕的视频）</h2>
+    <p class="sub">只在视频没有英文字幕时用得到。可随时在全本地免费离线和云端小米 MiMo 之间切换。</p>
+    <div class="prov" id="asrOpts"></div>
   </section>
 
   <div class="actions">
@@ -124,12 +119,10 @@
     $("#prov").innerHTML = ORDER.filter((id) => byId[id]).map((id) => {
       const p = byId[id];
       const [host, url] = LINKS[id];
-      const keyField = id === "mimo"
-        ? `<div class="hint">注释和语音识别共用下面第 2 步的 MiMo key。</div>`
-        : `<label class="k" for="key-${id}">${esc(p.name)} API key</label>
-           <input type="password" id="key-${id}" autocomplete="off" spellcheck="false" placeholder="sk-…">
-           <div class="hint ${p.key_hint ? "ok" : ""}">${p.key_hint ? esc(p.key_hint) : "还没填写"}</div>
-           <div class="hint">在 <a href="${url}" target="_blank" rel="noopener">${host}</a> 创建 API key。</div>`;
+      const keyField = `<label class="k" for="key-${id}">${esc(p.name)} API key</label>
+         <input type="password" id="key-${id}" autocomplete="off" spellcheck="false" placeholder="sk-…">
+         <div class="hint ${p.key_hint ? "ok" : ""}">${p.key_hint ? esc(p.key_hint) : "还没填写"}</div>
+         <div class="hint">在 <a href="${url}" target="_blank" rel="noopener">${host}</a> 创建 API key。${id === "mimo" ? "若语音识别也选云端 MiMo，两边共用同一个 key。" : ""}</div>`;
       return `<label class="opt">
         <span class="opt-head"><input type="radio" name="prov" value="${id}" ${state.provider === id ? "checked" : ""}>
           <span class="opt-name">${esc(p.name)}</span><span class="hint" style="margin:0">${esc(p.model)}</span>
@@ -138,9 +131,33 @@
         <div class="keyrow">${keyField}</div>
       </label>`;
     }).join("");
-    const asr = $("#hint-mimo-asr");
-    asr.textContent = state.asr.key_hint || "还没填写";
-    asr.className = "hint" + (state.asr.key_hint ? " ok" : "");
+
+    const a = state.asr || {};
+    const localModel = a.local_model || "faster-distil-whisper-small.en";
+    const asrMode = a.mode === "local" ? "local" : "cloud";
+    $("#asrOpts").innerHTML = `
+      <label class="opt">
+        <span class="opt-head"><input type="radio" name="asr_mode" value="local" ${asrMode === "local" ? "checked" : ""}>
+          <span class="opt-name">全本地语音识别</span><span class="hint" style="margin:0">${esc(localModel)}</span>
+          <span class="tag">免费离线</span></span>
+        <div class="opt-note">直接在这台电脑上识别英语语音，无需 API key、0 费用、无内容审核拒答，适合清晰英语视频。</div>
+        <div class="keyrow">
+          <div class="hint ${a.local_available ? "ok" : ""}" style="${a.local_available ? "" : "color:var(--bad)"}">
+            ${a.local_available ? `本机模型已就绪（${esc(localModel)}）` : "未找到本机模型文件，语音识别会尝试回退到云端 MiMo"}
+          </div>
+        </div>
+      </label>
+      <label class="opt">
+        <span class="opt-head"><input type="radio" name="asr_mode" value="cloud" ${asrMode === "cloud" ? "checked" : ""}>
+          <span class="opt-name">云端小米 MiMo</span><span class="hint" style="margin:0">${esc(a.model || "mimo-v2.5-asr")}</span></span>
+        <div class="opt-note">10 分钟约 ¥0.08，专有名词、重口音或背景嘈杂时更准；偶发审核拒答的句子会自动由本机模型补齐。</div>
+        <div class="keyrow">
+          <label class="k" for="key-mimo-asr">小米 MiMo API key</label>
+          <input type="password" id="key-mimo-asr" autocomplete="off" spellcheck="false" placeholder="sk-…">
+          <div class="hint ${a.key_hint ? "ok" : ""}">${a.key_hint ? esc(a.key_hint) : "还没填写"}</div>
+          <div class="hint">在 <a href="https://platform.xiaomimimo.com" target="_blank" rel="noopener">platform.xiaomimimo.com</a> 注册后创建 API key。注释模型也选 MiMo 的话，两边共用这一个 key。</div>
+        </div>
+      </label>`;
   }
 
   async function save() {
@@ -149,22 +166,41 @@
     msg.className = ""; msg.textContent = "正在保存…";
     $("#results").innerHTML = "";
     const provider = (document.querySelector('input[name="prov"]:checked') || {}).value || state.provider;
-    const keys = { mimo: $("#key-mimo-asr").value.trim() };
+    const asr_mode = (document.querySelector('input[name="asr_mode"]:checked') || {}).value || (state.asr && state.asr.mode) || "local";
+    const mimoAsr = ($("#key-mimo-asr") && $("#key-mimo-asr").value.trim()) || "";
+    const mimoProv = ($("#key-mimo") && $("#key-mimo").value.trim()) || "";
+    const keys = { mimo: mimoAsr || mimoProv };
     for (const id of ["deepseek", "openai"]) { const el = $(`#key-${id}`); if (el) keys[id] = el.value.trim(); }
     try {
-      const r = await (await fetch("/api/settings", { method: "POST", headers: H, body: JSON.stringify({ provider, keys }) })).json();
+      const r = await (await fetch("/api/settings", { method: "POST", headers: H, body: JSON.stringify({ provider, asr_mode, keys }) })).json();
       if (r.error) { msg.className = "bad"; msg.textContent = r.error; return; }
       msg.textContent = "已保存，正在测试 key…";
       const t = await (await fetch("/api/settings/test", { method: "POST", headers: H, body: "{}" })).json();
       await load();
       const name = Object.fromEntries(state.providers.map((p) => [p.id, p.name]));
       const res = t.results || {};
-      const needed = [provider, "mimo"];
-      const bad = needed.filter((id) => res[id] !== "ok");
-      $("#results").innerHTML = needed.filter((v, i, a) => a.indexOf(v) === i).map((id) =>
-        `<div>${esc(id === "mimo" ? "小米 MiMo（语音识别" + (provider === "mimo" ? " + 注释" : "") + "）" : name[id] + "（注释）")}：${res[id] === "ok" ? '<span style="color:var(--ok)">连接正常</span>' : `<span style="color:var(--bad)">${esc(res[id] || "未测试")}</span>`}</div>`).join("");
+      const needed = asr_mode === "cloud" ? [provider, "mimo"] : [provider];
+      const uniq = needed.filter((v, i, a) => a.indexOf(v) === i);
+      const bad = uniq.filter((id) => res[id] !== "ok");
+      const rows = uniq.map((id) => {
+        const label = id === "mimo"
+          ? "小米 MiMo（" + (provider === "mimo" && asr_mode === "cloud" ? "注释 + 云端语音识别" : provider === "mimo" ? "注释" : "云端语音识别") + "）"
+          : name[id] + "（注释）";
+        return `<div>${esc(label)}：${res[id] === "ok" ? '<span style="color:var(--ok)">连接正常</span>' : `<span style="color:var(--bad)">${esc(res[id] || "未测试")}</span>`}</div>`;
+      });
+      if (asr_mode === "local") {
+        const localOk = state.asr && state.asr.local_available;
+        const localModel = (state.asr && state.asr.local_model) || "faster-distil-whisper-small.en";
+        rows.push(`<div>全本地语音识别（${esc(localModel)}）：${localOk ? '<span style="color:var(--ok)">已就绪（免费离线）</span>' : '<span style="color:var(--bad)">未找到本机模型文件</span>'}</div>`);
+      }
+      $("#results").innerHTML = rows.join("");
       if (!bad.length) { msg.className = "ok"; msg.textContent = "都设置好了，可以去 B 站或 YouTube 看视频了"; }
-      else if (bad.length === 1 && bad[0] === "mimo" && provider !== "mimo") { msg.className = "ok"; msg.textContent = "注释可以用了；语音识别还没设置好（只影响没有英文字幕的视频）"; }
+      else if (bad.length === 1 && bad[0] === "mimo" && provider !== "mimo") {
+        msg.className = "ok";
+        msg.textContent = (state.asr && state.asr.local_available)
+          ? "注释可以用了；云端 MiMo key 未设置好（无英文字幕视频将自动使用本机免费模型）"
+          : "注释可以用了；云端语音识别还没设置好（只影响没有英文字幕的视频）";
+      }
       else { msg.className = "bad"; msg.textContent = "还有 key 没设置好，见下方"; }
       document.querySelectorAll('input[type="password"]').forEach((el) => { el.value = ""; });
     } catch (e) {
