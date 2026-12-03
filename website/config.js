@@ -3,14 +3,15 @@ window.ASUBS_CONFIG = {
   version: "0.4.0",
   releaseDate: "2026-12-02",
 
-  // 下载地址：当前默认指向 GitHub Releases 最新版直链。
-  // 开通 Cloudflare R2 后，把下面 3 个链接改成例如 https://dl.yourdomain.com/AdaptiveSubs-Setup.exe 即可全站生效。
+  // 下载地址（全走阿里云 ESA 香港边缘加速，大陆直连高速下载）：
+  // - 80 KB 浏览器插件直接托管在 minigwen.online/downloads/
+  // - 250 MB Windows 安装包走 dl.minigwen.online（ESA「大文件下载」边缘缓存 → 专属 Worker → GitHub Release）
   downloads: {
-    setupExe: "https://github.com/LuoYu2233/adaptive-subs-app/releases/latest/download/AdaptiveSubs-Setup.exe",
+    setupExe: "https://dl.minigwen.online/v0.4.0/AdaptiveSubs-Setup.exe",
     setupSize: "约 250 MB",
-    portableZip: "https://github.com/LuoYu2233/adaptive-subs-app/releases/latest/download/AdaptiveSubs-Windows.zip",
+    portableZip: "https://dl.minigwen.online/v0.4.0/AdaptiveSubs-Windows.zip",
     portableSize: "约 259 MB",
-    extensionZip: "https://github.com/LuoYu2233/adaptive-subs-app/releases/latest/download/AdaptiveSubs-Extension.zip",
+    extensionZip: "downloads/AdaptiveSubs-Extension.zip",
     extensionSize: "约 80 KB",
 
     // Edge 加载项商店过审后填入商店链接，官网按钮会自动切换为「一键安装」
