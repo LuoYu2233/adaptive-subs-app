@@ -12,6 +12,7 @@
 <meta property="og:url" content="https://minigwen.online/">
 <meta property="og:image" content="https://minigwen.online/assets/hero-prism.jpg">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
+<link rel="preload" as="image" href="assets/hero-prism.webp" type="image/webp" fetchpriority="high">
 <link rel="stylesheet" href="assets/site-v9.css">
 <script src="config.js?v=2"></script>
 </head>
@@ -73,7 +74,7 @@
   <!-- 100vh FULL-BLEED MONUMENTAL HERO (No Boxed Video on Load) -->
   <section class="hero" id="hero">
     <div class="hero-bg-wrap" id="heroBg" aria-hidden="true">
-      <img class="hero-bg-img" src="assets/hero-prism.jpg" alt="">
+      <img class="hero-bg-img" src="assets/hero-prism.webp" width="1376" height="768" fetchpriority="high" decoding="async" alt="">
     </div>
 
     <div class="hero-stage" id="heroStage">
@@ -188,7 +189,7 @@
 
           <div class="screening-wrap js-reveal">
             <div class="screening-player">
-              <video id="inlineVideo" src="assets/AdaptiveSubs-intro.mp4" poster="assets/video-poster.jpg" preload="none" playsinline></video>
+              <video id="inlineVideo" src="assets/AdaptiveSubs-intro.mp4" poster="assets/video-poster.webp" preload="none" playsinline></video>
               <div class="screening-cover" id="inlineCover" role="button" tabindex="0" aria-label="播放 Adaptive Subs 视频介绍（1 分 31 秒）">
                 <div class="play-pill">
                   <span class="play-dot" aria-hidden="true">
@@ -263,7 +264,7 @@
           <!-- Sticky 35mm Live-Action Cinema Frame -->
           <div class="story-stage-col">
             <div class="cinema-screen" id="storyScreen" data-act="1" aria-live="polite">
-              <img class="cinema-still" src="assets/story-cinema.jpg?v=2" alt="" aria-hidden="true" loading="lazy">
+              <img class="cinema-still" src="assets/story-cinema.webp" width="1024" height="470" alt="" aria-hidden="true" loading="lazy" decoding="async">
 
               <div class="screen-hud">
                 <span class="hud-rec"><i class="hud-dot"></i><span id="hudTime">24 FPS · 01:40 / 04:46</span></span>
@@ -396,7 +397,7 @@
 
           <div class="col-4 js-reveal">
             <div class="projector-col">
-              <img class="projector-img" id="projectorImg" src="assets/momentum-projector-v2.jpg" alt="光学放映镜头与蓝光折射" loading="lazy">
+              <img class="projector-img" id="projectorImg" src="assets/momentum-projector.webp" width="1376" height="768" alt="光学放映镜头与蓝光折射" loading="lazy" decoding="async">
             </div>
           </div>
         </div>
@@ -587,7 +588,7 @@
       <span>ADAPTIVE SUBS · 产品介绍视频 (01:31)</span>
       <button class="video-modal-close" id="closeVideoModal" type="button">ESC · 关闭</button>
     </div>
-    <video id="modalVideo" src="assets/AdaptiveSubs-intro.mp4" poster="assets/video-poster.jpg" controls playsinline preload="none"></video>
+    <video id="modalVideo" src="assets/AdaptiveSubs-intro.mp4" poster="assets/video-poster.webp" controls playsinline preload="none"></video>
   </div>
 </div>
 
