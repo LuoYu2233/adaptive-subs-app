@@ -4,379 +4,565 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Adaptive Subs — 只给你不认识的词配中文</title>
-<meta name="description" content="在 B 站和 YouTube 看英文视频时，按你的真实词汇量只给可能不认识的词和短语配中文。内置全本地免费离线语音识别，支持 3PL 自适应测词与看片在线校准。">
+<meta name="description" content="Adaptive Subs：在 B 站和 YouTube 看英文视频时，按你的真实词汇量只为生词和常见短语标注中文。支持 3 分钟自适应测词、观看中自动微调，没有英文字幕也能本地离线转写。">
+<link rel="canonical" href="https://minigwen.online/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Adaptive Subs — 只给你不认识的词配中文">
+<meta property="og:description" content="按你的真实词汇量只给生词配中文。内置本地免费离线语音识别，开源免费，数据留在本地。">
+<meta property="og:url" content="https://minigwen.online/">
+<meta property="og:image" content="https://minigwen.online/assets/hero-prism.jpg">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
-<link rel="stylesheet" href="assets/site.css?v=3">
+<link rel="stylesheet" href="assets/site.css?v=9">
 <script src="config.js?v=2"></script>
 </head>
 <body>
 
-<header class="nav-fixed">
+<!-- Subtle 0.65s Brand Opening Veil -->
+<div class="preloader" id="preloader" aria-hidden="true">
+  <div class="preloader-mark">
+    <span class="preloader-word">Adaptive Subs</span>
+    <span class="preloader-line"></span>
+  </div>
+</div>
+
+<!-- Full-Width Architectural Sticky Header -->
+<header class="nav-header" id="navHeader">
   <div class="nav-inner">
-    <div class="nav-left">
-      <a class="brand" href="./">
-        <img src="assets/icon-64.png" width="24" height="24" alt="Adaptive Subs">
-        <span>Adaptive Subs</span>
-      </a>
-      <nav class="nav-links" aria-label="主导航">
-        <a href="#workflow">核心能力</a>
-        <a href="#compare">对比</a>
-        <a href="guide.html">使用教程</a>
-        <a href="demo/">在线体验</a>
-        <a href="privacy.html">隐私政策</a>
-      </nav>
-    </div>
+    <a class="brand-lockup" href="./">
+      <img src="assets/icon-64.png" width="26" height="26" alt="Adaptive Subs">
+      <span class="brand-name">
+        <b>Adaptive Subs</b>
+        <small>Editorial Subtitle Engine</small>
+      </span>
+    </a>
+
+    <nav class="nav-links" aria-label="主导航">
+      <a href="#overview">产品介绍</a>
+      <a href="#story">工作原理</a>
+      <a href="#metrics">核心指标</a>
+      <a href="guide.html">使用教程</a>
+      <a href="demo/">在线体验</a>
+    </nav>
+
     <div class="nav-right">
-      <a class="nav-icon-link" id="navRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener" aria-label="GitHub 仓库">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.26 5.67.42.36.79 1.07.79 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
-        <span class="nav-hide-sm">GitHub</span>
+      <a class="nav-gh" id="navRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener" aria-label="GitHub 仓库">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.26 5.67.42.36.79 1.07.79 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+        <span>GITHUB</span>
       </a>
-      <a class="btn-shimmer" href="#download">浏览器插件</a>
-      <a class="btn btn-primary btn-sm" id="navDownload" href="#download">下载</a>
+      <a class="cta-pill sm" href="#download">免费下载 →</a>
+      <button class="nav-menu-btn" id="menuToggle" type="button" aria-label="打开导航菜单" aria-expanded="false" aria-controls="mobileNav">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/></svg>
+      </button>
     </div>
   </div>
+  <div class="nav-progress" id="navProgress" aria-hidden="true"></div>
 </header>
 
+<nav class="mobile-drawer" id="mobileNav" aria-label="移动端导航" hidden>
+  <a href="#overview">产品介绍</a>
+  <a href="#story">工作原理 · 四幕演进</a>
+  <a href="#metrics">核心指标</a>
+  <a href="guide.html">安装与使用教程</a>
+  <a href="demo/">在线体验 Demo</a>
+  <a href="privacy.html">隐私政策</a>
+  <a id="mobRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">GitHub 开源仓库</a>
+  <a class="cta-pill" href="#download">前往下载 →</a>
+</nav>
+
 <main>
-  <!-- Hero -->
-  <section class="hero">
-    <div class="hero-glow" aria-hidden="true"></div>
-    <div class="container">
-      <a class="announce-pill" href="#download">
-        <span class="announce-tag" id="verTag">v0.4.0</span>
-        <span>内置全本地免费离线语音识别与 4 万中国学习者词表</span>
-      </a>
-
-      <h1 class="text-display">只给你不认识的词配中文</h1>
-
-      <p class="text-lede">
-        在 B 站和 YouTube 看英文视频时，按你的真实词汇量动态标注生词与地道短语。支持 3PL 自适应测词、看片在线校准，没有英文字幕的视频也能全本地离线转写。
-      </p>
-
-      <div class="hero-actions">
-        <a class="btn btn-primary" id="heroSetup" href="#download">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          下载 Windows 安装包
-        </a>
-        <a class="btn btn-outline" href="demo/">在线体验 Demo</a>
-      </div>
-
-      <div class="hero-sublinks">
-        <span>Windows 10 / 11 (64 位)</span>
-        <span>·</span>
-        <a id="subPortable" href="#download">绿色便携版 (.zip)</a>
-        <span>·</span>
-        <a id="subExt" href="#download">浏览器离线插件 (.zip)</a>
-        <span>·</span>
-        <a href="guide.html">3 分钟配置教程</a>
-      </div>
-
-      <!-- Full-width showcase frame with segmented switcher -->
-      <div class="showcase-wrap">
-        <div class="seg-tabs" role="tablist" aria-label="产品预览切换">
-          <button class="seg-tab" type="button" role="tab" aria-selected="true" data-stage="video">宣传视频</button>
-          <button class="seg-tab" type="button" role="tab" aria-selected="false" data-stage="live">实时词汇调节</button>
-          <button class="seg-tab" type="button" role="tab" aria-selected="false" data-stage="panel">桌面控制台</button>
-          <button class="seg-tab" type="button" role="tab" aria-selected="false" data-stage="popup">插件与快捷键</button>
-        </div>
-
-        <div class="stage-frame">
-          <div class="window-chrome">
-            <div class="chrome-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-            <div class="chrome-title" id="stageTitle">AdaptiveSubs-intro.mp4 · 01:31</div>
-            <div style="width:44px"></div>
-          </div>
-
-          <!-- Tab 1: Promo Video -->
-          <div class="stage-panel active" id="stage-video" role="tabpanel">
-            <div class="video-stage">
-              <video id="promoVideo" src="assets/AdaptiveSubs-intro.mp4" poster="assets/video-poster.jpg" preload="none" playsinline></video>
-              <div class="video-cover" id="videoCover">
-                <button class="play-circle" id="playPromoBtn" type="button" aria-label="播放宣传视频">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="margin-left:3px" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-                </button>
-                <div class="play-caption">观看 90 秒功能演示视频</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Tab 2: Live Interactive Gloss Slider -->
-          <div class="stage-panel" id="stage-live" role="tabpanel">
-            <div class="live-sub-stage">
-              <img class="live-sub-bg" src="assets/intro.jpg" alt="字幕预览画面" loading="lazy">
-              <div class="live-sub-shade"></div>
-              <div class="live-sub-content">
-                <div class="sub-caption-box" id="demoSub" aria-live="polite"></div>
-              </div>
-              <div class="live-sub-bar">
-                <span style="font-size:13px;color:var(--ink-2)">拖动滑块模拟词汇量</span>
-                <input type="range" id="demoSlider" min="0" max="3" step="1" value="1" aria-label="模拟词汇量">
-                <span class="live-sub-lv" id="demoLevelLabel">约 5,000 词（四六级）</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Tab 3: Desktop Console -->
-          <div class="stage-panel" id="stage-panel" role="tabpanel">
-            <div class="shot-stage">
-              <img src="assets/panel.jpg" alt="Adaptive Subs 本地桌面控制台" loading="lazy">
-            </div>
-          </div>
-
-          <!-- Tab 4: Extension Popup + Shortcuts -->
-          <div class="stage-panel" id="stage-popup" role="tabpanel">
-            <div class="popup-stage">
-              <img src="assets/popup.png" alt="浏览器插件设置弹窗" loading="lazy">
-              <div class="kbd-list">
-                <div class="kbd-row"><span>按住临时看这一句完整中文</span><span class="kbd-key">Hold Z</span></div>
-                <div class="kbd-row"><span>切换字幕（自适应 / 纯英文 / 中英对照）</span><span class="kbd-key">B</span></div>
-                <div class="kbd-row"><span>开关原字幕遮挡板（按 UP 主 / 频道记住）</span><span class="kbd-key">P</span></div>
-                <div class="kbd-row"><span>点击任意单词查当前句释义并标熟词</span><span class="kbd-key">Click</span></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+  <!-- 100vh FULL-BLEED MONUMENTAL HERO (No Boxed Video on Load) -->
+  <section class="hero" id="hero">
+    <div class="hero-bg-wrap" id="heroBg" aria-hidden="true">
+      <img class="hero-bg-img" src="assets/hero-prism.jpg" alt="">
     </div>
-  </section>
 
-  <!-- Section 2: Interactive Feature Loop Switcher (Orca "Your dev loop") -->
-  <section class="section" id="workflow">
-    <div class="container">
-      <div class="section-center">
-        <h2 class="text-heading">从测词到看片，完整自适应闭环</h2>
-        <p class="text-lede">每一处都围绕中国英语学习者的真实看片痛点重做，不靠粗糙的英文母语词频表凑合。</p>
-      </div>
+    <div class="hero-stage" id="heroStage">
+      <div class="wrap">
+        <div class="hero-content">
+          <div class="eyebrow hero-eyebrow">
+            <span class="diamond"></span>
+            <span id="verTag">V0.4.0</span>
+            <span>·</span>
+            <span>BILIBILI &amp; YOUTUBE</span>
+            <span>·</span>
+            <span>OPEN SOURCE</span>
+          </div>
 
-      <div class="pill-bar" role="tablist" aria-label="核心能力切换">
-        <button class="pill-btn" type="button" role="tab" aria-selected="true" data-loop="lexicon">4 万中国词表</button>
-        <button class="pill-btn" type="button" role="tab" aria-selected="false" data-loop="cat">3PL 自适应测词</button>
-        <button class="pill-btn" type="button" role="tab" aria-selected="false" data-loop="calib">看片自动校准</button>
-        <button class="pill-btn" type="button" role="tab" aria-selected="false" data-loop="asr">全本地离线识别</button>
-        <button class="pill-btn" type="button" role="tab" aria-selected="false" data-loop="subs">双行字幕与遮挡板</button>
-      </div>
+          <h1 class="brand-monument">
+            <span class="line-clip"><span class="bm-upper" style="--d:0.25s">ADAPTIVE</span></span>
+            <span class="line-clip"><span class="bm-serif" style="--d:0.38s">Subs<i class="bm-dot">.</i></span></span>
+          </h1>
 
-      <div class="loop-split">
-        <div class="loop-copy" id="loopCopy"></div>
-        <div class="loop-preview" id="loopPreview"></div>
-      </div>
-    </div>
-  </section>
+          <p class="hero-zh-title">
+            <span class="line-clip"><span style="--d:0.5s">只给你<em>不认识的词</em>配中文</span></span>
+          </p>
 
-  <!-- Section 3: Ecosystem Chips (Orca "Bring your own") -->
-  <section class="section section-center">
-    <div class="container">
-      <h2 class="text-heading">自带模型与平台，零订阅费</h2>
-      <p class="text-lede">软件本体免费开源，不绑定任何月卡会员。填你自己的大模型 API Key，看一集 10 分钟视频注释仅约 ¥0.1–0.2，二刷走本地缓存零费用。</p>
+          <p class="hero-desc">
+            <span class="line-clip"><span style="--d:0.6s">在 B 站和 YouTube 看英文视频时，按你的真实词汇量只为生词与地道短语标注释义。越看越懂你的水平，无英文字幕也能本地离线转写。</span></span>
+          </p>
 
-      <div class="chip-cloud">
-        <span class="eco-chip"><i class="eco-dot ok"></i>DeepSeek（推荐 · 国内直连）</span>
-        <span class="eco-chip"><i class="eco-dot"></i>小米 MiMo</span>
-        <span class="eco-chip"><i class="eco-dot"></i>OpenAI</span>
-        <span class="eco-chip"><i class="eco-dot gloss"></i>distil-small.en（本地 int8 免费离线）</span>
-        <span class="eco-chip"><i class="eco-dot"></i>Bilibili 网页端</span>
-        <span class="eco-chip"><i class="eco-dot"></i>YouTube 网页端</span>
-        <span class="eco-chip"><i class="eco-dot"></i>Microsoft Edge</span>
-        <span class="eco-chip"><i class="eco-dot"></i>Google Chrome</span>
-        <span class="eco-chip"><i class="eco-dot"></i>Windows 10 / 11</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- Section 4: Comparison Table (Orca signature) -->
-  <section class="section" id="compare">
-    <div class="container">
-      <div class="split-head">
-        <h2 class="text-heading">专为看片学英语打造，<br>而非整屏翻译</h2>
-        <p class="text-lede">普通双语插件把每句话全翻成中文，眼睛会本能只盯中文字幕。Adaptive Subs 只在你真正卡壳的词上方给一句简短释义，迫使大脑持续读英文。</p>
-      </div>
-
-      <div class="compare-wrap">
-        <table class="compare-table">
-          <thead>
-            <tr>
-              <th>能力</th>
-              <th class="col-us">Adaptive Subs</th>
-              <th class="col-other">普通双语字幕插件</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>按你的个人词汇量动态筛选生词，认识的词完全不打扰</td>
-              <td class="col-us">✓</td>
-              <td class="col-other">—</td>
-            </tr>
-            <tr>
-              <td>40,462 词中国学习者专属认知词表（含 25,344 条词形映射）</td>
-              <td class="col-us">✓</td>
-              <td class="col-other">—</td>
-            </tr>
-            <tr>
-              <td>结合上下文识别地道短语、习语与熟词僻义</td>
-              <td class="col-us">✓</td>
-              <td class="col-other">有限</td>
-            </tr>
-            <tr>
-              <td>3 分钟 3PL 四选一自适应测词 + 看视频自动在线校准</td>
-              <td class="col-us">✓</td>
-              <td class="col-other">—</td>
-            </tr>
-            <tr>
-              <td>内置全本地免费离线语音识别（无英文字幕的视频也能看）</td>
-              <td class="col-us">✓</td>
-              <td class="col-other">需付费订阅</td>
-            </tr>
-            <tr>
-              <td>按 UP 主 / 频道记住原画面字幕遮挡板，按 P 一键开关</td>
-              <td class="col-us">✓</td>
-              <td class="col-other">偶尔</td>
-            </tr>
-            <tr>
-              <td>零订阅费、纯本地保存 API Key 与词汇画像（不上传云端）</td>
-              <td class="col-us">✓</td>
-              <td class="col-other">账号制订阅</td>
-            </tr>
-            <tr>
-              <td>完全开源（MIT），所有已生成视频本机缓存二刷免费</td>
-              <td class="col-us">✓</td>
-              <td class="col-other">—</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <!-- Section 5: Download Bento (Orca inverted white card + dark card) -->
-  <section class="section" id="download">
-    <div class="container">
-      <div class="split-head" style="margin-bottom:0">
-        <h2 class="text-heading">两步安装，5 分钟开始看片</h2>
-        <p class="text-lede">桌面程序负责在本机保存 API Key、运行词汇模型和离线语音识别；浏览器插件负责把字幕精准叠加到 B 站和 YouTube 播放器上。</p>
-      </div>
-
-      <div class="dl-grid">
-        <!-- Inverted white featured card -->
-        <div class="dl-card inverted">
-          <div class="dl-label" id="dlDesktopMeta">第 1 步 · Windows 桌面程序（v0.4.0）</div>
-          <h3>安装 Adaptive Subs 桌面端</h3>
-          <p>免管理员 UAC 弹窗安装到当前用户目录，内置 int8 预量化离线语音模型与 4 万词表，卸载或更新不会丢失你的个人画像。</p>
-          <div class="dl-btns">
-            <a class="btn btn-dark btn-full" id="btnSetupExe" href="#">
-              下载标准安装包 AdaptiveSubs-Setup.exe
-              <span id="sizeSetup" style="opacity:.68;font-size:12.5px"></span>
+          <div class="hero-actions">
+            <a class="cta-pill" id="heroSetup" href="#download">
+              <span>下载 Windows 安装包</span>
+              <span aria-hidden="true">↓</span>
             </a>
-            <a class="btn btn-dark-outline btn-full" id="btnPortableZip" href="#">
-              下载绿色便携版 AdaptiveSubs-Windows.zip
-              <span id="sizeZip" style="opacity:.68;font-size:12.5px"></span>
+            <button class="cta-ghost" id="openVideoModal" type="button">
+              <span aria-hidden="true">▶</span>
+              <span>观看视频介绍</span>
+            </button>
+            <a class="cta-ghost" href="demo/">
+              <span>在线体验 Demo</span>
+              <span aria-hidden="true">↗</span>
             </a>
-            <a class="btn btn-dark-outline btn-full" id="btnMirror" href="#" hidden>国内网盘备用下载</a>
-          </div>
-          <div class="dl-foot-note">
-            个人开源软件未购买商业签名证书，首次运行若 Windows 提示「Windows 已保护你的电脑」，点击 <strong>更多信息 → 仍要运行</strong> 即可。
-          </div>
-        </div>
-
-        <!-- Dark obsidian card -->
-        <div class="dl-card dark">
-          <div class="dl-label">第 2 步 · 浏览器扩展（Edge / Chrome）</div>
-          <h3>安装浏览器插件</h3>
-          <p>体积仅 80 KB，仅在 B 站与 YouTube 视频页运行，通过本机回环地址 <code>127.0.0.1</code> 与桌面程序通信，零外部追踪。</p>
-          <div class="dl-btns">
-            <a class="btn btn-primary btn-full" id="btnEdgeStore" href="#">Edge 商店审核中 · 下载离线插件包</a>
-            <a class="btn btn-outline btn-full" id="btnExtZip" href="#">下载 AdaptiveSubs-Extension.zip（Chrome / 手动装）</a>
-            <a class="btn btn-outline btn-full" href="guide.html#extension">查看 30 秒手动加载插件图解</a>
-          </div>
-          <div class="dl-foot-note" id="edgeHint">
-            安装包内也已自带「浏览器插件」文件夹；Edge 商店过审后将支持免梯子一键安装与自动更新。
           </div>
         </div>
       </div>
     </div>
-  </section>
 
-  <!-- Section 6: FAQ Accordion -->
-  <section class="section" id="faq">
-    <div class="container">
-      <div class="section-center">
-        <h2 class="text-heading">常见问题</h2>
-      </div>
+    <div class="wrap">
+      <div class="hero-foot">
+        <div class="hero-foot-left">
+          <span>WIN 10 / 11 (64-BIT)</span>
+          <span>·</span>
+          <a id="subPortable" href="#download">便携版 .ZIP</a>
+          <span>·</span>
+          <a id="subExt" href="#download">浏览器插件 .ZIP</a>
+          <span>·</span>
+          <a href="guide.html">配置教程</a>
+        </div>
 
-      <div class="faq-list">
-        <details class="faq-item">
-          <summary>软件收费吗？平时看视频大概要花多少钱？</summary>
-          <p>软件本体完全免费。你只需填写自己的大模型 API Key（推荐 DeepSeek，国内直连），生成一集 10 分钟视频的注释和整句翻译大约花费 ¥0.1–0.2；没有英文字幕的视频默认用内置本机模型免费离线转写，零费用。已经处理过的视频会自动保存在本机，再次观看不花钱。</p>
-        </details>
-        <details class="faq-item">
-          <summary>为什么需要配合一个本地桌面程序，而不能只装一个浏览器插件？</summary>
-          <p>本地程序用来安全保存你的 API Key、运行 spaCy 词形还原与 4 万词表打分、维护 3PL 词汇画像，并在没有英文字幕时直接调用本机 CPU 跑 <code>distil-small.en</code> 离线语音识别，同时替浏览器拉取 YouTube 字幕流。纯网页插件无法安全完成这些本地计算。</p>
-        </details>
-        <details class="faq-item">
-          <summary>我的 API Key、词汇画像和观看记录会上传到开发者服务器吗？</summary>
-          <p>不会。本项目不设任何云端账号或统计服务器：API Key 保存在本机 <code>%LOCALAPPDATA%\AdaptiveSubs\config.env</code>，英语画像保存在本机 <code>profile.json</code>，桌面服务仅监听 <code>127.0.0.1</code>。详见 <a href="privacy.html">隐私政策</a>。</p>
-        </details>
-        <details class="faq-item">
-          <summary>B 站视频没有英文字幕怎么办？</summary>
-          <p>打开英语语音视频后，左上角会出现「本地识别英文字幕」按钮。点击后会直接在本机用内置 int8 <code>distil-small.en</code> 离线转写并边看边生成注释（约 2.7× 实时速度，0 费用、0 审核拒答）。如果视频口音很重或专有名词密集，也可以在程序设置里随时切换为云端小米 MiMo（10 分钟约 ¥0.08）。</p>
-        </details>
-        <details class="faq-item">
-          <summary>不会申请 API Key 怎么办？</summary>
-          <p>我们写了 1 分钟图文步骤，跟着 <a href="guide.html#apikey">新手配置教程</a> 在 DeepSeek 开放平台点三下就能拿到密钥，充 ¥10 可以看几十上百集视频。</p>
-        </details>
-        <details class="faq-item">
-          <summary>支持 macOS 或 Linux 吗？</summary>
-          <p>目前一键安装包面向 Windows 10 / 11（64 位）。macOS / Linux 用户可以从 <a id="faqRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">GitHub 源码</a> 通过 Python 虚拟环境运行，后续视需求推出原生安装包。</p>
-        </details>
-      </div>
-    </div>
-  </section>
-
-  <!-- Section 7: Closing CTA -->
-  <section class="closing">
-    <div class="container">
-      <h2 class="text-display">下载 Adaptive Subs</h2>
-      <p class="text-lede">免费开源，本地隐私优先。把每天刷 B 站和 YouTube 的时间，变成毫不费力的可理解输入。</p>
-      <div class="hero-actions">
-        <a class="btn btn-primary" id="closingSetup" href="#download">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          下载 Windows 安装包
+        <a class="scroll-cue" href="#overview" aria-label="向下滚动探索">
+          <span>SCROLL</span>
+          <span class="scroll-line" aria-hidden="true"></span>
         </a>
-        <a class="btn btn-outline" href="guide.html">查看 3 分钟教程</a>
+
+        <div class="hero-foot-right">LOCAL-FIRST · ZERO TELEMETRY · MIT</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 01 / OVERVIEW: Editorial Manifesto + Product Intro Video -->
+  <section class="band" id="overview">
+    <div class="wrap">
+      <div class="band-rule">
+        <div class="grid-12">
+          <div class="col-3 js-reveal">
+            <div class="eyebrow"><span class="diamond"></span><span>01 — OVERVIEW</span></div>
+          </div>
+          <div class="col-9 js-reveal">
+            <p class="manifesto-lead">
+              普通双语字幕全句翻成中文，视线总停在母语区。<br class="br-desk">
+              <em>Adaptive Subs</em> 把画面还给英文——<br class="br-desk">
+              <strong>只在你拿不准的词上方，轻轻落下一行注释。</strong>
+            </p>
+          </div>
+        </div>
+
+        <div class="overview-stage">
+          <div class="js-reveal">
+            <div class="overview-pillars">
+              <div class="pillar">
+                <span class="pillar-num">01 / LEXICON</span>
+                <h3>为中国学习者重排词表</h3>
+                <p>不照搬英文母语词频，融合中高考至 GRE 共 40,462 词，你早就会的基础词完全不打扰。</p>
+              </div>
+              <div class="pillar">
+                <span class="pillar-num">02 / OFFLINE ASR</span>
+                <h3>无字幕也能本地离线转写</h3>
+                <p>内置轻量化本地语音识别，普通笔记本 CPU 即可离线转写英文视频，无需上传音频、零费用。</p>
+              </div>
+              <div class="pillar">
+                <span class="pillar-num">03 / LOCAL-FIRST</span>
+                <h3>开源免费，数据留在本地</h3>
+                <p>不设月卡会员与云端账号，自带 API Key 按量使用，密钥与词汇记录仅存放在你的电脑里。</p>
+              </div>
+            </div>
+
+            <div class="overview-cta">
+              <a class="cta-arrow-btn" href="demo/">
+                <span class="arr-box" aria-hidden="true">↗</span>
+                <span>打开在线体验 DEMO</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="screening-wrap js-reveal">
+            <div class="screening-player">
+              <video id="inlineVideo" src="assets/AdaptiveSubs-intro.mp4" poster="assets/video-poster.jpg" preload="none" playsinline></video>
+              <div class="screening-cover" id="inlineCover" role="button" tabindex="0" aria-label="播放 Adaptive Subs 视频介绍（1 分 31 秒）">
+                <div class="play-pill">
+                  <span class="play-dot" aria-hidden="true">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                  </span>
+                  <span>播放视频介绍</span>
+                  <span class="play-dur">01:31</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 / FOUR ACTS: 35mm Cinema Sticky Scrollytelling -->
+  <section class="band" id="story">
+    <div class="wrap">
+      <div class="band-rule">
+        <div class="grid-12 story-head-row js-reveal">
+          <div class="col-3">
+            <div class="eyebrow"><span class="diamond"></span><span>02 — FOUR ACTS</span></div>
+          </div>
+          <div class="col-9">
+            <h2 class="editorial-h2">一行字幕，如何把注意力<em>还给英文</em></h2>
+            <p class="editorial-sub">向下滚动，看同一句电影台词从杂乱双语演进为只贴合你个人词汇量的自适应字幕。</p>
+          </div>
+        </div>
+
+        <div class="story-grid">
+          <div class="story-steps" id="storySteps">
+            <article class="story-step active" data-act="1" tabindex="0">
+              <span class="step-code">ACT 01 / 04</span>
+              <h3>整屏翻译，眼睛只会盯中文</h3>
+              <p>普通双语插件把每句话完整译成中文。大脑天然优先阅读母语，看完半小时英文视频，视线几乎没在英文上停留过。</p>
+              <div class="step-tags"><span>BILINGUAL CLUTTER</span></div>
+            </article>
+
+            <article class="story-step" data-act="2" tabindex="0">
+              <span class="step-code">ACT 02 / 04</span>
+              <h3>退回干净英文，只标生词</h3>
+              <p>依据 40,462 词中国学习者难度词表与 25,344 条词形变化映射，认识的词彻底退场，只在生词和地道短语上方给出简短语境释义。</p>
+              <div class="step-tags">
+                <span>精简 / 详细两档</span>
+                <span>按住 Z 看整句中文</span>
+              </div>
+            </article>
+
+            <article class="story-step" data-act="3" tabindex="0">
+              <span class="step-code">ACT 03 / 04</span>
+              <h3>3 分钟测词，越看越懂你</h3>
+              <p>首次花约 3 分钟完成四选一自适应测词，摸清各难度段掌握比例。观看中点击生词查义或点「我认识」，注释随即淡出，系统后台持续微调。</p>
+              <div class="step-tags">
+                <span>3 MIN ADAPTIVE TEST</span>
+                <span>AUTO CALIBRATION</span>
+              </div>
+            </article>
+
+            <article class="story-step" data-act="4" tabindex="0">
+              <span class="step-code">ACT 04 / 04</span>
+              <h3>离线转写无字幕，按 P 挡住硬字幕</h3>
+              <p>没有英文字幕的视频可用内置离线模型直接转写（约 2.7× 实时速度，零费用）；遇到自带硬字幕的视频，按 <code>P</code> 滑入磨砂遮挡板并按频道自动记住。</p>
+              <div class="step-tags">
+                <span>LOCAL ASR · ¥0</span>
+                <span>按 P 遮挡板</span>
+                <span>B 切换模式</span>
+              </div>
+            </article>
+          </div>
+
+          <!-- Sticky 35mm Live-Action Cinema Frame -->
+          <div class="story-stage-col">
+            <div class="cinema-screen" id="storyScreen" data-act="1" aria-live="polite">
+              <img class="cinema-still" src="assets/story-cinema.jpg?v=2" alt="" aria-hidden="true" loading="lazy">
+
+              <div class="screen-hud">
+                <span class="hud-rec"><i class="hud-dot"></i><span id="hudTime">24 FPS · 01:40 / 04:46</span></span>
+                <span class="hud-badge" id="hudMode">双语整句对照</span>
+              </div>
+
+              <div class="screen-canvas">
+                <div class="screen-top-layer">
+                  <div class="mock-word-card" aria-hidden="true">
+                    <div class="mwc-head"><b>consensus</b><span>雅思 / 考研</span></div>
+                    <div class="mwc-zh">共识（这句话里的意思）</div>
+                    <div class="mwc-sub">难度高于当前估算水平，因此为你标注</div>
+                    <div class="mwc-actions">
+                      <span class="mwc-btn chosen">✓ 我认识</span>
+                      <span class="mwc-btn">还不熟</span>
+                    </div>
+                  </div>
+
+                  <div class="mini-curve" aria-hidden="true">
+                    <div class="mini-curve-head">
+                      <span>掌握曲线</span>
+                      <strong>≈ 8,200 词</strong>
+                    </div>
+                    <div class="mini-bars">
+                      <span style="height:96%"></span>
+                      <span style="height:90%"></span>
+                      <span style="height:80%"></span>
+                      <span style="height:64%"></span>
+                      <span style="height:46%"></span>
+                      <span style="height:28%"></span>
+                      <span style="height:14%"></span>
+                    </div>
+                  </div>
+
+                  <div class="asr-wave-card" aria-hidden="true">
+                    <span class="wave-bars"><i></i><i></i><i></i><i></i><i></i></span>
+                    <span>本地离线转写中 · 2.7× 实时 · ¥0</span>
+                  </div>
+                </div>
+
+                <div class="screen-sub-wrap">
+                  <div class="screen-sub-line">
+                    It's a harsh question, but the
+                    <span class="sc-g"><i>迅速兴起的</i>burgeoning</span>
+                    <span class="sc-g mark-known"><i>共识</i>consensus</span>
+                    is hard to
+                    <span class="sc-g"><i>置之不理</i>brush off</span>.
+                    <div class="screen-full-zh">这是一个尖锐的问题，但正在形成的共识很难被置之不理。</div>
+                  </div>
+
+                  <div class="hardsub-track" aria-hidden="true">
+                    <span class="hardsub-raw">原视频自带中英硬字幕 · 原画面文字区域</span>
+                    <div class="cover-board"><span>[ P ]</span><span>磨砂遮挡板已启用 · 按频道自动记住</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="screen-player-bar" aria-hidden="true">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <div class="sp-track"><div class="sp-fill"></div></div>
+                <span>BILIBILI / YOUTUBE</span>
+                <span>ASUBS</span>
+              </div>
+            </div>
+
+            <div class="screen-nav">
+              <div class="screen-dots" role="tablist" aria-label="切换演示章节">
+                <button class="screen-dot active" type="button" data-jump="1" aria-selected="true">01</button>
+                <button class="screen-dot" type="button" data-jump="2" aria-selected="false">02</button>
+                <button class="screen-dot" type="button" data-jump="3" aria-selected="false">03</button>
+                <button class="screen-dot" type="button" data-jump="4" aria-selected="false">04</button>
+              </div>
+              <span class="screen-hint">SCROLL OR SELECT ACT</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 / METRICS (Ad Astra Rolling Serif Counters + Slow Orbit + Selective-Color Projector Photo) -->
+  <section class="band momentum-band" id="metrics">
+    <svg class="orbit-svg" viewBox="0 0 800 800" fill="none" aria-hidden="true">
+      <circle cx="400" cy="400" r="190" stroke="rgba(242,242,239,0.22)" stroke-width="0.6" stroke-dasharray="1 8"/>
+      <circle cx="400" cy="400" r="290" stroke="rgba(125,168,232,0.24)" stroke-width="0.6" stroke-dasharray="1 11"/>
+      <circle cx="400" cy="400" r="385" stroke="rgba(242,242,239,0.16)" stroke-width="0.5" stroke-dasharray="1 14"/>
+    </svg>
+
+    <div class="wrap">
+      <div class="band-rule">
+        <div class="grid-12">
+          <div class="col-3 js-reveal">
+            <div class="eyebrow"><span class="diamond"></span><span>03 — BY THE NUMBERS</span></div>
+          </div>
+
+          <div class="col-5 js-reveal">
+            <h2 class="editorial-h2">每一处克制，<br>都有<em>扎实的底座</em></h2>
+
+            <div class="metrics-list">
+              <div class="metric-row">
+                <div class="metric-num" data-count="40462" data-format="int">40,462</div>
+                <div class="metric-desc">
+                  <strong>CHINESE LEARNER LEXICON</strong>
+                  <span>融合中高考、四六级、考研、雅思、托福与 GRE 的认知难度词表</span>
+                </div>
+              </div>
+              <div class="metric-row">
+                <div class="metric-num" data-count="25344" data-format="int">25,344</div>
+                <div class="metric-desc">
+                  <strong>INFLECTION MAPPINGS</strong>
+                  <span>复数、过去式、比较级精确词形还原，避免把熟词变形误判为生词</span>
+                </div>
+              </div>
+              <div class="metric-row">
+                <div class="metric-num" data-count="2.7" data-format="dec" data-suffix="×">2.7×</div>
+                <div class="metric-desc">
+                  <strong>OFFLINE CPU TRANSCRIPTION</strong>
+                  <span>内置预量化本地语音模型，普通笔记本 CPU 实时离线转写，零识别费用</span>
+                </div>
+              </div>
+              <div class="metric-row">
+                <div class="metric-num" data-count="0.1" data-format="dec" data-prefix="¥">¥0.1</div>
+                <div class="metric-desc">
+                  <strong>BYOK · ZERO SUBSCRIPTION</strong>
+                  <span>自带 DeepSeek API Key，10 分钟视频注释约 ¥0.1–0.2，本机缓存重看免费</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-4 js-reveal">
+            <div class="projector-col">
+              <img class="projector-img" id="projectorImg" src="assets/momentum-projector.jpg" alt="光学放映镜头与蓝光折射" loading="lazy">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 / DOWNLOAD (Ad Astra Hairline Directory — Zero Boxy Cards) -->
+  <section class="band" id="download">
+    <div class="wrap">
+      <div class="band-rule">
+        <div class="grid-12" style="margin-bottom:44px">
+          <div class="col-3 js-reveal">
+            <div class="eyebrow"><span class="diamond"></span><span>04 — DOWNLOAD</span></div>
+          </div>
+          <div class="col-9 js-reveal">
+            <h2 class="editorial-h2">下载桌面程序与<em>浏览器插件</em></h2>
+            <p class="editorial-sub">桌面程序在本机安全存放密钥并运行词表与离线识别，浏览器扩展负责把字幕叠加到 B 站和 YouTube 播放器上，两者配合使用。</p>
+          </div>
+        </div>
+
+        <div class="os-notice" id="osNotice" hidden>
+          <span>检测到你当前并非 Windows 桌面设备：一键安装包目前支持 <strong>Windows 10 / 11（64 位）</strong>。</span>
+          <a id="osRepoLink" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">查看 macOS / Linux 源码运行说明 →</a>
+        </div>
+
+        <div class="dl-directory js-reveal">
+          <!-- Step 01 -->
+          <div class="dl-row">
+            <div class="dl-idx">01</div>
+            <div class="dl-info">
+              <h3>Adaptive Subs 桌面程序</h3>
+              <div class="dl-sub-meta" id="dlDesktopMeta">WINDOWS 10 / 11 (64-BIT) · V0.4.0</div>
+              <p>免管理员权限安装到当前用户目录，内置离线语音识别模型与 4 万词表，卸载或更新不会丢失你的个人学习记录。</p>
+              <div class="dl-footnote">
+                个人开源项目暂未申请商业代码签名证书，首次运行若 Windows 提示「已保护你的电脑」，点击 <strong>更多信息 → 仍要运行</strong> 即可；也可前往 <a id="dlReleases" href="https://github.com/LuoYu2233/adaptive-subs-app/releases" target="_blank" rel="noopener">GitHub Releases</a> 核对发布记录。
+              </div>
+            </div>
+            <div class="dl-actions">
+              <a class="dl-btn primary" id="btnSetupExe" href="#">
+                <span class="dl-btn-top"><span>下载标准安装包（推荐）</span><span aria-hidden="true">↓</span></span>
+                <span class="dl-btn-meta">AdaptiveSubs-Setup.exe <span id="sizeSetup"></span></span>
+              </a>
+              <a class="dl-btn" id="btnPortableZip" href="#">
+                <span class="dl-btn-top"><span>下载绿色便携版</span><span aria-hidden="true">↓</span></span>
+                <span class="dl-btn-meta">AdaptiveSubs-Windows.zip <span id="sizeZip"></span></span>
+              </a>
+              <a class="dl-btn" id="btnMirror" href="#" hidden>
+                <span class="dl-btn-top"><span id="mirrorLabel">国内网盘备用下载</span><span aria-hidden="true">↗</span></span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Step 02 -->
+          <div class="dl-row">
+            <div class="dl-idx">02</div>
+            <div class="dl-info">
+              <h3>Edge / Chrome 浏览器扩展</h3>
+              <div class="dl-sub-meta">EDGE / CHROME · 约 80 KB · LOCALHOST 127.0.0.1</div>
+              <p>仅在 B 站和 YouTube 视频页运行，通过本机回环地址 <code>127.0.0.1</code> 与桌面程序通信，不收集个人浏览数据。</p>
+              <div class="dl-footnote" id="edgeHint">
+                安装包目录中也自带 <code class="nowrap">浏览器插件</code> 文件夹；Microsoft Edge 商店审核通过后将同步支持商店一键安装与自动更新。
+              </div>
+            </div>
+            <div class="dl-actions">
+              <a class="dl-btn primary" id="btnEdgeStore" href="#" hidden>
+                <span class="dl-btn-top"><span>前往 Edge 加载项商店安装</span><span aria-hidden="true">↗</span></span>
+                <span class="dl-btn-meta">支持一键安装与自动更新</span>
+              </a>
+              <a class="dl-btn" id="btnExtZip" href="#">
+                <span class="dl-btn-top"><span id="extBtnTitle">下载浏览器离线插件包</span><span aria-hidden="true">↓</span></span>
+                <span class="dl-btn-meta">AdaptiveSubs-Extension.zip · 约 80 KB</span>
+              </a>
+              <a class="dl-btn" href="guide.html#extension">
+                <span class="dl-btn-top"><span>查看手动加载插件步骤（约 30 秒）</span><span aria-hidden="true">→</span></span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class="next-line js-reveal">
+          <span>安装完成后，再填一个 <strong>DeepSeek API Key</strong> 并花 <strong>3 分钟测词</strong>，即可在 B 站和 YouTube 开始使用。</span>
+          <a href="guide.html">查看完整 4 步配置教程 →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 / FAQ -->
+  <section class="band" id="faq">
+    <div class="wrap">
+      <div class="band-rule">
+        <div class="grid-12">
+          <div class="col-4 js-reveal">
+            <div class="eyebrow" style="margin-bottom:16px"><span class="diamond"></span><span>05 — FAQ</span></div>
+            <h2 class="editorial-h2">常见问题</h2>
+          </div>
+
+          <div class="col-8 js-reveal">
+            <div class="faq-list">
+              <details class="faq-item">
+                <summary>软件收费吗？平时看视频大概要花多少钱？</summary>
+                <p>软件本体完全免费开源。你需要填写自己的大模型 API Key（推荐 DeepSeek，国内直连），生成一集 10 分钟视频的生词注释和整句参考翻译大约花费 ¥0.1–0.2；无英文字幕视频的本地离线转写不收费。处理过的视频会缓存在本机，之后重看不再产生费用。</p>
+              </details>
+              <details class="faq-item">
+                <summary>为什么需要配合本地桌面程序，不能只装浏览器插件？</summary>
+                <p>本地桌面程序负责安全存放你的 API Key、运行词形还原与 4 万词表打分、维护你的词汇水平记录，并在视频没有英文字幕时直接调用本机 CPU 进行离线语音识别，同时替浏览器获取 YouTube 字幕。纯浏览器扩展无法安全、稳定地完成这些本地计算。</p>
+              </details>
+              <details class="faq-item">
+                <summary>我的 API Key、词汇记录和观看内容会上传到开发者服务器吗？</summary>
+                <p>不会。本项目不设账号体系或数据统计服务器：API Key 保存在本机 <code>%LOCALAPPDATA%\AdaptiveSubs\config.env</code>，词汇记录保存在本机 <code>profile.json</code>，桌面服务仅监听本机回环地址 <code>127.0.0.1</code>。详见 <a href="privacy.html">隐私政策</a>。</p>
+              </details>
+              <details class="faq-item">
+                <summary>B 站视频没有英文字幕怎么办？</summary>
+                <p>打开英语视频后，播放器左上角会出现字幕操作按钮，点击即可在本机离线转写英文字幕并同步生成生词注释（普通笔记本 CPU 约 2.7× 实时速度，零费用）。如果遇到口音很重或专业术语密集的视频，也可以在程序设置里切换为云端小米 MiMo 识别（10 分钟约 ¥0.08）。</p>
+              </details>
+              <details class="faq-item">
+                <summary>不会申请 API Key 怎么办？</summary>
+                <p>我们整理了清晰的新手步骤，跟着 <a href="guide.html#apikey">API Key 配置说明</a> 在 DeepSeek 开放平台注册并创建密钥即可，充值 ¥10 通常可以看几十集长视频。</p>
+              </details>
+              <details class="faq-item">
+                <summary>支持 macOS 或 Linux 吗？</summary>
+                <p>目前一键安装包面向 Windows 10 / 11（64 位）。macOS / Linux 用户可以从 <a id="faqRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">GitHub 源码</a> 通过 Python 虚拟环境运行，后续视需求推出原生安装包。</p>
+              </details>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 </main>
 
+<!-- Monumental Editorial Footer -->
 <footer class="site-footer">
-  <div class="container">
+  <div class="wrap">
     <div class="footer-grid">
       <div>
-        <a class="brand" href="./">
-          <img src="assets/icon-64.png" width="24" height="24" alt="Adaptive Subs">
-          <span>Adaptive Subs</span>
+        <a class="brand-lockup" href="./">
+          <img src="assets/icon-64.png" width="26" height="26" alt="Adaptive Subs">
+          <span class="brand-name">
+            <b>Adaptive Subs</b>
+            <small>Editorial Subtitle Engine</small>
+          </span>
         </a>
-        <p class="footer-blurb">专为中国英语学习者打造的 B 站 / YouTube 自适应字幕工具。免费开源，本地隐私优先。</p>
+        <p class="footer-blurb">专为中文英语学习者打造的 B 站与 YouTube 自适应字幕工具。开源免费，数据保存在本机。</p>
       </div>
       <div class="footer-col">
-        <h4>产品</h4>
+        <h4>Product</h4>
         <ul>
           <li><a href="#download">Windows 下载</a></li>
-          <li><a href="demo/">在线互动 Demo</a></li>
-          <li><a href="#workflow">核心能力</a></li>
+          <li><a href="demo/">在线体验 Demo</a></li>
+          <li><a href="#story">工作原理</a></li>
           <li><a id="footReleases" href="https://github.com/LuoYu2233/adaptive-subs-app/releases" target="_blank" rel="noopener">更新日志</a></li>
         </ul>
       </div>
       <div class="footer-col">
-        <h4>文档与支持</h4>
+        <h4>Documentation</h4>
         <ul>
-          <li><a href="guide.html">3 分钟上手教程</a></li>
+          <li><a href="guide.html">安装与配置教程</a></li>
           <li><a href="guide.html#extension">手动安装插件</a></li>
           <li><a href="guide.html#apikey">DeepSeek Key 申请</a></li>
           <li><a id="footIssues" href="https://github.com/LuoYu2233/adaptive-subs-app/issues" target="_blank" rel="noopener">问题反馈</a></li>
         </ul>
       </div>
       <div class="footer-col">
-        <h4>开源与合规</h4>
+        <h4>Open Source</h4>
         <ul>
           <li><a id="footRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">GitHub 仓库</a></li>
           <li><a href="privacy.html">隐私政策</a></li>
@@ -384,12 +570,26 @@
         </ul>
       </div>
     </div>
+
+    <div class="footer-wordmark" aria-hidden="true">ADAPTIVE SUBS</div>
+
     <div class="footer-bottom">
-      <span>© 2026 Adaptive Subs · MIT License</span>
-      <span>Local-first · Zero Telemetry · Powered by Cloudflare Pages</span>
+      <span>© 2026 ADAPTIVE SUBS · MIT LICENSE</span>
+      <span>LOCAL-FIRST · ZERO TELEMETRY · OPEN SOURCE</span>
     </div>
   </div>
 </footer>
+
+<!-- Cinema Screening Lightbox Modal -->
+<div class="video-modal" id="videoModal" role="dialog" aria-modal="true" aria-label="Adaptive Subs 视频介绍" hidden>
+  <div class="video-modal-box">
+    <div class="video-modal-bar">
+      <span>ADAPTIVE SUBS · 产品介绍视频 (01:31)</span>
+      <button class="video-modal-close" id="closeVideoModal" type="button">ESC · 关闭</button>
+    </div>
+    <video id="modalVideo" src="assets/AdaptiveSubs-intro.mp4" poster="assets/video-poster.jpg" controls playsinline preload="none"></video>
+  </div>
+</div>
 
 <script>
 (() => {
@@ -397,37 +597,48 @@
   const C = window.ASUBS_CONFIG || {};
   const D = C.downloads || {};
   const $ = (s) => document.querySelector(s);
+  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // 1. Bind links from config.js
+  // 0. Crisp Opening Preloader Veil (~0.65s)
+  const preloader = $("#preloader");
+  if (preloader) {
+    if (reducedMotion) {
+      preloader.remove();
+    } else {
+      setTimeout(() => preloader.classList.add("done"), 620);
+      setTimeout(() => preloader.remove(), 1350);
+    }
+  }
+
+  // 1. Bind links & metadata from config.js
   if (C.version) {
-    $("#verTag").textContent = `v${C.version}`;
-    $("#dlDesktopMeta").textContent = `第 1 步 · Windows 桌面程序（v${C.version}）`;
+    $("#verTag").textContent = `V${C.version}`;
+    $("#dlDesktopMeta").textContent = `WINDOWS 10 / 11 (64-BIT) · V${C.version}`;
   }
   if (D.setupExe) {
     $("#heroSetup").href = D.setupExe;
-    $("#closingSetup").href = D.setupExe;
     $("#btnSetupExe").href = D.setupExe;
-    $("#sizeSetup").textContent = D.setupSize ? `(${D.setupSize})` : "";
+    $("#sizeSetup").textContent = D.setupSize ? `· ${D.setupSize}` : "";
   }
   if (D.portableZip) {
     $("#subPortable").href = D.portableZip;
     $("#btnPortableZip").href = D.portableZip;
-    $("#sizeZip").textContent = D.portableSize ? `(${D.portableSize})` : "";
+    $("#sizeZip").textContent = D.portableSize ? `· ${D.portableSize}` : "";
   }
   if (D.extensionZip) {
     $("#subExt").href = D.extensionZip;
     $("#btnExtZip").href = D.extensionZip;
   }
   if (D.edgeStoreUrl) {
-    const b = $("#btnEdgeStore");
-    b.href = D.edgeStoreUrl;
-    b.target = "_blank";
-    b.rel = "noopener";
-    b.textContent = "前往 Microsoft Edge 加载项商店一键安装";
-    $("#edgeHint").textContent = "国内直连免梯子，Edge 商店一键安装并自动静默更新；Chrome 用户请下载离线包手动加载。";
+    const edgeBtn = $("#btnEdgeStore");
+    edgeBtn.hidden = false;
+    edgeBtn.href = D.edgeStoreUrl;
+    edgeBtn.target = "_blank";
+    edgeBtn.rel = "noopener";
+    $("#extBtnTitle").textContent = "Chrome / 手动离线安装 (.zip)";
+    $("#edgeHint").textContent = "Edge 浏览器可直接通过商店一键安装并自动更新；Chrome 用户可下载离线包手动加载。";
   } else {
-    const b = $("#btnEdgeStore");
-    b.href = D.extensionZip || "guide.html#extension";
+    $("#btnExtZip").classList.add("primary");
   }
   if (D.mirrorUrl) {
     const m = $("#btnMirror");
@@ -435,155 +646,202 @@
     m.href = D.mirrorUrl;
     m.target = "_blank";
     m.rel = "noopener";
-    m.textContent = D.mirrorLabel || "国内网盘备用下载";
+    if (D.mirrorLabel) $("#mirrorLabel").textContent = D.mirrorLabel;
   }
   if (C.repoUrl) {
-    $("#navRepo").href = C.repoUrl;
-    $("#faqRepo").href = C.repoUrl;
-    $("#footRepo").href = C.repoUrl;
+    ["#navRepo", "#mobRepo", "#faqRepo", "#footRepo", "#osRepoLink"].forEach((id) => {
+      const el = $(id);
+      if (el) el.href = C.repoUrl;
+    });
   }
-  if (C.releasesUrl) $("#footReleases").href = C.releasesUrl;
+  if (C.releasesUrl) {
+    $("#footReleases").href = C.releasesUrl;
+    $("#dlReleases").href = C.releasesUrl;
+  }
   if (C.issuesUrl) $("#footIssues").href = C.issuesUrl;
 
-  // 2. Promo video custom play overlay
-  const vid = $("#promoVideo");
-  const cover = $("#videoCover");
-  $("#playPromoBtn").addEventListener("click", () => {
-    cover.classList.add("hidden");
-    vid.controls = true;
-    vid.play().catch(() => {});
+  // 2. Non-Windows notice
+  const ua = navigator.userAgent || "";
+  if (ua && !/Windows/i.test(ua)) $("#osNotice").hidden = false;
+
+  // 3. Mobile navigation drawer
+  const toggle = $("#menuToggle");
+  const drawer = $("#mobileNav");
+  function setMenu(open) {
+    drawer.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", open ? "关闭导航菜单" : "打开导航菜单");
+  }
+  toggle.addEventListener("click", () => setMenu(drawer.hidden));
+  drawer.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setMenu(false)));
+
+  // 4. Cinema Screening Lightbox Modal + Inline Video Player
+  const videoModal = $("#videoModal");
+  const modalVideo = $("#modalVideo");
+  const openModalBtn = $("#openVideoModal");
+  const closeModalBtn = $("#closeVideoModal");
+  const inlineVideo = $("#inlineVideo");
+  const inlineCover = $("#inlineCover");
+
+  function closeModal() {
+    if (videoModal.hidden) return;
+    modalVideo.pause();
+    videoModal.hidden = true;
+    document.body.style.overflow = "";
+  }
+  openModalBtn.addEventListener("click", () => {
+    if (!inlineVideo.paused) inlineVideo.pause();
+    videoModal.hidden = false;
+    document.body.style.overflow = "hidden";
+    modalVideo.play().catch(() => {});
   });
-  vid.addEventListener("play", () => {
-    cover.classList.add("hidden");
-    vid.controls = true;
+  closeModalBtn.addEventListener("click", closeModal);
+  videoModal.addEventListener("click", (e) => { if (e.target === videoModal) closeModal(); });
+
+  function playInline() {
+    inlineCover.classList.add("hidden");
+    inlineVideo.controls = true;
+    inlineVideo.play().catch(() => {});
+  }
+  inlineCover.addEventListener("click", playInline);
+  inlineCover.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); playInline(); } });
+  inlineVideo.addEventListener("play", () => { inlineCover.classList.add("hidden"); inlineVideo.controls = true; });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (!videoModal.hidden) closeModal();
+      if (!drawer.hidden) setMenu(false);
+    }
   });
 
-  // 3. Hero stage segmented tabs
-  const STAGE_TITLES = {
-    video: "AdaptiveSubs-intro.mp4 · 01:31",
-    live: "bilibili.com / youtube.com — 实时词汇量调节",
-    panel: "Adaptive Subs Desktop — 控制台",
-    popup: "Adaptive Subs Extension — 快捷控制与快捷键",
+  // 5. Sticky Header + Reading Progress + Ad Astra Hero & Projector Scroll Parallax
+  const navHeader = $("#navHeader");
+  const navProgress = $("#navProgress");
+  const heroBg = $("#heroBg");
+  const heroStage = $("#heroStage");
+  const projectorImg = $("#projectorImg");
+  let ticking = false;
+
+  function onScroll() {
+    ticking = false;
+    const y = window.scrollY || 0;
+    const vh = window.innerHeight || 900;
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
+
+    navHeader.classList.toggle("scrolled", y > 48);
+    navProgress.style.width = `${Math.min(100, (y / maxScroll) * 100).toFixed(2)}%`;
+
+    if (!reducedMotion && window.innerWidth > 720) {
+      // Ad Astra style hero parallax + text drift fade
+      const hp = Math.min(1, y / (vh * 0.9));
+      heroBg.style.transform = `translateY(${(y * 0.16).toFixed(1)}px) scale(${(1 + hp * 0.05).toFixed(4)})`;
+      heroStage.style.transform = `translateY(${(-y * 0.12).toFixed(1)}px)`;
+      heroStage.style.opacity = `${Math.max(0.18, 1 - hp * 0.85).toFixed(3)}`;
+
+      // Subtle vertical parallax on projector still
+      if (projectorImg) {
+        const rect = projectorImg.getBoundingClientRect();
+        if (rect.top < vh && rect.bottom > 0) {
+          const mid = (rect.top + rect.height / 2 - vh / 2) / vh;
+          projectorImg.style.transform = `translateY(${(mid * 28).toFixed(1)}px) scale(1.06)`;
+        }
+      }
+    }
+  }
+  window.addEventListener("scroll", () => {
+    if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
+  }, { passive: true });
+  onScroll();
+
+  // 6. 4-Act Sticky Cinema Scrollytelling Controller
+  const ACT_HUD = {
+    1: { mode: "双语整句对照", time: "24 FPS · 01:40 / 04:46" },
+    2: { mode: "自适应注释 · 只标生词", time: "24 FPS · 01:40 / 04:46" },
+    3: { mode: "点词学习 · 自动微调", time: "24 FPS · 01:40 / 04:46" },
+    4: { mode: "离线识别 + 磨砂遮挡板", time: "24 FPS · 01:42 / 04:46" },
   };
-  document.querySelectorAll(".seg-tab").forEach((btn) => {
+  const storyScreen = $("#storyScreen");
+  const hudMode = $("#hudMode");
+  const hudTime = $("#hudTime");
+  const steps = Array.from(document.querySelectorAll(".story-step"));
+  const dots = Array.from(document.querySelectorAll(".screen-dot"));
+  let currentAct = "1";
+
+  function setAct(act) {
+    if (act === currentAct) return;
+    currentAct = act;
+    storyScreen.setAttribute("data-act", act);
+    const meta = ACT_HUD[act] || ACT_HUD[1];
+    hudMode.textContent = meta.mode;
+    hudTime.textContent = meta.time;
+    steps.forEach((el) => el.classList.toggle("active", el.dataset.act === act));
+    dots.forEach((btn) => {
+      const on = btn.dataset.jump === act;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-selected", String(on));
+    });
+  }
+
+  // 7. Rolling Serif Numbers (Ad Astra Momentum Counters) + Scroll Reveal
+  function animateCounter(el) {
+    if (el.dataset.counted) return;
+    el.dataset.counted = "1";
+    const target = parseFloat(el.dataset.count);
+    const fmt = el.dataset.format;
+    const prefix = el.dataset.prefix || "";
+    const suffix = el.dataset.suffix || "";
+    if (reducedMotion || isNaN(target)) return;
+    const dur = 1100;
+    const start = performance.now();
+    function step(now) {
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const val = target * eased;
+      const str = fmt === "int"
+        ? Math.round(val).toLocaleString("en-US")
+        : val.toFixed(1);
+      el.textContent = `${prefix}${str}${suffix}`;
+      if (t < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  if ("IntersectionObserver" in window) {
+    const stepObs = new IntersectionObserver((entries) => {
+      let best = null;
+      entries.forEach((entry) => {
+        if (entry.isIntersecting && (!best || entry.intersectionRatio > best.intersectionRatio)) best = entry;
+      });
+      if (best) setAct(best.target.dataset.act);
+    }, { rootMargin: "-40% 0px -40% 0px", threshold: [0.1, 0.45, 0.85] });
+    steps.forEach((el) => stepObs.observe(el));
+
+    const revObs = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in-view");
+          entry.target.querySelectorAll("[data-count]").forEach(animateCounter);
+          revObs.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+    document.querySelectorAll(".js-reveal").forEach((el) => revObs.observe(el));
+  } else {
+    document.querySelectorAll(".js-reveal").forEach((el) => el.classList.add("in-view"));
+  }
+
+  steps.forEach((el) => {
+    el.addEventListener("click", () => setAct(el.dataset.act));
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setAct(el.dataset.act); } });
+  });
+  dots.forEach((btn) => {
     btn.addEventListener("click", () => {
-      const target = btn.dataset.stage;
-      document.querySelectorAll(".seg-tab").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
-      document.querySelectorAll(".stage-panel").forEach((p) => p.classList.toggle("active", p.id === `stage-${target}`));
-      $("#stageTitle").textContent = STAGE_TITLES[target] || "";
-      if (target !== "video" && !vid.paused) vid.pause();
+      const target = btn.dataset.jump;
+      setAct(target);
+      const stepEl = steps.find((s) => s.dataset.act === target);
+      if (stepEl && window.innerWidth > 960) stepEl.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
     });
   });
-
-  // 4. Interactive subtitle preview in Hero Tab 2
-  const LEVELS = [
-    { lv: 3000, label: "约 3,000 词（高中 / 四级）" },
-    { lv: 5000, label: "约 5,000 词（四六级）" },
-    { lv: 8000, label: "约 8,000 词（考研 / 雅思）" },
-    { lv: 12000, label: "约 12,000 词（托福 / 进阶）" },
-  ];
-  const TOKENS = [
-    { t: "It's a " },
-    { t: "harsh", z: "严厉的", minLv: 4500 },
-    { t: " question, but the " },
-    { t: "burgeoning", z: "迅速兴起的", minLv: 11000 },
-    { t: " " },
-    { t: "consensus", z: "共识", minLv: 7500 },
-    { t: " is hard to " },
-    { t: "brush off", z: "置之不理", minLv: 9500 },
-    { t: "." },
-  ];
-  function renderDemo(idx) {
-    const cur = LEVELS[idx] || LEVELS[1];
-    $("#demoLevelLabel").textContent = cur.label;
-    $("#demoSub").innerHTML = TOKENS.map((tok) => {
-      if (!tok.z) return tok.t;
-      const known = cur.lv >= tok.minLv;
-      return `<span class="g ${known ? "known" : ""}"><span class="z">${tok.z}</span><span class="w">${tok.t}</span></span>`;
-    }).join("");
-  }
-  const slider = $("#demoSlider");
-  slider.addEventListener("input", () => renderDemo(+slider.value));
-  renderDemo(+slider.value);
-
-  // 5. Section 2 Interactive Feature Loop Switcher
-  const LOOPS = {
-    lexicon: {
-      title: "为中国学习者定制的 40,462 词认知难度表",
-      body: "直接用母语词频表，会把中国学生初中就会的 data、politics、taxes 判成生词。我们重做了纯认知难度排序，融合中高考、四六级、考研、雅思、托福、GRE 词表，并补齐 25,344 条复数/过去式/比较级精确映射，从根源消灭误标。",
-      meta: "<span><strong>40,462</strong> 规范词条</span><span><strong>25,344</strong> 词形精确映射</span>",
-      preview: `<div class="mock-list">
-        <div class="mock-row"><span class="mock-word">data</span><span class="mock-rank">Rank #412 · 四级核心</span><span class="mock-chip ok">已掌握 · 不注释</span></div>
-        <div class="mock-row"><span class="mock-word">politics</span><span class="mock-rank">Rank #1,185 · 高中词汇</span><span class="mock-chip ok">已掌握 · 不注释</span></div>
-        <div class="mock-row"><span class="mock-word">consensus</span><span class="mock-rank">Rank #6,840 · 雅思 / 考研</span><span class="mock-chip gloss">预计不熟 · 注释「共识」</span></div>
-        <div class="mock-row"><span class="mock-word">burgeoning</span><span class="mock-rank">Rank #13,920 · GRE / 进阶</span><span class="mock-chip gloss">生词 · 注释「迅速兴起的」</span></div>
-      </div>`,
-    },
-    cat: {
-      title: "3 分钟 3PL 自适应测词，画准你的掌握曲线",
-      body: "不再让你盲猜「我大概有 6,000 词汇量」。900 题全新四选一自适应题库（含短语专项）根据每道题的作答实时调整下一题难度，3 分钟即可估出你在每个词频段的认识概率。",
-      meta: "<span><strong>900</strong> 精选四选一题库</span><span><strong>3PL IRT</strong> 能力曲线建模</span>",
-      preview: `<div>
-        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2);margin-bottom:8px">
-          <span>各词频段预计掌握比例</span><strong style="color:#fff">估算词汇量 ≈ 8,200 词</strong>
-        </div>
-        <div class="band-bars">
-          ${[["1k",99],["2k",97],["3k",93],["4.5k",86],["6k",74],["8k",58],["11k",39],["15k",22],["20k",11]].map(([l,h]) =>
-            `<div class="band-col"><div class="band-bar" style="height:${h}%"></div><span>${l}</span></div>`
-          ).join("")}
-        </div>
-      </div>`,
-    },
-    calib: {
-      title: "看视频自动在线校准，越用越准",
-      body: "看片时点词查义，系统会自动把该词记为「临时生词」（之后自然复现 3 次后自动衰减）；流畅看完且未查词的高频段落也会被观测模型吸收，在后台平滑微调你的能力参数。",
-      meta: "<span><strong>MAP</strong> 在线贝叶斯求解</span><span><strong>3 次</strong> 查词后自然衰减</span>",
-      preview: `<div class="mock-list">
-        <div class="mock-row"><span class="mock-word">lookup · burgeoning</span><span class="mock-rank">点词查义 → 临时生词</span><span class="mock-chip gloss">接下来 3 次复现保留注释</span></div>
-        <div class="mock-row"><span class="mock-word">mark · consensus</span><span class="mock-rank">点击「我认识」</span><span class="mock-chip ok">永久移除注释 · θ 微升</span></div>
-        <div class="mock-row"><span class="mock-word">watch · 12 min</span><span class="mock-rank">流畅观看 148 句字幕</span><span class="mock-chip dim">后台同步在线校准完成</span></div>
-      </div>`,
-    },
-    asr: {
-      title: "内置 int8 离线语音识别，与云端 MiMo 自由切换",
-      body: "视频没有英文字幕？内置预量化 int8 的 faster-distil-whisper-small.en，无需填写小米 MiMo Key，在普通笔记本 CPU 上即可 2.7 倍实时离线转写，零费用、零内容审核拒答；遇到重口音也可一键切云端 MiMo。",
-      meta: "<span><strong>0.38s</strong> CPU 首次加载</span><span><strong>168 MB</strong> 预量化 int8 体积</span><span><strong>¥0</strong> 离线转写</span>",
-      preview: `<div>
-        <div class="stat-grid">
-          <div class="stat-box"><b>0.38s</b><span>本机加载耗时</span></div>
-          <div class="stat-box"><b>2.7×</b><span>CPU 实时转写倍率</span></div>
-          <div class="stat-box"><b>¥0</b><span>全本地离线费用</span></div>
-        </div>
-        <div class="mock-list">
-          <div class="mock-row"><span class="mock-word">全本地模式（默认）</span><span class="mock-rank">distil-small.en · int8</span><span class="mock-chip ok">免费离线 · 零拒答</span></div>
-          <div class="mock-row"><span class="mock-word">云端模式（可选）</span><span class="mock-rank">mimo-v2.5-asr · ¥0.08/10min</span><span class="mock-chip dim">拒答句自动由本地补齐</span></div>
-        </div>
-      </div>`,
-    },
-    subs: {
-      title: "紧凑 1–2 行字幕与智能遮挡板，不挡画面",
-      body: "客户端按句号、逗号与连词智能切分超长字幕，彻底告别占满半屏的三行大字。画面原本印着硬字幕的视频，按 P 呼出磨砂遮挡板盖住原字，位置和大小按 UP 主或 YouTube 频道自动记住。",
-      meta: "<span><strong>2 档</strong> 精简 55% / 详细 30%</span><span><strong>按频道</strong> 自动记忆遮挡板</span>",
-      preview: `<div class="mock-list">
-        <div class="mock-row"><span class="mock-word">长句自动切分</span><span class="mock-rank">＞78 字符按语义边界拆分</span><span class="mock-chip ok">始终保持 1–2 行</span></div>
-        <div class="mock-row"><span class="mock-word">精简密度（默认）</span><span class="mock-rank">预计不认识概率 ≥ 55% 才注释</span><span class="mock-chip gloss">清爽无干扰</span></div>
-        <div class="mock-row"><span class="mock-word">原字幕遮挡板</span><span class="mock-rank">按 P 开关 · 拖边缘调大小</span><span class="mock-chip dim">自动按频道记忆</span></div>
-      </div>`,
-    },
-  };
-
-  function renderLoop(key) {
-    const it = LOOPS[key] || LOOPS.lexicon;
-    $("#loopCopy").innerHTML = `<h3>${it.title}</h3><p>${it.body}</p><div class="loop-meta">${it.meta}</div>`;
-    $("#loopPreview").innerHTML = it.preview;
-  }
-  document.querySelectorAll(".pill-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".pill-btn").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
-      renderLoop(btn.dataset.loop);
-    });
-  });
-  renderLoop("lexicon");
 })();
 </script>
 </body>

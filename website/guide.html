@@ -3,116 +3,201 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>使用教程 — Adaptive Subs</title>
-<meta name="description" content="Adaptive Subs 3 分钟上手教程：安装桌面程序、加载 Edge/Chrome 浏览器插件、申请 DeepSeek API Key 与快捷键说明。">
+<title>安装与使用教程 — Adaptive Subs</title>
+<meta name="description" content="Adaptive Subs 完整配置指南：安装桌面程序、加载 Edge/Chrome 浏览器插件、申请 DeepSeek API Key、完成测词与常用快捷键说明。">
+<link rel="canonical" href="https://minigwen.online/guide">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
-<link rel="stylesheet" href="assets/site.css?v=3">
+<link rel="stylesheet" href="assets/site.css?v=9">
 <script src="config.js?v=2"></script>
 </head>
 <body>
 
-<header class="nav-fixed">
+<header class="nav-header" id="navHeader">
   <div class="nav-inner">
-    <div class="nav-left">
-      <a class="brand" href="./">
-        <img src="assets/icon-64.png" width="24" height="24" alt="Adaptive Subs">
-        <span>Adaptive Subs</span>
-      </a>
-      <nav class="nav-links" aria-label="主导航">
-        <a href="./#workflow">核心能力</a>
-        <a href="./#compare">对比</a>
-        <a class="active" href="guide.html">使用教程</a>
-        <a href="demo/">在线体验</a>
-        <a href="privacy.html">隐私政策</a>
-      </nav>
-    </div>
+    <a class="brand-lockup" href="./">
+      <img src="assets/icon-64.png" width="26" height="26" alt="Adaptive Subs">
+      <span class="brand-name">
+        <b>Adaptive Subs</b>
+        <small>Editorial Subtitle Engine</small>
+      </span>
+    </a>
+
+    <nav class="nav-links" aria-label="主导航">
+      <a href="./#overview">产品介绍</a>
+      <a href="./#story">工作原理</a>
+      <a href="./#metrics">核心指标</a>
+      <a class="active" href="guide.html">使用教程</a>
+      <a href="demo/">在线体验</a>
+    </nav>
+
     <div class="nav-right">
-      <a class="btn-shimmer" href="./#download">浏览器插件</a>
-      <a class="btn btn-primary btn-sm" href="./#download">下载</a>
+      <a class="nav-gh" id="navRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener" aria-label="GitHub 仓库">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.26 5.67.42.36.79 1.07.79 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+        <span>GITHUB</span>
+      </a>
+      <a class="cta-pill sm" href="./#download">免费下载 →</a>
+      <button class="nav-menu-btn" id="menuToggle" type="button" aria-label="打开导航菜单" aria-expanded="false" aria-controls="mobileNav">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/></svg>
+      </button>
     </div>
   </div>
+  <div class="nav-progress" id="navProgress" aria-hidden="true"></div>
 </header>
 
+<nav class="mobile-drawer" id="mobileNav" aria-label="移动端导航" hidden>
+  <a href="./#overview">产品介绍</a>
+  <a href="./#story">工作原理 · 四幕演进</a>
+  <a href="./#metrics">核心指标</a>
+  <a class="active" href="guide.html">安装与使用教程</a>
+  <a href="demo/">在线体验 Demo</a>
+  <a href="privacy.html">隐私政策</a>
+  <a id="mobRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">GitHub 开源仓库</a>
+  <a class="cta-pill" href="./#download">前往下载 →</a>
+</nav>
+
 <main class="doc-main">
-  <div class="container-narrow">
+  <div class="wrap-narrow">
     <div class="doc-head">
-      <div class="doc-meta">Adaptive Subs 文档 · 约 3 分钟完成初次配置</div>
-      <h1 class="text-heading">安装与配置教程</h1>
+      <div class="eyebrow"><span class="diamond"></span><span>DOCUMENTATION · 4 步完成初次配置</span></div>
+      <h1 class="editorial-h2">安装与配置教程</h1>
     </div>
 
     <article class="doc-body">
-      <p>第一次使用只需走完下面 4 步。配置完成后，以后看视频只需打开 Adaptive Subs 桌面程序并保持窗口运行（可最小化到任务栏）。</p>
+      <p>初次使用按顺序走完下面 4 步即可。配置完成后，平时看英文视频只需启动 Adaptive Subs 桌面程序并保持它在后台运行（窗口可最小化到任务栏）。</p>
 
       <h2 id="desktop">1. 安装并启动 Windows 桌面程序</h2>
       <ol>
-        <li>在 <a href="./#download">官网下载区</a> 下载 <strong>AdaptiveSubs-Setup.exe</strong>（推荐）并双击安装，全程无需管理员权限；如果下的是绿色便携版 `.zip`，先完整解压到一个普通文件夹，再双击里面的 <code>AdaptiveSubs.exe</code>。</li>
-        <li>首次启动若 Windows 弹出蓝框「Windows 已保护你的电脑」，点击 <strong>更多信息 → 仍要运行</strong>（个人开源项目未购买昂贵商业签名证书所致）。</li>
-        <li>启动后会看到 Adaptive Subs 桌面控制台，后续看片时保持它开着即可。</li>
+        <li>在 <a href="./#download">官网下载区</a> 下载 <strong>AdaptiveSubs-Setup.exe</strong>（推荐）并双击安装，全程无需管理员权限；如果选择绿色便携版 <code class="nowrap">.zip</code>，先完整解压到一个普通文件夹，再双击里面的 <code class="nowrap">AdaptiveSubs.exe</code>。</li>
+        <li>首次启动若 Windows 弹出「Windows 已保护你的电脑」提示，点击 <strong>更多信息 → 仍要运行</strong>（个人开源项目暂未申请商业代码签名证书）。</li>
+        <li>启动后会打开 Adaptive Subs 桌面控制台，后续观看视频时保持程序运行即可。</li>
       </ol>
 
       <h2 id="extension">2. 安装浏览器插件（Edge / Chrome）</h2>
-      <p><strong>方式 A（Microsoft Edge 商店，审核通过后最省心）：</strong>直接点「获取」一键安装，支持自动静默更新。</p>
-      <p><strong>方式 B（离线包手动加载，适合 Chrome 用户与提前尝鲜）：</strong></p>
+      <p><strong>方式 A（Microsoft Edge 商店，审核通过后推荐）：</strong>在 Edge 加载项商店点击「获取」即可安装，后续支持自动更新。</p>
+      <p><strong>方式 B（离线包手动加载，适合 Chrome 用户或立即使用）：</strong></p>
       <ol>
-        <li>下载 <code>AdaptiveSubs-Extension.zip</code> 并解压到一个不会被误删的文件夹（桌面程序安装目录下也自带 <code>浏览器插件</code> 文件夹，在控制台点「浏览器插件 → 安装方法 → 打开插件文件夹」即可直达）。</li>
-        <li>在浏览器地址栏输入 <code>edge://extensions</code>（Edge）或 <code>chrome://extensions</code>（Chrome）。</li>
-        <li>打开页面右上角或左侧的 <strong>开发者模式</strong> 开关。</li>
-        <li>点击 <strong>加载解压缩的扩展</strong>，选择刚才解压出的文件夹（里面直接包含 <code>manifest.json</code>）。</li>
-        <li>建议点浏览器工具栏右上角的拼图图标，把 <strong>Adaptive Subs</strong> 固定出来方便日常微调。</li>
+        <li>下载 <code class="nowrap">AdaptiveSubs-Extension.zip</code> 并解压到一个固定、不会被误删的文件夹（桌面程序安装目录下也自带 <code class="nowrap">浏览器插件</code> 文件夹，可在控制台点击「浏览器插件 → 安装方法 → 打开插件文件夹」直达）。</li>
+        <li>在浏览器地址栏输入 <code class="nowrap">edge://extensions</code>（Edge）或 <code class="nowrap">chrome://extensions</code>（Chrome）。</li>
+        <li>打开页面中的 <strong>开发者模式</strong> 开关。</li>
+        <li>点击 <strong>加载解压缩的扩展</strong>，选择刚才解压出的文件夹（里面直接包含 <code class="nowrap">manifest.json</code>）。</li>
+        <li>建议点击浏览器右上角的拼图图标，将 <strong>Adaptive Subs</strong> 固定到工具栏，方便日常切换注释密度与字幕模式。</li>
       </ol>
 
-      <h2 id="apikey">3. 填写注释模型 API Key（1 分钟搞定）</h2>
-      <p>在 Adaptive Subs 控制台点击 <strong>填写 API key</strong>（或点插件弹窗右下角「程序设置」），推荐选择 <strong>DeepSeek</strong>（国内直连、速度最快、10 分钟视频注释约 ¥0.1–0.2）：</p>
+      <h2 id="apikey">3. 填写注释模型 API Key</h2>
+      <p>在桌面控制台点击 <strong>填写 API key</strong>（或在插件弹窗右下角点击「程序设置」），推荐选择 <strong>DeepSeek</strong>（国内直连、响应快、10 分钟视频注释约 ¥0.1–0.2）：</p>
       <ol>
         <li>打开 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com/api_keys</a> 登录或注册账号。</li>
-        <li>充值少量余额（例如 ¥10 足够看几十到上百集视频）。</li>
-        <li>点击「创建 API key」，复制生成的 <code>sk-...</code> 密钥。</li>
+        <li>充值少量余额（例如 ¥10 通常可看几十集长视频）。</li>
+        <li>点击「创建 API key」，复制生成的 <code class="nowrap">sk-...</code> 密钥。</li>
         <li>粘贴回 Adaptive Subs 设置页第 1 项「注释模型 → DeepSeek」，点击 <strong>保存并测试</strong>，看到绿色「连接正常」即完成。</li>
       </ol>
 
       <div class="doc-callout">
-        <strong>语音识别无需再填 Key：</strong>v0.4.0 起已内置免费离线的全本地模型（<code>faster-distil-whisper-small.en</code>），开箱即可识别无英文字幕的英语视频。如果你经常看重口音或专有名词密集的视频，也可在设置页第 2 项随时切换为「云端小米 MiMo」（10 分钟约 ¥0.08）。
+        <strong>离线语音识别无需额外填 Key：</strong>v0.4.0 起已内置免费离线的本地语音识别模型（<code>faster-distil-whisper-small.en</code>），安装后即可识别没有英文字幕的英语视频。如果你经常看重口音或专业术语密集的视频，也可在设置页第 2 项随时切换为云端小米 MiMo（10 分钟约 ¥0.08）。
       </div>
 
-      <h2 id="profile">4. 建立英语画像与看片快捷键</h2>
-      <p>在控制台点 <strong>英语画像 → 开始</strong>，选择考试背景并完成 3 分钟四选一自适应测试。之后打开 B 站或 YouTube 英语视频，点左上角「生成注释」即可开始，常用快捷键如下：</p>
+      <h2 id="profile">4. 完成 3 分钟测词与常用快捷键</h2>
+      <p>在控制台点击 <strong>英语画像 → 开始</strong>，选择你的考试或学习背景，花约 3 分钟完成四选一自适应测词。之后打开 B 站或 YouTube 的英文视频，点击播放器左上角的字幕操作按钮即可生成注释。常用快捷键如下：</p>
 
-      <div class="compare-wrap" style="margin-top:16px">
-        <table class="compare-table">
+      <div class="doc-table-wrap">
+        <table class="doc-table">
           <thead>
-            <tr><th>操作 / 快捷键</th><th>作用</th></tr>
+            <tr><th>SHORTCUT</th><th>ACTION</th></tr>
           </thead>
           <tbody>
-            <tr><td><code>按住 Z</code></td><td>临时显示当前句完整中文翻译，松手即隐</td></tr>
-            <tr><td><code>B</code></td><td>循环切换字幕模式（自适应注释 / 纯英文 / 中英对照）</td></tr>
-            <tr><td><code>P</code></td><td>打开或关闭原字幕遮挡板（按 UP 主 / 频道自动记住）</td></tr>
-            <tr><td><code>点击任意单词</code></td><td>查看该词在当前句中的语境释义，并标记「我认识 / 我不认识」</td></tr>
+            <tr><td><code class="nowrap">按住 Z</code></td><td>临时显示当前句完整中文翻译，松手自动隐藏</td></tr>
+            <tr><td><code class="nowrap">B</code></td><td>循环切换字幕模式（自适应注释 / 纯英文 / 中英对照）</td></tr>
+            <tr><td><code class="nowrap">P</code></td><td>打开或关闭原字幕遮挡板（位置与大小按 UP 主 / 频道自动记住）</td></tr>
+            <tr><td><code class="nowrap">点击任意单词</code></td><td>查看该词在当前句中的语境释义，并标记「我认识 / 我不认识」</td></tr>
           </tbody>
         </table>
       </div>
 
-      <p style="margin-top:28px">遇到任何问题，欢迎到 <a id="guideIssues" href="https://github.com/LuoYu2233/adaptive-subs-app/issues" target="_blank" rel="noopener">GitHub Issues</a> 留言反馈。</p>
+      <p style="margin-top:32px">配置过程中遇到任何问题，欢迎到 <a id="guideIssues" href="https://github.com/LuoYu2233/adaptive-subs-app/issues" target="_blank" rel="noopener">GitHub Issues</a> 留言反馈。</p>
     </article>
   </div>
 </main>
 
 <footer class="site-footer">
-  <div class="container">
-    <div class="footer-bottom" style="margin-top:0;padding-top:0;border-top:0">
-      <span>© 2026 Adaptive Subs</span>
-      <span style="display:flex;gap:18px">
-        <a href="./">返回首页</a>
-        <a href="demo/">在线 Demo</a>
-        <a href="privacy.html">隐私政策</a>
-      </span>
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand-lockup" href="./">
+          <img src="assets/icon-64.png" width="26" height="26" alt="Adaptive Subs">
+          <span class="brand-name">
+            <b>Adaptive Subs</b>
+            <small>Editorial Subtitle Engine</small>
+          </span>
+        </a>
+        <p class="footer-blurb">专为中文英语学习者打造的 B 站与 YouTube 自适应字幕工具。开源免费，数据保存在本机。</p>
+      </div>
+      <div class="footer-col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="./#download">Windows 下载</a></li>
+          <li><a href="demo/">在线体验 Demo</a></li>
+          <li><a href="./#story">工作原理</a></li>
+          <li><a id="footReleases" href="https://github.com/LuoYu2233/adaptive-subs-app/releases" target="_blank" rel="noopener">更新日志</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Documentation</h4>
+        <ul>
+          <li><a href="guide.html">安装与配置教程</a></li>
+          <li><a href="guide.html#extension">手动安装插件</a></li>
+          <li><a href="guide.html#apikey">DeepSeek Key 申请</a></li>
+          <li><a id="footIssues" href="https://github.com/LuoYu2233/adaptive-subs-app/issues" target="_blank" rel="noopener">问题反馈</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Open Source</h4>
+        <ul>
+          <li><a id="footRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">GitHub 仓库</a></li>
+          <li><a href="privacy.html">隐私政策</a></li>
+          <li><a href="latest.json">版本清单 JSON</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-wordmark" aria-hidden="true">ADAPTIVE SUBS</div>
+    <div class="footer-bottom">
+      <span>© 2026 ADAPTIVE SUBS · MIT LICENSE</span>
+      <span>LOCAL-FIRST · ZERO TELEMETRY · OPEN SOURCE</span>
     </div>
   </div>
 </footer>
 
 <script>
-  if (window.ASUBS_CONFIG && window.ASUBS_CONFIG.issuesUrl) {
-    document.getElementById("guideIssues").href = window.ASUBS_CONFIG.issuesUrl;
+(() => {
+  "use strict";
+  const C = window.ASUBS_CONFIG || {};
+  const $ = (s) => document.querySelector(s);
+  if (C.repoUrl) ["#navRepo", "#mobRepo", "#footRepo"].forEach((id) => { const el = $(id); if (el) el.href = C.repoUrl; });
+  if (C.releasesUrl) $("#footReleases").href = C.releasesUrl;
+  if (C.issuesUrl) { $("#guideIssues").href = C.issuesUrl; $("#footIssues").href = C.issuesUrl; }
+
+  const navHeader = $("#navHeader");
+  const navProgress = $("#navProgress");
+  let ticking = false;
+  function onScroll() {
+    ticking = false;
+    const y = window.scrollY || 0;
+    const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    navHeader.classList.toggle("scrolled", y > 40);
+    navProgress.style.width = `${Math.min(100, (y / max) * 100).toFixed(2)}%`;
   }
+  window.addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+
+  const toggle = $("#menuToggle");
+  const drawer = $("#mobileNav");
+  function setMenu(open) {
+    drawer.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+  }
+  toggle.addEventListener("click", () => setMenu(drawer.hidden));
+  drawer.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setMenu(false)));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !drawer.hidden) setMenu(false); });
+})();
 </script>
 </body>
 </html>
