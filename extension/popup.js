@@ -151,10 +151,11 @@ chrome.runtime.sendMessage({ type: "health" }, (r) => {
   } else if (!r.ext) {
     status("bad", "程序是旧版本：关掉它的窗口重新打开");
   } else if (!r.key) {
-    status("bad", `已连接，但还没填 ${r.provider || "注释模型"} 的 API key：点右下角「程序设置」`);
+    status("bad", r.provider === "cloud" ? "已连接，但还没填官方服务的激活码：点右下角「程序设置」"
+      : `已连接，但还没填 ${r.provider_name || r.provider || "注释模型"} 的 API key：点右下角「程序设置」`);
   } else {
     const asrText = !r.asr ? " · 语音识别未设置"
       : r.asr_mode === "local" ? " · 全本地语音识别（免费）" : " · 云端语音识别（MiMo）";
-    status("ok", `已连接 · 注释用 ${r.provider}` + asrText);
+    status("ok", `已连接 · 注释用 ${r.provider_name || r.provider}` + asrText);
   }
 });

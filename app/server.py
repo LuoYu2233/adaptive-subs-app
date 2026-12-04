@@ -66,7 +66,43 @@ def client():
 
 
 def key_missing_msg() -> str:
+    if P.current() == P.CLOUD:
+        return "还没有填写官方服务的激活码：在插件里点「打开设置」填写"
     return f"还没有填写 {P.PROVIDERS[P.current()]['name']} 的 API key：在插件里点「打开设置」填写"
+
+
+ACCOUNT = {"code": None, "text": "", "ok": False, "ts": 0.0, "busy": False}   # official-service balance, for the panel
+ACCOUNT_LOCK = threading.Lock()
+
+
+def account_status() -> dict | None:
+    """Last known balance of the activation code ({"text", "ok"}), refreshed in the background at most
+    once a minute so the control panel never waits on the network. None when not using the service."""
+    code = os.environ.get(P.PROVIDERS[P.CLOUD]["key"], "")
+    if P.current() != P.CLOUD or not code:
+        return None
+    with ACCOUNT_LOCK:
+        if ACCOUNT["code"] != code:
+            ACCOUNT.update(code=code, text="正在查询额度…", ok=False, ts=0.0)
+        stale = time.time() - ACCOUNT["ts"] > 60
+        if stale and not ACCOUNT["busy"]:
+            ACCOUNT["busy"] = True
+            threading.Thread(target=_refresh_account, args=(code,), daemon=True).start()
+        return {"text": ACCOUNT["text"], "ok": ACCOUNT["ok"]}
+
+
+def _refresh_account(code: str):
+    try:
+        acc = P.cloud_account()
+        text, ok = P.account_text(acc), (acc.get("remaining_ratio") or 0) > 0
+    except P.AccountError as e:
+        text, ok = str(e).removeprefix("官方服务："), False
+    except Exception:
+        text, ok = "暂时查不到额度（网络不通？）", False
+    with ACCOUNT_LOCK:
+        ACCOUNT["busy"] = False
+        if ACCOUNT["code"] == code:
+            ACCOUNT.update(text=text, ok=ok, ts=time.time())
 
 
 # ------------------------------------------------------------ subtitles ---
@@ -372,6 +408,17 @@ def worker(job: Job):
                 run_annotation(job, t["ids"], "low" if urgent else "medium")
             else:
                 run_translation(job, t)
+        except P.AccountError as e:
+            # the code ran out / the key is wrong: stop the whole video and tell the viewer once
+            with job.cond:
+                first = not job.aborted
+                job.aborted = True
+                job.state = "error"
+                job.cond.notify_all()
+            if first:
+                print(f"[{job.vid}] stopped: {e}")
+                job.emit("fail", {"msg": f"{e}（处理好后点「重试」继续）", "retry": True})
+                ACCOUNT["ts"] = 0.0          # refresh the balance shown in the control panel
         except Exception:
             traceback.print_exc()
         with job.cond:
@@ -858,7 +905,7 @@ STATIC_PAGES = {"/": "player.html", "/player.html": "player.html", "/setup": "se
 LAST_EXT = 0.0            # when the browser extension last talked to us (shown in the control panel)
 STARTED = time.time()
 LOCAL_HOST_RE = re.compile(r"(127\.0\.0\.1|localhost|\[::1\])(:\d+)?")
-CONFIG_KEYS = ("ANNOTATION_PROVIDER", "ASR_MODE", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "MIMO_API_KEY")
+CONFIG_KEYS = ("ANNOTATION_PROVIDER", "ASR_MODE", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "MIMO_API_KEY", "ADAPTIVE_SUBS_CODE")
 
 
 def save_config(updates: dict):
@@ -945,6 +992,7 @@ def app_status(port: int) -> dict:
     return {
         "port": port, "uptime": int(time.time() - STARTED),
         "provider": P.PROVIDERS[P.current()]["name"], "model": P.model(), "key": P.has_key(),
+        "cloud": P.current() == P.CLOUD, "account": account_status(),
         "asr": asr_ok, "asr_cloud": ASR.configured(), "asr_mode": eff_asr, "asr_pref": asr_mode(),
         "local_asr": LOCAL_ASR.available(), "local_asr_model": LOCAL_ASR.model_name(),
         "ext_seen": int(time.time() - LAST_EXT) if LAST_EXT else None,
@@ -1039,7 +1087,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             _, eff_asr = asr_ready()
             return self.send_json({
-                "provider": P.current(), "config_file": str(CONFIG),
+                "provider": P.current(), "config_file": str(CONFIG), "buy_url": P.BUY_URL,
                 "providers": [{"id": k, "name": v["name"], "model": v["model"], "note": v["note"], "price": v["price"],
                                "key_hint": key_hint(v["key"])} for k, v in P.PROVIDERS.items()],
                 "asr": {
@@ -1048,6 +1096,16 @@ class Handler(SimpleHTTPRequestHandler):
                     "model": os.environ.get("ASR_MODEL", "mimo-v2.5-asr"), "key_hint": key_hint("MIMO_API_KEY"),
                 },
             })
+        if u.path == "/api/account":
+            if not self.ext_ok():
+                return
+            try:
+                acc = P.cloud_account()
+            except P.AccountError as e:
+                return self.send_json({"error": str(e)})
+            except Exception as e:
+                return self.send_json({"error": f"暂时查不到额度：{short_err(e)[:80]}"})
+            return self.send_json({**acc, "text": P.account_text(acc)})
         if u.path == "/api/open":
             vid = parse_video_id(q.get("url", ""))
             if not vid:
@@ -1306,6 +1364,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"error": key_missing_msg()}, 400)
         try:
             data = A.call_json(client(), P.model(), "none", EXPLAIN_PROMPT, {"word": word, "sentence": sentence})
+        except P.AccountError as e:
+            return self.send_json({"error": str(e)}, 402)
         except Exception as e:
             return self.send_json({"error": f"查询失败：{short_err(e)[:80]}"}, 502)
         zh = A.clean(str(data.get("zh") or ""))[:16]
@@ -1334,6 +1394,10 @@ class Handler(SimpleHTTPRequestHandler):
             val = val.strip()
             if val == "":
                 continue                       # empty field: keep the saved key
+            if pid == P.CLOUD and val != "-":
+                val = P.normalize_code(val)
+                if not re.fullmatch(r"[A-Z0-9-]{10,60}", val):
+                    return self.send_json({"error": "激活码格式不对：应该形如 AS-XXXX-XXXX-XXXX-XXXX"}, 400)
             if val == "-":
                 updates[P.PROVIDERS[pid]["key"]] = ""          # "-": remove
             elif re.fullmatch(r"[A-Za-z0-9_\-.]{10,200}", val):
@@ -1348,10 +1412,20 @@ class Handler(SimpleHTTPRequestHandler):
 
     def test_settings(self):
         """Check each saved key with a free request (list models)."""
-        out = {}
+        out, detail = {}, {}
         for pid in P.PROVIDERS:
             if not P.has_key(pid):
                 out[pid] = "未填写"
+                continue
+            if pid == P.CLOUD:
+                try:
+                    acc = P.cloud_account()
+                    detail[pid] = P.account_text(acc)
+                    out[pid] = "ok" if (acc.get("remaining_ratio") or 0) > 0 else "额度已用完，请续费"
+                except P.AccountError as e:
+                    out[pid] = str(e).removeprefix("官方服务：")
+                except Exception as e:
+                    out[pid] = f"连接失败：{short_err(e)[:80]}"
                 continue
             try:
                 P.client(pid).with_options(timeout=15, max_retries=0).models.list()
@@ -1359,7 +1433,7 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception as e:
                 code = getattr(e, "status_code", None)
                 out[pid] = "key 无效" if code in (401, 403) else f"连接失败：{short_err(e)[:80]}"
-        return self.send_json({"results": out})
+        return self.send_json({"results": out, "detail": detail})
 
     def stream(self, job: Job):
         self.send_response(200)

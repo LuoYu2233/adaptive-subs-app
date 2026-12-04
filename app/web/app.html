@@ -499,8 +499,8 @@
     if (!s.key) {
       stage("nokey", `<div class="kicker"><i></i>还差一步</div>
         <div class="line">${gl("", "Set up", "设置", " a model key to begin.")}</div>
-        <div class="sub">先填写注释模型的 API key，插件才能生成注释</div>
-        <a class="btn primary" href="/setup?app=1">填写 API key</a>`, null);
+        <div class="sub">填写官方服务的激活码，或你自己的模型 API key，插件才能生成注释</div>
+        <a class="btn primary" href="/setup?app=1">去设置</a>`, null);
     } else if (job) {
       const pct = job.total ? Math.min(100, Math.round((100 * job.done) / job.total)) : 0;
       stage(`job:${job.id}`, `<div class="kicker"><i></i>正在处理${job.asr ? "（语音识别）" : ""}</div>
@@ -513,7 +513,9 @@
         <div class="sub">在 B 站或 YouTube 打开一个英语视频，注释会边看边生成</div>`, null);
     }
 
-    status(1, s.key ? "ok" : "warn", s.key ? `${s.provider}，模型 ${s.model}` : "还没填 API key，没有它就不能生成注释");
+    status(1, s.key ? (s.account && !s.account.ok ? "warn" : "ok") : "warn",
+      !s.key ? (s.cloud ? "还没填激活码，没有它就不能生成注释" : "还没填 API key，没有它就不能生成注释")
+        : s.account ? `官方服务 · ${s.account.text}` : `${s.provider}，模型 ${s.model}`);
     const seen = s.ext_seen;
     status(2, seen != null ? "ok" : "idle", seen == null ? "还没连接过。装好后打开一个 B 站或 YouTube 视频，这里会变成已连接" : `已连接，最近一次联系是${ago(seen)}`);
     const p = s.profile;

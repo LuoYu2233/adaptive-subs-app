@@ -356,6 +356,9 @@ def call_json(client, model: str, effort: str, system: str, payload, usage: dict
             cache_file.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
             return data
         except Exception as e:
+            acc = providers.account_error(e)
+            if acc:                 # bad key/code, no credit left: retrying won't help, tell the user
+                raise acc from None
             last_err = e
     print(f"  ! batch failed: {last_err}", flush=True)
     return {"items": []}

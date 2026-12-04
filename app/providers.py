@@ -1,4 +1,7 @@
-"""Which model writes the glosses and translations. All three speak the OpenAI chat API.
+"""Which model writes the glosses and translations. All of them speak the OpenAI chat API.
+
+"cloud" is our own paid service: the user enters an activation code instead of an API key, and the
+requests go through our relay (adaptive-subs-relay), which forwards them to DeepSeek with our key.
 
 Speech recognition is always Xiaomi MiMo (asr.py); only the annotation model is a choice.
 Prices: USD per 1M tokens (input, cached input, output), from each provider's price page (Nov 2026).
@@ -9,8 +12,15 @@ from __future__ import annotations
 
 import os
 import threading
+import time
+from types import SimpleNamespace
 
 PROVIDERS = {
+    "cloud": {
+        "name": "官方服务", "model": "deepseek-flash", "base_url": "https://api.minigwen.online/v1", "key": "ADAPTIVE_SUBS_CODE",
+        "price": (0.30, 0.006, 1.20),       # what the relay pays upstream; only used for the console cost line
+        "note": "购买激活码后填进来就能用，不用自己注册和申请 API key",
+    },
     "openai": {
         "name": "OpenAI GPT", "model": "gpt-6-luna", "base_url": None, "key": "OPENAI_API_KEY",
         "price": (0.10, 0.01, 0.50),
@@ -28,6 +38,8 @@ PROVIDERS = {
     },
 }
 DEFAULT = "deepseek"
+CLOUD = "cloud"
+BUY_URL = "https://minigwen.online/"     # where activation codes are sold (shown on the settings page)
 
 _clients: dict = {}
 _lock = threading.Lock()
@@ -58,14 +70,93 @@ def client(provider: str | None = None):
         c = _clients.get((p, key))
         if c is None:
             from openai import OpenAI
-            base = os.environ.get(f"{p.upper()}_BASE_URL") or PROVIDERS[p]["base_url"]
-            c = _clients[(p, key)] = OpenAI(api_key=key, base_url=base, max_retries=3, timeout=120)
+            c = _clients[(p, key)] = OpenAI(api_key=key, base_url=base_url(p), max_retries=3, timeout=120)
         return c
 
 
 def reset_clients():
     with _lock:
         _clients.clear()
+        _account_cache.clear()
+
+
+def base_url(provider: str) -> str | None:
+    return os.environ.get(f"{provider.upper()}_BASE_URL") or PROVIDERS[provider]["base_url"]
+
+
+def normalize_code(code: str) -> str:
+    """Activation codes are shown as AS-XXXX-XXXX-XXXX-XXXX; accept any case, spaces or missing dashes."""
+    raw = "".join(ch for ch in code.upper() if ch.isalnum())
+    if len(raw) == 18 and raw.startswith("AS"):
+        return "AS-" + "-".join(raw[i:i + 4] for i in range(2, 18, 4))
+    return raw
+
+
+class AccountError(Exception):
+    """The provider refused us for account reasons (bad key or code, no credit left, expired).
+    Retrying won't help; the message is meant for the user."""
+
+
+def account_error(e, provider: str | None = None) -> AccountError | None:
+    """An AccountError for API errors that are about the key/code or credit, else None."""
+    status = getattr(e, "status_code", None)
+    if status not in (401, 402, 403):
+        return None
+    p = provider or current()
+    if p == CLOUD:
+        msg = ""
+        body = getattr(e, "body", None)
+        if isinstance(body, dict):
+            err = body.get("error") if isinstance(body.get("error"), dict) else body
+            msg = str(err.get("message") or "")
+        msg = msg or {401: "激活码无效", 402: "额度已用完，请续费", 403: "激活码已过期或已停用"}[status]
+        return AccountError(f"官方服务：{msg}")
+    name = PROVIDERS[p]["name"]
+    return AccountError(f"{name} 的 API key 无效：请在「程序设置」里检查" if status == 401 else
+                        f"{name} 账户余额不足：请充值后重试" if status == 402 else
+                        f"{name} 拒绝了请求（HTTP 403）：请检查 API key 的权限")
+
+
+_account_cache: dict = {}
+
+
+def cloud_account(max_age: float = 0) -> dict:
+    """Remaining credit of the activation code, from the relay's /v1/account:
+    {"remaining_ratio", "estimated_hours_left", "activated_at", "expires_at"}.
+    Raises AccountError (bad / expired code) or another exception (network)."""
+    code = os.environ.get(PROVIDERS[CLOUD]["key"], "")
+    if not code:
+        raise AccountError("还没有填写激活码")
+    hit = _account_cache.get(code)
+    if hit and max_age and time.time() - hit[0] < max_age:
+        return hit[1]
+    import httpx
+    r = httpx.get(base_url(CLOUD).rstrip("/") + "/account", headers={"Authorization": f"Bearer {code}"}, timeout=10)
+    if r.status_code != 200:
+        try:
+            body = r.json()
+        except ValueError:
+            body = None
+        err = account_error(SimpleNamespace(status_code=r.status_code, body=body), CLOUD)
+        if err:
+            raise err
+        raise RuntimeError(f"官方服务暂时连不上（HTTP {r.status_code}）")
+    data = r.json()
+    _account_cache[code] = (time.time(), data)
+    return data
+
+
+def account_text(acc: dict) -> str:
+    """'剩余约 12.3 小时 · 2027-01-03 到期' for the settings page and the control panel."""
+    if (acc.get("remaining_ratio") or 0) <= 0:
+        return "额度已用完，请续费"
+    hours = acc.get("estimated_hours_left")
+    parts = [f"剩余约 {hours:g} 小时" if hours is not None else f"剩余 {round(100 * acc['remaining_ratio'])}%"]
+    if acc.get("expires_at"):
+        parts.append(time.strftime("%Y-%m-%d", time.localtime(acc["expires_at"])) + " 到期")
+    elif acc.get("valid_days"):
+        parts.append(f"首次使用后 {acc['valid_days']} 天有效")
+    return " · ".join(parts)
 
 
 def chat_options(model_name: str, effort: str | None) -> dict:

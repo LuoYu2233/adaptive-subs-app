@@ -73,11 +73,11 @@
   <div class="topbar"><img class="mark" src="/assets/icon-256.png" alt=""><div class="name">Adaptive Subs</div>
     <a class="back" href="/app" id="backToApp" hidden>← 返回控制台</a></div>
   <h1>设置</h1>
-  <p class="lead">选择生成注释用的模型，并填写你自己的 API key。key 只保存在这台电脑上，只会发给对应的服务商。</p>
+  <p class="lead">选择生成注释用的模型：用官方服务只要填激活码；也可以填你自己的 API key。激活码和 key 只保存在这台电脑上，只会发给对应的服务。</p>
 
   <section>
     <h2>1. 注释模型</h2>
-    <p class="sub">负责判断哪些词你可能不认识、写中文释义和整句翻译。三家都按用量计费，一集 10 分钟的视频大约几毛钱。</p>
+    <p class="sub">负责写中文释义和整句翻译（哪些词需要注释由本机按你的词汇量判断）。官方服务按激活码额度使用；自备 key 按用量付给服务商，一集 10 分钟的视频大约几毛钱。</p>
     <div class="prov" id="prov"></div>
   </section>
 
@@ -93,7 +93,7 @@
   </div>
   <div class="results" id="results"></div>
 
-  <p class="foot">保存位置：<code id="cfg"></code><br>留空的输入框表示保留已保存的 key。设置好后，打开带英文字幕（或英语语音）的 B 站或 YouTube 视频即可。</p>
+  <p class="foot">保存位置：<code id="cfg"></code><br>留空的输入框表示保留已保存的激活码或 key。设置好后，打开带英文字幕（或英语语音）的 B 站或 YouTube 视频即可。</p>
 </main>
 
 <script>
@@ -106,8 +106,8 @@
     mimo: ["platform.xiaomimimo.com", "https://platform.xiaomimimo.com"],
     openai: ["platform.openai.com", "https://platform.openai.com/api-keys"],
   };
-  const TAGS = { deepseek: "推荐" };
-  const ORDER = ["deepseek", "mimo", "openai"];
+  const TAGS = { cloud: "免配置", deepseek: "自备 key 首选" };
+  const ORDER = ["cloud", "deepseek", "mimo", "openai"];
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let state = null;
 
@@ -118,8 +118,12 @@
     const byId = Object.fromEntries(state.providers.map((p) => [p.id, p]));
     $("#prov").innerHTML = ORDER.filter((id) => byId[id]).map((id) => {
       const p = byId[id];
-      const [host, url] = LINKS[id];
-      const keyField = `<label class="k" for="key-${id}">${esc(p.name)} API key</label>
+      const codeField = id === "cloud" && `<label class="k" for="key-cloud">激活码</label>
+         <input type="text" id="key-cloud" autocomplete="off" spellcheck="false" placeholder="AS-XXXX-XXXX-XXXX-XXXX">
+         <div class="hint ${p.key_hint ? "ok" : ""}" id="cloudHint">${p.key_hint ? esc(p.key_hint) : "还没填写"}</div>
+         <div class="hint">还没有激活码？<a href="${esc(state.buy_url)}" target="_blank" rel="noopener">在官网购买</a>。到期或额度用完后续费即可，不用改设置。</div>`;
+      const [host, url] = LINKS[id] || ["", ""];
+      const keyField = codeField || `<label class="k" for="key-${id}">${esc(p.name)} API key</label>
          <input type="password" id="key-${id}" autocomplete="off" spellcheck="false" placeholder="sk-…">
          <div class="hint ${p.key_hint ? "ok" : ""}">${p.key_hint ? esc(p.key_hint) : "还没填写"}</div>
          <div class="hint">在 <a href="${url}" target="_blank" rel="noopener">${host}</a> 创建 API key。${id === "mimo" ? "若语音识别也选云端 MiMo，两边共用同一个 key。" : ""}</div>`;
@@ -131,6 +135,8 @@
         <div class="keyrow">${keyField}</div>
       </label>`;
     }).join("");
+
+    if (byId.cloud && byId.cloud.key_hint) showBalance();
 
     const a = state.asr || {};
     const localModel = a.local_model || "faster-distil-whisper-small.en";
@@ -160,6 +166,18 @@
       </label>`;
   }
 
+  async function showBalance() {
+    const el = $("#cloudHint");
+    try {
+      const r = await (await fetch("/api/account", { headers: H })).json();
+      if (!el || !el.isConnected) return;
+      const ok = !r.error && r.remaining_ratio > 0;
+      el.className = "hint" + (ok ? " ok" : "");
+      if (!ok) el.style.color = "var(--bad)";
+      el.textContent = (state.providers.find((p) => p.id === "cloud") || {}).key_hint + " · " + (r.error ? r.error.replace(/^官方服务：/, "") : r.text);
+    } catch (e) { /* offline: keep the plain hint */ }
+  }
+
   async function save() {
     const btn = $("#save"), msg = $("#msg");
     btn.disabled = true;
@@ -170,7 +188,7 @@
     const mimoAsr = ($("#key-mimo-asr") && $("#key-mimo-asr").value.trim()) || "";
     const mimoProv = ($("#key-mimo") && $("#key-mimo").value.trim()) || "";
     const keys = { mimo: mimoAsr || mimoProv };
-    for (const id of ["deepseek", "openai"]) { const el = $(`#key-${id}`); if (el) keys[id] = el.value.trim(); }
+    for (const id of ["cloud", "deepseek", "openai"]) { const el = $(`#key-${id}`); if (el) keys[id] = el.value.trim(); }
     try {
       const r = await (await fetch("/api/settings", { method: "POST", headers: H, body: JSON.stringify({ provider, asr_mode, keys }) })).json();
       if (r.error) { msg.className = "bad"; msg.textContent = r.error; return; }
@@ -186,7 +204,8 @@
         const label = id === "mimo"
           ? "小米 MiMo（" + (provider === "mimo" && asr_mode === "cloud" ? "注释 + 云端语音识别" : provider === "mimo" ? "注释" : "云端语音识别") + "）"
           : name[id] + "（注释）";
-        return `<div>${esc(label)}：${res[id] === "ok" ? '<span style="color:var(--ok)">连接正常</span>' : `<span style="color:var(--bad)">${esc(res[id] || "未测试")}</span>`}</div>`;
+        const extra = t.detail && t.detail[id] ? " · " + t.detail[id] : "";
+        return `<div>${esc(label)}：${res[id] === "ok" ? `<span style="color:var(--ok)">连接正常${esc(extra)}</span>` : `<span style="color:var(--bad)">${esc(res[id] || "未测试")}</span>`}</div>`;
       });
       if (asr_mode === "local") {
         const localOk = state.asr && state.asr.local_available;
@@ -201,8 +220,8 @@
           ? "注释可以用了；云端 MiMo key 未设置好（无英文字幕视频将自动使用本机免费模型）"
           : "注释可以用了；云端语音识别还没设置好（只影响没有英文字幕的视频）";
       }
-      else { msg.className = "bad"; msg.textContent = "还有 key 没设置好，见下方"; }
-      document.querySelectorAll('input[type="password"]').forEach((el) => { el.value = ""; });
+      else { msg.className = "bad"; msg.textContent = provider === "cloud" && bad.includes("cloud") ? "激活码没设置好，见下方" : "还有 key 没设置好，见下方"; }
+      document.querySelectorAll('input[type="password"], #key-cloud').forEach((el) => { el.value = ""; });
     } catch (e) {
       msg.className = "bad"; msg.textContent = "连不上本地程序：请确认 Adaptive Subs 的窗口还开着";
     } finally {
