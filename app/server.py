@@ -1421,7 +1421,7 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     acc = P.cloud_account()
                     detail[pid] = P.account_text(acc)
-                    out[pid] = "ok" if (acc.get("remaining_ratio") or 0) > 0 else "额度已用完，请续费"
+                    out[pid] = "ok" if (acc.get("remaining_ratio") or 0) > 0 else "token 已用完，请续费"
                 except P.AccountError as e:
                     out[pid] = str(e).removeprefix("官方服务：")
                 except Exception as e:

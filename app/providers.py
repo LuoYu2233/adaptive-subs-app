@@ -19,7 +19,7 @@ PROVIDERS = {
     "cloud": {
         "name": "官方服务", "model": "deepseek-flash", "base_url": "https://api.minigwen.online/v1", "key": "ADAPTIVE_SUBS_CODE",
         "price": (0.30, 0.006, 1.20),       # what the relay pays upstream; only used for the console cost line
-        "note": "购买激活码后填进来就能用，不用自己注册和申请 API key",
+        "note": "购买 token 后把激活码填进来就能用，不用自己注册和申请 API key",
     },
     "openai": {
         "name": "OpenAI GPT", "model": "gpt-6-luna", "base_url": None, "key": "OPENAI_API_KEY",
@@ -109,7 +109,7 @@ def account_error(e, provider: str | None = None) -> AccountError | None:
         if isinstance(body, dict):
             err = body.get("error") if isinstance(body.get("error"), dict) else body
             msg = str(err.get("message") or "")
-        msg = msg or {401: "激活码无效", 402: "额度已用完，请续费", 403: "激活码已过期或已停用"}[status]
+        msg = msg or {401: "激活码无效", 402: "token 已用完，请续费", 403: "激活码已过期或已停用"}[status]
         return AccountError(f"官方服务：{msg}")
     name = PROVIDERS[p]["name"]
     return AccountError(f"{name} 的 API key 无效：请在「程序设置」里检查" if status == 401 else
@@ -146,12 +146,23 @@ def cloud_account(max_age: float = 0) -> dict:
     return data
 
 
+def fmt_tokens(n: float) -> str:
+    """4321000 -> '432.1 万'."""
+    if abs(n) >= 10_000:
+        v = n / 10_000
+        s = f"{v:.1f}".rstrip("0").rstrip(".") if abs(v) < 1000 else f"{v:.0f}"
+        return f"{s} 万"
+    return str(int(n))
+
+
 def account_text(acc: dict) -> str:
-    """'剩余约 12.3 小时 · 2027-01-03 到期' for the settings page and the control panel."""
+    """'剩余 432 万 token（约 3.7 小时）· 2027-01-03 到期' for the settings page and the control panel."""
     if (acc.get("remaining_ratio") or 0) <= 0:
-        return "额度已用完，请续费"
-    hours = acc.get("estimated_hours_left")
-    parts = [f"剩余约 {hours:g} 小时" if hours is not None else f"剩余 {round(100 * acc['remaining_ratio'])}%"]
+        return "token 已用完，请续费"
+    hours, tokens = acc.get("estimated_hours_left"), acc.get("remaining_tokens")
+    about = f"（约 {hours:g} 小时）" if hours is not None else ""
+    parts = [f"剩余 {fmt_tokens(tokens)} token{about}" if tokens is not None else
+             f"剩余约 {hours:g} 小时" if hours is not None else f"剩余 {round(100 * acc['remaining_ratio'])}%"]
     if acc.get("expires_at"):
         parts.append(time.strftime("%Y-%m-%d", time.localtime(acc["expires_at"])) + " 到期")
     elif acc.get("valid_days"):

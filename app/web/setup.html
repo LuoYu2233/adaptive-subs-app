@@ -77,7 +77,7 @@
 
   <section>
     <h2>1. 注释模型</h2>
-    <p class="sub">负责写中文释义和整句翻译（哪些词需要注释由本机按你的词汇量判断）。官方服务按激活码额度使用；自备 key 按用量付给服务商，一集 10 分钟的视频大约几毛钱。</p>
+    <p class="sub">负责写中文释义和整句翻译（哪些词需要注释由本机按你的词汇量判断）。官方服务按购买的 token 使用；自备 key 按用量付给服务商，一集 10 分钟的视频大约几毛钱。</p>
     <div class="prov" id="prov"></div>
   </section>
 
@@ -121,7 +121,7 @@
       const codeField = id === "cloud" && `<label class="k" for="key-cloud">激活码</label>
          <input type="text" id="key-cloud" autocomplete="off" spellcheck="false" placeholder="AS-XXXX-XXXX-XXXX-XXXX">
          <div class="hint ${p.key_hint ? "ok" : ""}" id="cloudHint">${p.key_hint ? esc(p.key_hint) : "还没填写"}</div>
-         <div class="hint">还没有激活码？<a href="${esc(state.buy_url)}" target="_blank" rel="noopener">在官网购买</a>。到期或额度用完后续费即可，不用改设置。</div>`;
+         <div class="hint">还没有激活码？<a href="${esc(state.buy_url)}" target="_blank" rel="noopener">在官网购买</a>。token 用完或到期后续费即可，不用改设置。</div>`;
       const [host, url] = LINKS[id] || ["", ""];
       const keyField = codeField || `<label class="k" for="key-${id}">${esc(p.name)} API key</label>
          <input type="password" id="key-${id}" autocomplete="off" spellcheck="false" placeholder="sk-…">
