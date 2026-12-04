@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://minigwen.online/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Adaptive Subs — 只给你不认识的词配中文">
-<meta property="og:description" content="按你的真实词汇量只给生词配中文。内置本地免费离线语音识别，开源免费，数据留在本地。">
+<meta property="og:description" content="按你的真实词汇量只给生词配中文。内置本地免费离线语音识别。软件开源免费，可自带 API Key，也可购买官方服务免配置。">
 <meta property="og:url" content="https://minigwen.online/">
 <meta property="og:image" content="https://minigwen.online/assets/hero-prism.jpg">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
@@ -174,8 +174,8 @@
               </div>
               <div class="pillar">
                 <span class="pillar-num">03 / LOCAL-FIRST</span>
-                <h3>开源免费，数据留在本地</h3>
-                <p>不设月卡会员与云端账号，自带 API Key 按量使用，密钥与词汇记录仅存放在你的电脑里。</p>
+                <h3>开源免费，两种用法任选</h3>
+                <p>不用注册账号。可以自带 API Key 按量付费，也可以购买官方服务 token 包，填激活码即用；词汇记录始终只存放在你的电脑里。</p>
               </div>
             </div>
 
@@ -389,7 +389,7 @@
                 <div class="metric-num" data-count="0.1" data-format="dec" data-prefix="¥">¥0.1</div>
                 <div class="metric-desc">
                   <strong>BYOK · ZERO SUBSCRIPTION</strong>
-                  <span>自带 DeepSeek API Key，10 分钟视频注释约 ¥0.1–0.2，本机缓存重看免费</span>
+                  <span>自带 DeepSeek API Key，10 分钟视频注释约 ¥0.1–0.2；不想申请 Key 可买官方服务 token 包。本机缓存重看免费</span>
                 </div>
               </div>
             </div>
@@ -479,7 +479,7 @@
         </div>
 
         <div class="next-line js-reveal">
-          <span>安装完成后，再填一个 <strong>DeepSeek API Key</strong> 并花 <strong>3 分钟测词</strong>，即可在 B 站和 YouTube 开始使用。</span>
+          <span>安装完成后，填入 <strong>官方服务激活码</strong>（<a href="https://ifdian.net/item/5c54834ceffb11f18064525400c8052f" target="_blank" rel="noopener">在爱发电购买</a>）或你自己的 <strong>DeepSeek API Key</strong>，再花 <strong>3 分钟测词</strong>，即可在 B 站和 YouTube 开始使用。</span>
           <a href="guide.html">查看完整 4 步配置教程 →</a>
         </div>
       </div>
@@ -500,7 +500,10 @@
             <div class="faq-list">
               <details class="faq-item">
                 <summary>软件收费吗？平时看视频大概要花多少钱？</summary>
-                <p>软件本体完全免费开源。你需要填写自己的大模型 API Key（推荐 DeepSeek，国内直连），生成一集 10 分钟视频的生词注释和整句参考翻译大约花费 ¥0.1–0.2；无英文字幕视频的本地离线转写不收费。处理过的视频会缓存在本机，之后重看不再产生费用。</p>
+                <p>软件本体完全免费开源，生成注释需要调用大模型，有两种方式：</p>
+                <p><strong>官方服务（免配置）：</strong>在<a href="https://ifdian.net/item/5c54834ceffb11f18064525400c8052f" target="_blank" rel="noopener">爱发电</a>购买 token 包，把激活码填进软件即可，不用自己注册和申请 API Key。300 万 token ¥4.9，约可看 3 小时视频；另有 1000 万、3000 万 token 档位，首次使用后 90 天有效。</p>
+                <p><strong>自带 API Key：</strong>填写自己的大模型 API Key（推荐 DeepSeek，国内直连），一集 10 分钟视频的生词注释和整句参考翻译大约花费 ¥0.1–0.2，直接付给模型服务商。</p>
+                <p>无英文字幕视频的本地离线转写不收费。处理过的视频会缓存在本机，之后重看不再产生费用。</p>
               </details>
               <details class="faq-item">
                 <summary>为什么需要配合本地桌面程序，不能只装浏览器插件？</summary>
@@ -508,7 +511,8 @@
               </details>
               <details class="faq-item">
                 <summary>我的 API Key、词汇记录和观看内容会上传到开发者服务器吗？</summary>
-                <p>不会。本项目不设账号体系或数据统计服务器：API Key 保存在本机 <code>%LOCALAPPDATA%\AdaptiveSubs\config.env</code>，词汇记录保存在本机 <code>profile.json</code>，桌面服务仅监听本机回环地址 <code>127.0.0.1</code>。详见 <a href="privacy.html">隐私政策</a>。</p>
+                <p>本项目不设账号体系或数据统计服务器：API Key 和激活码保存在本机 <code>%LOCALAPPDATA%\AdaptiveSubs\config.env</code>，词汇记录保存在本机 <code>profile.json</code>，从不上传；桌面服务仅监听本机回环地址 <code>127.0.0.1</code>。</p>
+                <p>自带 API Key 时，字幕文字由你的电脑直接发给你选的模型服务商。使用官方服务时，字幕文字会经过我们的中转服务器 <code>api.minigwen.online</code> 转发给 DeepSeek 生成注释；服务器只记录每次调用的 token 数用于扣费，不保存字幕和注释内容。详见 <a href="privacy.html">隐私政策</a>。</p>
               </details>
               <details class="faq-item">
                 <summary>B 站视频没有英文字幕怎么办？</summary>
@@ -516,7 +520,7 @@
               </details>
               <details class="faq-item">
                 <summary>不会申请 API Key 怎么办？</summary>
-                <p>我们整理了清晰的新手步骤，跟着 <a href="guide.html#apikey">API Key 配置说明</a> 在 DeepSeek 开放平台注册并创建密钥即可，充值 ¥10 通常可以看几十集长视频。</p>
+                <p>可以直接在<a href="https://ifdian.net/item/5c54834ceffb11f18064525400c8052f" target="_blank" rel="noopener">爱发电购买官方服务 token 包</a>，把激活码填进软件就能用。想自己申请的话，跟着 <a href="guide.html#apikey">API Key 配置说明</a> 在 DeepSeek 开放平台注册并创建密钥即可，充值 ¥10 通常可以看几十集长视频。</p>
               </details>
               <details class="faq-item">
                 <summary>支持 macOS 或 Linux 吗？</summary>
@@ -558,7 +562,7 @@
         <ul>
           <li><a href="guide.html">安装与配置教程</a></li>
           <li><a href="guide.html#extension">手动安装插件</a></li>
-          <li><a href="guide.html#apikey">DeepSeek Key 申请</a></li>
+          <li><a href="guide.html#apikey">激活码与 API Key</a></li>
           <li><a id="footIssues" href="https://github.com/LuoYu2233/adaptive-subs-app/issues" target="_blank" rel="noopener">问题反馈</a></li>
         </ul>
       </div>

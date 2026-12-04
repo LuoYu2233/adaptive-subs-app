@@ -1,7 +1,7 @@
 // Adaptive Subs 官网统一配置 —— 买了域名开通 Cloudflare R2 或 Edge 商店过审后，只需改这里！
 window.ASUBS_CONFIG = {
   version: "0.4.0",
-  releaseDate: "2026-12-02",
+  releaseDate: "2026-12-05",
 
   // 下载地址（全走国内高速直连）：
   // - 250 MB Windows 安装包走腾讯云 COS 上海机房（防盗链白名单 minigwen.online，实测 ~10+ MB/s）

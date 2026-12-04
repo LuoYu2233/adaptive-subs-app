@@ -58,12 +58,12 @@
 <main class="doc-main">
   <div class="wrap-narrow">
     <div class="doc-head">
-      <div class="eyebrow"><span class="diamond"></span><span>PRIVACY POLICY · UPDATED 2026-12-04</span></div>
+      <div class="eyebrow"><span class="diamond"></span><span>PRIVACY POLICY · UPDATED 2026-12-05</span></div>
       <h1 class="editorial-h2">隐私政策</h1>
     </div>
 
     <article class="doc-body">
-      <p>Adaptive Subs 坚持<strong>本地优先、零追踪</strong>原则。我们不运营任何用于收集用户数据的云端服务器，也不会出售、共享或分析你的个人数据。</p>
+      <p>Adaptive Subs 坚持<strong>本地优先、零追踪</strong>原则。我们不运营任何用于收集用户数据的云端服务器，也不会出售、共享或分析你的个人数据。唯一由我们运营的服务器是可选的「官方服务」中转（见第 5 节），只在你选择使用它时才会收到字幕文字，并且不保存内容。</p>
 
       <h2>1. 我们收集哪些数据？</h2>
       <p><strong>我们不收集任何可识别你个人身份的数据。</strong>本扩展与桌面程序不含广告代码、不含第三方统计 SDK，不会上传你的浏览记录，也不会读取或保存你的 B 站或 YouTube 登录凭证（Cookie / Token）。</p>
@@ -71,7 +71,7 @@
       <h2>2. 数据保存在哪里？</h2>
       <ul>
         <li><strong>浏览器扩展设置</strong>（字幕显示偏好、按 UP 主 / 频道记忆的遮挡板位置尺寸等）：仅保存在你浏览器的本地存储（<code>chrome.storage.local</code>）中，不会离开你的设备。</li>
-        <li><strong>API Key 与个人词汇水平记录</strong>：仅保存在你本机 <code>%LOCALAPPDATA%\AdaptiveSubs\</code> 目录下的 <code>config.env</code> 与 <code>profile.json</code> 文件中。</li>
+        <li><strong>API Key、官方服务激活码与个人词汇水平记录</strong>：仅保存在你本机 <code>%LOCALAPPDATA%\AdaptiveSubs\</code> 目录下的 <code>config.env</code> 与 <code>profile.json</code> 文件中。</li>
         <li><strong>已生成的字幕注释缓存</strong>：仅保存在你本机数据目录中，以便重看同一视频时免重复请求。</li>
       </ul>
 
@@ -84,13 +84,23 @@
         <li><code>http://127.0.0.1/*</code>：用于浏览器扩展与运行在你自己电脑上的 Adaptive Subs 本地桌面程序通信（发送当前视频字幕文本、接收生成的词汇注释与同步本机词汇水平记录）。该本地服务仅监听回环地址 <code>127.0.0.1</code>，外部网络无法访问。</li>
       </ul>
 
-      <h2>4. 网络请求与第三方大模型服务（用户自带 API Key）</h2>
+      <h2>4. 网络请求与第三方大模型服务（自带 API Key）</h2>
       <p>当你主动触发字幕注释生成或点击某个单词查询语境释义时，运行在你本机的桌面程序会使用你自行填写的 API Key，将当前视频的英文字幕文本直接发送给你所选定的第三方模型服务商（DeepSeek、小米 MiMo 或 OpenAI）以获取中文释义和翻译。无英文字幕的视频在需要时由桌面程序直接获取字幕流或音频片段；语音识别默认使用本机离线模型，不发送任何音频到云端；仅当你手动切换为「云端小米 MiMo」时，音频片段才会直接发送至小米 MiMo 接口。上述请求均由你的设备直连对应服务商，不经过我们的任何中转服务器。</p>
 
-      <h2>5. 数据的删除与控制</h2>
-      <p>你对所有数据拥有完全控制权：卸载浏览器扩展即可清除浏览器端本地设置；删除本机 <code>%LOCALAPPDATA%\AdaptiveSubs\</code> 目录即可清除所有 API Key、词汇水平记录和字幕缓存。</p>
+      <h2>5. 官方服务（可选，付费）</h2>
+      <p>如果你在设置里选择「官方服务」并填写激活码，桌面程序会把生成注释所需的英文字幕文本发送到我们运营的中转服务器 <code>api.minigwen.online</code>（位于马来西亚吉隆坡），服务器校验激活码后转发给 DeepSeek 生成中文释义和翻译，再把结果返回给你的电脑。对此我们承诺：</p>
+      <ul>
+        <li><strong>不保存内容：</strong>服务器不记录、不保存字幕文本和模型返回的注释内容。</li>
+        <li><strong>只记用量：</strong>服务器只保存激活码的哈希值（不保存激活码原文）和每次调用的时间与 token 数，用于扣减额度和显示余额。</li>
+        <li><strong>不关联身份：</strong>激活码不绑定账号、手机号或邮箱。你在爱发电下单时提供的信息由爱发电按其隐私政策处理，我们只用订单号发放激活码。</li>
+        <li><strong>第三方处理：</strong>字幕文本会由 DeepSeek 按其隐私政策处理以生成结果。</li>
+      </ul>
+      <p>语音识别、词汇水平记录和浏览器扩展的行为不受影响，与第 2–4 节相同。不使用官方服务时，你的设备不会连接这台服务器。</p>
 
-      <h2>6. 联系方式</h2>
+      <h2>6. 数据的删除与控制</h2>
+      <p>你对所有数据拥有完全控制权：卸载浏览器扩展即可清除浏览器端本地设置；删除本机 <code>%LOCALAPPDATA%\AdaptiveSubs\</code> 目录即可清除所有 API Key、激活码、词汇水平记录和字幕缓存。如需停用某个官方服务激活码，可通过下方联系方式告诉我们。</p>
+
+      <h2>7. 联系方式</h2>
       <p>如对本隐私政策有任何疑问，请通过 <a id="privIssues" href="https://github.com/LuoYu2233/adaptive-subs-app/issues" target="_blank" rel="noopener">GitHub Issues</a> 联系开发者。<span id="privEmailWrap" hidden>联系邮箱：<a id="privEmail" href="#"></a>。</span></p>
 
       <h2>English Summary</h2>
@@ -101,7 +111,8 @@
         <li><strong>Subtitle Fetching (<code>https://*.hdslb.com/*</code>):</strong> Used solely to download the English subtitle JSON file of the active Bilibili video being watched.</li>
         <li><strong>Bilibili API (<code>api.bilibili.com</code>):</strong> On a Bilibili video page the user has opened, the content script calls Bilibili's own API from that page to list the video's subtitle tracks and obtain request-signing parameters. These requests go only to Bilibili, and the browser attaches the user's existing Bilibili session as it would for the page itself (Bilibili's AI subtitles require sign-in). The extension never reads, stores, or forwards cookies to any other server.</li>
         <li><strong>Local Storage (<code>storage</code>):</strong> Stores display preferences and per-channel subtitle cover-board geometry locally in <code>chrome.storage.local</code>; never transmitted externally.</li>
-        <li><strong>BYOK AI Requests:</strong> All LLM annotation requests (DeepSeek, Xiaomi MiMo, or OpenAI) are initiated directly from the user's local desktop app using the user's own API key; no developer-operated backend receives user data.</li>
+        <li><strong>BYOK AI Requests:</strong> With the user's own API key, all LLM annotation requests (DeepSeek, Xiaomi MiMo, or OpenAI) go directly from the user's local desktop app to that provider.</li>
+        <li><strong>Optional Official Service:</strong> If the user chooses the paid official service and enters an activation code, the desktop app sends the English subtitle text to the developer-operated relay <code>api.minigwen.online</code>, which forwards it to DeepSeek and returns the annotations. The relay does not store subtitle or annotation content; it keeps only a hash of the activation code and per-request token counts for billing. The browser extension itself never contacts this server.</li>
       </ul>
     </article>
   </div>

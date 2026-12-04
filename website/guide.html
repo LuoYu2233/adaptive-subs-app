@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>安装与使用教程 — Adaptive Subs</title>
-<meta name="description" content="Adaptive Subs 完整配置指南：安装桌面程序、加载 Edge/Chrome 浏览器插件、申请 DeepSeek API Key、完成测词与常用快捷键说明。">
+<meta name="description" content="Adaptive Subs 完整配置指南：安装桌面程序、加载 Edge/Chrome 浏览器插件、填写官方服务激活码或 DeepSeek API Key、完成测词与常用快捷键说明。">
 <link rel="canonical" href="https://minigwen.online/guide">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
 <link rel="stylesheet" href="assets/site-v9.css">
@@ -83,8 +83,15 @@
         <li>建议点击浏览器右上角的拼图图标，将 <strong>Adaptive Subs</strong> 固定到工具栏，方便日常切换注释密度与字幕模式。</li>
       </ol>
 
-      <h2 id="apikey">3. 填写注释模型 API Key</h2>
-      <p>在桌面控制台点击 <strong>填写 API key</strong>（或在插件弹窗右下角点击「程序设置」），推荐选择 <strong>DeepSeek</strong>（国内直连、响应快、10 分钟视频注释约 ¥0.1–0.2）：</p>
+      <h2 id="apikey">3. 填写官方服务激活码或 API Key</h2>
+      <p>在桌面控制台点击 <strong>去设置</strong>（或在插件弹窗右下角点击「程序设置」），在「注释模型」里二选一：</p>
+      <p><strong>方式 A：官方服务（免配置）</strong>，适合不想注册模型平台的用户。</p>
+      <ol>
+        <li>在 <a href="https://ifdian.net/item/5c54834ceffb11f18064525400c8052f" target="_blank" rel="noopener">爱发电</a> 购买 token 包：300 万 token ¥4.9（约 3 小时视频）、1000 万 token ¥15.9、3000 万 token ¥46.9，首次使用后 90 天有效。</li>
+        <li>付款后会通过爱发电私信收到激活码，形如 <code class="nowrap">AS-XXXX-XXXX-XXXX-XXXX</code>。</li>
+        <li>在设置页选择 <strong>官方服务</strong>，粘贴激活码，点击 <strong>保存并测试</strong>。之后控制台会显示剩余 token 和到期时间，用完再买一个新的换上即可。</li>
+      </ol>
+      <p><strong>方式 B：自带 API Key</strong>，按模型服务商的用量付费。推荐 <strong>DeepSeek</strong>（国内直连、响应快、10 分钟视频注释约 ¥0.1–0.2）：</p>
       <ol>
         <li>打开 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com/api_keys</a> 登录或注册账号。</li>
         <li>充值少量余额（例如 ¥10 通常可看几十集长视频）。</li>
@@ -145,7 +152,7 @@
         <ul>
           <li><a href="guide.html">安装与配置教程</a></li>
           <li><a href="guide.html#extension">手动安装插件</a></li>
-          <li><a href="guide.html#apikey">DeepSeek Key 申请</a></li>
+          <li><a href="guide.html#apikey">激活码与 API Key</a></li>
           <li><a id="footIssues" href="https://github.com/LuoYu2233/adaptive-subs-app/issues" target="_blank" rel="noopener">问题反馈</a></li>
         </ul>
       </div>
