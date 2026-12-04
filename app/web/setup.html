@@ -121,7 +121,7 @@
       const codeField = id === "cloud" && `<label class="k" for="key-cloud">激活码</label>
          <input type="text" id="key-cloud" autocomplete="off" spellcheck="false" placeholder="AS-XXXX-XXXX-XXXX-XXXX">
          <div class="hint ${p.key_hint ? "ok" : ""}" id="cloudHint">${p.key_hint ? esc(p.key_hint) : "还没填写"}</div>
-         <div class="hint">还没有激活码？<a href="${esc(state.buy_url)}" target="_blank" rel="noopener">在官网购买</a>。token 用完或到期后续费即可，不用改设置。</div>`;
+         <div class="hint">还没有激活码？<a href="${esc(state.buy_url)}" target="_blank" rel="noopener">在爱发电购买</a>。token 用完或到期后续费即可，不用改设置。</div>`;
       const [host, url] = LINKS[id] || ["", ""];
       const keyField = codeField || `<label class="k" for="key-${id}">${esc(p.name)} API key</label>
          <input type="password" id="key-${id}" autocomplete="off" spellcheck="false" placeholder="sk-…">

@@ -39,7 +39,7 @@ PROVIDERS = {
 }
 DEFAULT = "deepseek"
 CLOUD = "cloud"
-BUY_URL = "https://minigwen.online/"     # where activation codes are sold (shown on the settings page)
+BUY_URL = "https://ifdian.net/item/5c54834ceffb11f18064525400c8052f"   # 爱发电 token-pack product (shown on the settings page)
 
 _clients: dict = {}
 _lock = threading.Lock()
