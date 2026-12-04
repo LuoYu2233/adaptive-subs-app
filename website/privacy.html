@@ -58,7 +58,7 @@
 <main class="doc-main">
   <div class="wrap-narrow">
     <div class="doc-head">
-      <div class="eyebrow"><span class="diamond"></span><span>PRIVACY POLICY · UPDATED 2026-12-03</span></div>
+      <div class="eyebrow"><span class="diamond"></span><span>PRIVACY POLICY · UPDATED 2026-12-04</span></div>
       <h1 class="editorial-h2">隐私政策</h1>
     </div>
 
@@ -80,6 +80,7 @@
         <li><code>storage</code>：在浏览器本地保存你的界面偏好设置与遮挡板尺寸位置。</li>
         <li><code>https://www.bilibili.com/*</code> 与 <code>https://www.youtube.com/*</code>：仅用于在你主动打开视频页面时读取当前视频字幕轨道，并在播放器上方渲染自适应中文字幕叠加层。</li>
         <li><code>https://*.hdslb.com/*</code>：用于下载你当前正在观看的 B 站视频对应的官方英文字幕 JSON 文件。</li>
+        <li><strong>B 站接口 <code>api.bilibili.com</code></strong>：在你打开的 B 站视频页上，插件以该网页的身份调用 B 站自己的接口，读取当前视频的字幕轨道列表和请求签名参数。这些请求只发往 B 站，由浏览器按 B 站网页的正常方式带上你已有的登录状态（B 站的 AI 字幕需要登录才能获取）；插件不会读取、保存或转发你的 Cookie，也不会把它们发给任何其他服务器。</li>
         <li><code>http://127.0.0.1/*</code>：用于浏览器扩展与运行在你自己电脑上的 Adaptive Subs 本地桌面程序通信（发送当前视频字幕文本、接收生成的词汇注释与同步本机词汇水平记录）。该本地服务仅监听回环地址 <code>127.0.0.1</code>，外部网络无法访问。</li>
       </ul>
 
@@ -98,6 +99,7 @@
         <li><strong>Video Page Content Scripts (<code>https://www.bilibili.com/*</code>, <code>https://www.youtube.com/*</code>):</strong> Used strictly to detect active English video pages, read subtitle tracks when initiated by the user, and render the adaptive subtitle overlay above the video player.</li>
         <li><strong>Local Companion Communication (<code>http://127.0.0.1/*</code>):</strong> Used exclusively to communicate with the user's locally running Adaptive Subs desktop app on localhost to fetch vocabulary annotations and sync the local vocabulary profile.</li>
         <li><strong>Subtitle Fetching (<code>https://*.hdslb.com/*</code>):</strong> Used solely to download the English subtitle JSON file of the active Bilibili video being watched.</li>
+        <li><strong>Bilibili API (<code>api.bilibili.com</code>):</strong> On a Bilibili video page the user has opened, the content script calls Bilibili's own API from that page to list the video's subtitle tracks and obtain request-signing parameters. These requests go only to Bilibili, and the browser attaches the user's existing Bilibili session as it would for the page itself (Bilibili's AI subtitles require sign-in). The extension never reads, stores, or forwards cookies to any other server.</li>
         <li><strong>Local Storage (<code>storage</code>):</strong> Stores display preferences and per-channel subtitle cover-board geometry locally in <code>chrome.storage.local</code>; never transmitted externally.</li>
         <li><strong>BYOK AI Requests:</strong> All LLM annotation requests (DeepSeek, Xiaomi MiMo, or OpenAI) are initiated directly from the user's local desktop app using the user's own API key; no developer-operated backend receives user data.</li>
       </ul>
