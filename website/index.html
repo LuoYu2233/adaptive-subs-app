@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://minigwen.online/assets/hero-prism.jpg">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
 <link rel="preload" as="image" href="assets/hero-prism.webp" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="assets/site-v9.css">
+<link rel="stylesheet" href="assets/site-v10.css">
 <script src="config.js?v=2"></script>
 </head>
 <body>
@@ -41,6 +41,7 @@
       <a href="#overview">产品介绍</a>
       <a href="#story">工作原理</a>
       <a href="#metrics">核心指标</a>
+      <a class="nav-buy-link" href="#pricing">官方服务</a>
       <a href="guide.html">使用教程</a>
       <a href="demo/">在线体验</a>
     </nav>
@@ -50,6 +51,7 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.26 5.67.42.36.79 1.07.79 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
         <span>GITHUB</span>
       </a>
+      <a class="cta-gold sm" href="#pricing">购买 token</a>
       <a class="cta-pill sm" href="#download">免费下载 →</a>
       <button class="nav-menu-btn" id="menuToggle" type="button" aria-label="打开导航菜单" aria-expanded="false" aria-controls="mobileNav">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/></svg>
@@ -63,6 +65,7 @@
   <a href="#overview">产品介绍</a>
   <a href="#story">工作原理 · 四幕演进</a>
   <a href="#metrics">核心指标</a>
+  <a class="drawer-buy" href="#pricing">官方服务 · 购买 token</a>
   <a href="guide.html">安装与使用教程</a>
   <a href="demo/">在线体验 Demo</a>
   <a href="privacy.html">隐私政策</a>
@@ -116,6 +119,11 @@
               <span aria-hidden="true">↗</span>
             </a>
           </div>
+          <a class="hero-buy-line" href="#pricing">
+            <span class="hero-buy-tag">官方服务</span>
+            <span>不想申请 API Key？¥4.9 起买激活码，付款后自动发货</span>
+            <span aria-hidden="true">→</span>
+          </a>
         </div>
       </div>
     </div>
@@ -405,13 +413,72 @@
     </div>
   </section>
 
-  <!-- 04 / DOWNLOAD (Ad Astra Hairline Directory — Zero Boxy Cards) -->
+  <!-- 04 / OFFICIAL SERVICE (pricing) -->
+  <section class="band pricing-band" id="pricing">
+    <div class="wrap">
+      <div class="band-rule">
+        <div class="grid-12" style="margin-bottom:40px">
+          <div class="col-3 js-reveal">
+            <div class="eyebrow"><span class="diamond gold"></span><span>04 — OFFICIAL SERVICE</span></div>
+          </div>
+          <div class="col-9 js-reveal">
+            <h2 class="editorial-h2">不想申请 API Key？<em>买一个激活码就能用</em></h2>
+            <p class="editorial-sub">官方服务替你接好了大模型：不用注册 DeepSeek、不用充值、不用复制密钥。付款后自动收到激活码，填进软件即可开始生成注释。</p>
+          </div>
+        </div>
+
+        <div class="price-grid js-reveal">
+            <div class="price-tier">
+              <div class="price-name">300 万 token</div>
+              <div class="price-amount"><span class="price-cur">¥</span>4.9</div>
+              <div class="price-hours">约可看 <strong>3 小时</strong>视频</div>
+              <div class="price-per">≈ ¥1.6 / 小时 · 首次使用后 90 天有效</div>
+              <a class="price-buy js-buy" href="https://ifdian.net/item/5c54834ceffb11f18064525400c8052f" target="_blank" rel="noopener">
+                <span>去爱发电购买</span><span aria-hidden="true">↗</span>
+              </a>
+            </div>
+            <div class="price-tier featured">
+              <span class="price-badge">推荐</span>
+              <div class="price-name">1000 万 token</div>
+              <div class="price-amount"><span class="price-cur">¥</span>15.9</div>
+              <div class="price-hours">约可看 <strong>10 小时</strong>视频</div>
+              <div class="price-per">≈ ¥1.6 / 小时 · 首次使用后 90 天有效</div>
+              <a class="price-buy primary js-buy" href="https://ifdian.net/item/5c54834ceffb11f18064525400c8052f" target="_blank" rel="noopener">
+                <span>去爱发电购买</span><span aria-hidden="true">↗</span>
+              </a>
+            </div>
+            <div class="price-tier">
+              <div class="price-name">3000 万 token</div>
+              <div class="price-amount"><span class="price-cur">¥</span>46.9</div>
+              <div class="price-hours">约可看 <strong>30 小时</strong>视频</div>
+              <div class="price-per">≈ ¥1.56 / 小时 · 首次使用后 90 天有效</div>
+              <a class="price-buy js-buy" href="https://ifdian.net/item/5c54834ceffb11f18064525400c8052f" target="_blank" rel="noopener">
+                <span>去爱发电购买</span><span aria-hidden="true">↗</span>
+              </a>
+            </div>
+        </div>
+
+        <ol class="price-steps js-reveal">
+          <li><span class="price-step-n">01</span><span><strong>在爱发电选择档位付款</strong>支持微信 / 支付宝</span></li>
+          <li><span class="price-step-n">02</span><span><strong>约 1 分钟内自动收到激活码</strong>通过爱发电私信发送，形如 AS-XXXX-XXXX-XXXX-XXXX</span></li>
+          <li><span class="price-step-n">03</span><span><strong>设置里选「官方服务」粘贴激活码</strong>软件会显示剩余 token 和到期时间</span></li>
+        </ol>
+
+        <p class="price-note js-reveal">
+          时长按实测平均用量估算，字幕越密用得越快。激活码找不到了？<a class="js-redeem" href="https://api.minigwen.online/redeem" target="_blank" rel="noopener">输入订单号领取</a>。
+          也可以继续<a href="guide.html#apikey">自带 API Key</a> 免费使用软件，直接付费给模型服务商。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 / DOWNLOAD (Ad Astra Hairline Directory — Zero Boxy Cards) -->
   <section class="band" id="download">
     <div class="wrap">
       <div class="band-rule">
         <div class="grid-12" style="margin-bottom:44px">
           <div class="col-3 js-reveal">
-            <div class="eyebrow"><span class="diamond"></span><span>04 — DOWNLOAD</span></div>
+            <div class="eyebrow"><span class="diamond"></span><span>05 — DOWNLOAD</span></div>
           </div>
           <div class="col-9 js-reveal">
             <h2 class="editorial-h2">下载桌面程序与<em>浏览器插件</em></h2>
@@ -492,7 +559,7 @@
       <div class="band-rule">
         <div class="grid-12">
           <div class="col-4 js-reveal">
-            <div class="eyebrow" style="margin-bottom:16px"><span class="diamond"></span><span>05 — FAQ</span></div>
+            <div class="eyebrow" style="margin-bottom:16px"><span class="diamond"></span><span>06 — FAQ</span></div>
             <h2 class="editorial-h2">常见问题</h2>
           </div>
 
@@ -552,6 +619,7 @@
         <h4>Product</h4>
         <ul>
           <li><a href="#download">Windows 下载</a></li>
+          <li><a href="#pricing">官方服务 · 购买 token</a></li>
           <li><a href="demo/">在线体验 Demo</a></li>
           <li><a href="#story">工作原理</a></li>
           <li><a id="footReleases" href="https://github.com/LuoYu2233/adaptive-subs-app/releases" target="_blank" rel="noopener">更新日志</a></li>
