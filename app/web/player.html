@@ -5,21 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Adaptive Subs</title>
 <meta name="description" content="只给你不认识的词配中文的英语字幕：按词汇量实时调整，结合语境翻译。">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="icon" href="assets/icon-96.png">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 
 <header class="topbar">
   <div class="brand">
-    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-      <rect x="1" y="1" width="30" height="30" rx="8" class="bm-bg"/>
-      <rect x="7" y="18" width="18" height="3" rx="1.5" class="bm-line"/>
-      <rect x="7" y="24" width="11" height="3" rx="1.5" class="bm-line"/>
-      <rect x="15" y="8" width="10" height="6" rx="2" class="bm-gloss"/>
-    </svg>
+    <img class="brand-avatar" src="assets/icon-96.png" alt="" width="38" height="38">
     <div class="brand-text">
       <span class="brand-name">Adaptive Subs</span>
       <span class="brand-sub">只给你不认识的词配中文</span>
@@ -33,6 +26,7 @@
              placeholder="粘贴任意 YouTube 链接，马上开始看" aria-label="YouTube 链接">
       <button class="btn btn-ghost" type="submit">打开</button>
     </form>
+    <button class="btn btn-ghost" id="openLocal" type="button" hidden title="播放电脑上的视频文件：有同名英文字幕文件就直接用，没有就自动语音识别">打开本地视频</button>
     <!-- opened locally but not through server.py: explain how to get the link box -->
     <span class="live-hint" id="liveHint" hidden>想粘贴新的 YouTube 链接？现在连的是只能看已保存视频的旧服务器，请关掉它，再打开 <b>Adaptive Subs 程序</b></span>
   </div>
@@ -132,9 +126,18 @@
           </div>
         </div>
       </div>
+      <div class="ctl-extra">
+        <label class="switch" title="人名、地名、品牌名第一次出现时配中文；关掉后不再提示">
+          <input type="checkbox" id="showProper">
+          <span class="switch-track"><span class="switch-thumb"></span></span>
+          <span>人名地名首次出现时提示</span>
+        </label>
+        <span class="grow"></span>
+        <button class="btn btn-ghost" id="regenBtn" type="button" hidden title="注释不满意？用现在的词汇量重新生成这个视频的注释和翻译">重新生成注释</button>
+      </div>
     </div>
 
-    <p class="hint">点击字幕里任意单词：查看释义、标记认识 / 不认识、加入生词本。快捷键：空格 播放/暂停 · R 重听 · ← → 换句 · F 全屏</p>
+    <p class="hint">点击字幕里任意单词：查看释义、标记认识 / 不认识、加入生词本。<br>快捷键：<span class="kbd">空格</span> 播放/暂停 · <span class="kbd">R</span> 重听 · <span class="kbd">←</span> <span class="kbd">→</span> 换句 · <span class="kbd">F</span> 全屏 · <span class="kbd">Z</span> 按住看本句中文 · <span class="kbd">B</span> 切换字幕模式 · <span class="kbd">P</span> 遮挡板（盖住视频自带字幕）</p>
   </section>
 
   <aside class="panel side">

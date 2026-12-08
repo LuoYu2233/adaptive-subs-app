@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>推荐片源 · Adaptive Subs</title>
+<link rel="icon" href="/assets/icon-96.png">
+<style>
+  /* same glass console as the control panel (app.html) and 我下载的视频 (library.html) */
+  :root {
+    --base: #eef3ff; --ink: #121a33; --ink-2: #4c5875; --ink-3: #7f8aa6;
+    --glass: rgba(255, 255, 255, 0.58); --glass-strong: rgba(255, 255, 255, 0.9); --edge: rgba(255, 255, 255, 0.75);
+    --rule: rgba(18, 26, 51, 0.09); --sea: #2e4fb8; --sky: #7db8ff; --ember: #ff9a4a; --gloss: #f6b23c; --gloss-ink: #241602;
+    --ok: #1d9a63; --warn: #d0601a; --link: #2e4fb8;
+    --shadow: 0 10px 40px rgba(28, 47, 122, 0.12), 0 1px 2px rgba(28, 47, 122, 0.08);
+    --display: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+    --text: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --base: #0b1330; --ink: #eaf0ff; --ink-2: #a7b3d1; --ink-3: #7180a6;
+      --glass: rgba(20, 30, 66, 0.5); --glass-strong: rgba(22, 32, 70, 0.94); --edge: rgba(160, 190, 255, 0.16);
+      --rule: rgba(160, 190, 255, 0.1); --sea: #3f63e0; --gloss: #ffc65c; --ok: #4fd393; --warn: #ff9a5c; --link: #7db8ff;
+      --shadow: 0 14px 50px rgba(0, 0, 0, 0.35);
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--base); color: var(--ink); }
+  body { font: 14px/1.55 var(--text); overflow-x: hidden; }
+  button, a, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--gloss); outline-offset: 2px; border-radius: 6px; }
+
+  .bg { position: fixed; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; }
+  .blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: 0.5; }
+  .b1 { width: 520px; height: 520px; left: -120px; top: -140px; background: var(--sky); }
+  .b2 { width: 460px; height: 460px; right: -140px; top: 120px; background: var(--ember); opacity: 0.32; }
+  .b3 { width: 560px; height: 560px; left: 30%; bottom: -260px; background: var(--sea); opacity: 0.38; }
+
+  .glass { position: relative; background: var(--glass); border: 1px solid var(--edge); border-radius: 16px; box-shadow: var(--shadow);
+           -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
+  .shell { position: relative; z-index: 2; max-width: 1180px; margin: 0 auto; padding: 16px max(20px, env(safe-area-inset-left)) 32px; display: grid; gap: 16px; }
+
+  .bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px; }
+  .bar img { width: 40px; height: 40px; border-radius: 12px; display: block; box-shadow: 0 0 0 1px var(--edge), 0 4px 14px rgba(46, 79, 184, 0.25); }
+  .brand { flex: 1; min-width: 0; }
+  .brand b { display: block; font: 650 16px/1.2 var(--display); }
+  .brand span { font-size: 12.5px; color: var(--ink-2); }
+
+  .btn { position: relative; border: 1px solid var(--rule); background: rgba(255, 255, 255, 0.35); border-radius: 10px; padding: 6px 13px;
+         cursor: pointer; text-decoration: none; white-space: nowrap; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;
+         transition: transform 0.15s var(--ease), background 0.2s, border-color 0.2s, box-shadow 0.2s; }
+  @media (prefers-color-scheme: dark) { .btn { background: rgba(255, 255, 255, 0.05); } }
+  .btn:hover { border-color: rgba(125, 184, 255, 0.6); box-shadow: 0 4px 14px rgba(46, 79, 184, 0.15); }
+  .btn:active { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.55; cursor: default; transform: none; box-shadow: none; }
+  .btn.primary { background: linear-gradient(180deg, #ffd27a, var(--gloss)); border-color: transparent; color: var(--gloss-ink); font-weight: 650;
+                 box-shadow: 0 4px 16px rgba(246, 178, 60, 0.35); }
+  .btn.quiet { border-color: transparent; background: transparent; color: var(--ink-2); box-shadow: none; }
+  .btn.quiet:hover { color: var(--ink); background: rgba(125, 184, 255, 0.12); }
+  .btn.big { padding: 9px 18px; font-size: 14px; border-radius: 12px; }
+  .btn.light { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.28); color: #fff; }
+  .btn.light:hover { background: rgba(255, 255, 255, 0.26); }
+
+  .notice { padding: 10px 14px; font-size: 13px; color: var(--ink-2); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .notice b { color: var(--warn); font-weight: 600; }
+
+  /* the banner: one featured title at a time */
+  .hero { position: relative; height: clamp(300px, 40vw, 430px); border-radius: 20px; overflow: hidden; background: #0b1330; color: #fff;
+          box-shadow: 0 24px 60px rgba(8, 14, 36, 0.35); isolation: isolate; }
+  .hero .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 0.8s var(--ease); pointer-events: none; }
+  .hero .slide.on { opacity: 1; pointer-events: auto; }
+  .hero .slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.06); transition: transform 7s linear; }
+  .hero .slide.on img { transform: scale(1); }
+  .hero .slide::after { content: ""; position: absolute; inset: 0;
+          background: linear-gradient(90deg, rgba(6, 10, 28, 0.92) 0%, rgba(6, 10, 28, 0.7) 38%, rgba(6, 10, 28, 0.08) 75%),
+                      linear-gradient(0deg, rgba(6, 10, 28, 0.75), transparent 45%); }
+  .hero .info { position: absolute; z-index: 2; left: clamp(20px, 4vw, 48px); bottom: clamp(26px, 4vw, 46px); max-width: min(560px, 80%); display: grid; gap: 10px; }
+  .hero .kicker { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12.5px; color: rgba(255, 255, 255, 0.82); }
+  .hero .kicker .tag { background: var(--gloss); color: var(--gloss-ink); font-weight: 700; padding: 1px 8px; border-radius: 6px; }
+  .hero h1 { margin: 0; font: 700 clamp(26px, 3.6vw, 42px)/1.12 var(--display); letter-spacing: 0.01em; text-shadow: 0 2px 20px rgba(0, 0, 0, 0.4); }
+  .hero .en { font: 500 clamp(14px, 1.5vw, 17px)/1.3 var(--display); color: rgba(255, 255, 255, 0.78); margin-top: -4px; }
+  .hero p { margin: 0; color: rgba(255, 255, 255, 0.86); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hero .go { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .dots { position: absolute; z-index: 3; right: 22px; bottom: 20px; display: flex; gap: 7px; }
+  .dots button { width: 8px; height: 8px; padding: 0; border-radius: 4px; border: 0; background: rgba(255, 255, 255, 0.45); cursor: pointer; transition: width 0.3s var(--ease), background 0.3s; }
+  .dots button.on { width: 24px; background: var(--gloss); }
+
+  /* rows of covers, side-scrolling like a video site */
+  .row { display: grid; gap: 10px; }
+  .row-head { display: flex; align-items: flex-end; gap: 12px; padding: 0 4px; }
+  .row-head h2 { margin: 0; font: 650 19px/1.2 var(--display); }
+  .row-head .sub { font-size: 12.5px; color: var(--ink-3); flex: 1; }
+  .row-head .arrows { display: flex; gap: 6px; }
+  .row-head .arrows button { width: 32px; height: 32px; padding: 0; justify-content: center; font-size: 16px; }
+  .rail { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(210px, 23%, 268px); gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory;
+          padding: 4px 4px 14px; margin: 0 -4px; scrollbar-width: thin; scroll-behavior: smooth; overscroll-behavior-x: contain; }
+  .rail.talks { grid-auto-columns: clamp(190px, 19%, 230px); }
+  .card { scroll-snap-align: start; display: grid; gap: 8px; cursor: pointer; border: 0; padding: 0; background: none; text-align: left; color: inherit; }
+  .cover { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: linear-gradient(135deg, #1b2a5c, #0b1330);
+           box-shadow: 0 8px 24px rgba(16, 28, 80, 0.18); transition: transform 0.25s var(--ease), box-shadow 0.25s; }
+  .card:hover .cover, .card:focus-visible .cover { transform: translateY(-3px); box-shadow: 0 16px 36px rgba(16, 28, 80, 0.3); }
+  .cover img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s var(--ease), opacity 0.3s; }
+  .cover img.err { opacity: 0; }
+  .card:hover .cover img { transform: scale(1.05); }
+  .cover .fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; color: rgba(255, 255, 255, 0.85);
+                     font: 650 17px/1.3 var(--display); z-index: -1; }
+  .chip { position: absolute; font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; color: #fff; background: rgba(5, 9, 24, 0.72); }
+  .chip.n { right: 8px; bottom: 8px; font-variant-numeric: tabular-nums; }
+  .chip.hs { left: 8px; bottom: 8px; background: rgba(5, 9, 24, 0.6); color: #ffd27a; }
+  .chip.got { left: 8px; top: 8px; background: rgba(29, 154, 99, 0.92); }
+  .chip.run { left: 8px; top: 8px; background: rgba(246, 178, 60, 0.95); color: var(--gloss-ink); }
+  .card .t { font-weight: 600; font-size: 14.5px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
+  .rail.talks .card .t { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13.5px; min-height: 2.7em; }
+  .card .s { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; margin-top: -6px; }
+
+  .empty { padding: 48px 20px; text-align: center; color: var(--ink-2); }
+  .empty b { display: block; font: 650 17px/1.4 var(--display); color: var(--ink); margin-bottom: 6px; }
+  .empty .btn { margin-top: 14px; }
+
+  /* one title: its episodes */
+  dialog { border: 1px solid var(--edge); border-radius: 20px; padding: 0; background: var(--glass-strong); color: var(--ink);
+           box-shadow: 0 30px 80px rgba(8, 14, 36, 0.4); max-width: 760px; width: calc(100% - 32px); max-height: calc(100vh - 40px); overflow: hidden;
+           -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); }
+  dialog[open] { display: flex; flex-direction: column; animation: pop 0.3s var(--ease); }
+  @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+  dialog::backdrop { background: rgba(8, 14, 36, 0.5); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+  .d-hero { position: relative; aspect-ratio: 21 / 8; min-height: 170px; background: #0b1330; color: #fff; flex: none; }
+  .d-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .d-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(6, 10, 28, 0.92), rgba(6, 10, 28, 0.15) 70%); }
+  .d-hero .info { position: absolute; z-index: 2; left: 24px; right: 60px; bottom: 16px; }
+  .d-hero h3 { margin: 0; font: 700 26px/1.15 var(--display); }
+  .d-hero .en { color: rgba(255, 255, 255, 0.8); font: 500 14.5px/1.3 var(--display); }
+  .d-hero .kicker { font-size: 12.5px; color: rgba(255, 255, 255, 0.8); margin-top: 6px; display: flex; gap: 6px 10px; flex-wrap: wrap; }
+  .x { position: absolute; z-index: 3; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer;
+       background: rgba(6, 10, 28, 0.55); color: #fff; font-size: 18px; line-height: 1; }
+  .x:hover { background: rgba(6, 10, 28, 0.8); }
+  .d-body { padding: 16px 24px 20px; display: grid; gap: 12px; overflow: auto; }
+  .d-desc { margin: 0; color: var(--ink-2); }
+  .d-src { font-size: 12px; color: var(--ink-3); }
+  .d-src a { color: var(--link); }
+  .hs-note { font-size: 12.5px; color: var(--ink-2); background: rgba(246, 178, 60, 0.13); border: 1px solid rgba(246, 178, 60, 0.3); border-radius: 10px; padding: 7px 11px; }
+  .d-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .d-tools label { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; }
+  .d-tools label.off { opacity: 0.55; cursor: default; }
+  .d-tools input { accent-color: var(--gloss); width: 16px; height: 16px; }
+  .d-tools .grow { flex: 1; }
+  .d-tools .hint { font-size: 12px; color: var(--ink-3); flex-basis: 100%; margin-top: -4px; }
+  .eps { display: grid; gap: 2px; border-top: 1px solid var(--rule); padding-top: 8px; }
+  .ep { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; }
+  .ep:hover { background: rgba(125, 184, 255, 0.1); }
+  .ep .no { font: 650 15px var(--display); color: var(--ink-3); text-align: center; font-variant-numeric: tabular-nums; }
+  .ep .nm { min-width: 0; }
+  .ep .nm b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ep .nm span { font-size: 12px; color: var(--ink-3); }
+  .ep .nm span.ok { color: var(--ok); }
+  .ep .nm span.run { color: var(--ink-2); }
+  .ep .nm span.err { color: var(--warn); }
+  .ep .act { display: flex; gap: 4px; align-items: center; }
+  .ep .act .btn { padding: 4px 10px; font-size: 12.5px; }
+  .ep .bar-p { grid-column: 2 / -1; height: 3px; background: rgba(125, 184, 255, 0.16); border-radius: 3px; overflow: hidden; margin-top: -4px; }
+  .ep .bar-p span { display: block; height: 100%; background: linear-gradient(90deg, var(--sky), var(--gloss)); transition: width 0.6s var(--ease); }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 10;
+           background: rgba(8, 13, 32, 0.92); color: #eef2ff; padding: 9px 16px; border-radius: 12px; font-size: 13.5px;
+           transition: opacity 0.25s, transform 0.25s var(--ease); max-width: calc(100% - 32px); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  [hidden] { display: none !important; }
+  @media (max-width: 640px) { .hero .info { max-width: 92%; } .row-head .arrows { display: none; } .d-hero .info { left: 16px; } .d-body { padding: 14px 16px 18px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+
+<div class="shell">
+  <header class="glass bar">
+    <img src="/assets/icon-96.png" alt="">
+    <div class="brand"><b>推荐片源</b><span>B 站上能找到的英语剧集、电影和演讲：在线看或下载下来带字幕看</span></div>
+    <a class="btn quiet" href="/library" id="toLib">我下载的视频</a>
+    <a class="btn" href="/app" id="backToApp" hidden>← 返回控制台</a>
+  </header>
+
+  <div class="glass notice" id="notice" hidden></div>
+  <section class="hero" id="hero" hidden aria-roledescription="轮播" aria-label="精选"></section>
+  <div id="rows"></div>
+  <div class="glass empty" id="empty" hidden>
+    <b>暂时读不到片单</b>
+    <span id="emptyWhy">片单放在官网上，需要联网读取。</span>
+    <div><button class="btn primary" type="button" id="retry">重试</button></div>
+  </div>
+</div>
+
+<dialog id="dlg" aria-labelledby="dTitle">
+  <div class="d-hero">
+    <img id="dImg" alt="" referrerpolicy="no-referrer">
+    <button class="x" type="button" data-close aria-label="关闭">×</button>
+    <div class="info"><h3 id="dTitle"></h3><div class="en" id="dEn"></div><div class="kicker" id="dKick"></div></div>
+  </div>
+  <div class="d-body">
+    <p class="d-desc" id="dDesc"></p>
+    <div class="hs-note" id="dHs" hidden>画面里烧录了中文字幕：下载后播放时会自动打开遮挡板盖住它（可拖动调整，按 P 开关）。在 B 站看时可以按 P 打开遮挡板。</div>
+    <div class="d-tools">
+      <label id="annLbl"><input type="checkbox" id="annOn"> 下载后顺便生成字幕和注释</label>
+      <span class="grow"></span>
+      <button class="btn primary" type="button" id="dlAll">下载全部</button>
+      <span class="hint" id="annHint"></span>
+    </div>
+    <div class="eps" id="eps"></div>
+    <div class="d-src" id="dSrc"></div>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const H = { "X-Adaptive-Subs": "1", "Content-Type": "application/json" };
+  const APP = new URLSearchParams(location.search).has("app");    // inside the program's window
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const PAGE_RE = /^https:\/\/www\.bilibili\.com\/video\/(BV[0-9A-Za-z]{10})\/?(?:\?p=(\d{1,4}))?$/;
+  const COVER_RE = /^https:\/\/i\d\.hdslb\.com\/bfs\/[\w/.-]+\.(?:jpe?g|png|webp)$/i;
+  const img = (u, w, h) => COVER_RE.test(u || "") ? `${u}@${w}w_${h}h_1c.webp` : "";
+  const mins = (s) => { s = Math.round((s || 0) / 60); return s >= 60 ? `${Math.floor(s / 60)} 小时 ${s % 60 ? `${s % 60} 分` : ""}`.trim() : `${Math.max(1, s)} 分钟`; };
+  const views = (n) => n >= 1e8 ? `${(n / 1e8).toFixed(1)} 亿` : n >= 1e4 ? `${(n / 1e4).toFixed(n >= 1e5 ? 0 : 1)} 万` : String(n || 0);
+  const ARROW_L = "‹", ARROW_R = "›";
+
+  let data = null, items = {}, lib = [], downloads = [], hasKey = false;
+  let open = null, heroIdx = 0, heroTimer = 0, statusTimer = 0, toastTimer = 0, lastDone = "";
+
+  if (APP) {
+    $("#backToApp").hidden = false;
+    $("#toLib").href = "/library?app=1";
+  }
+
+  function toast(msg) {
+    const t = $("#toast"), host = $("#dlg").open ? $("#dlg") : document.body;    // a modal dialog covers everything else
+    if (t.parentElement !== host) host.appendChild(t);
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2800);
+  }
+  const post = (url, body) => fetch(url, { method: "POST", headers: H, body: JSON.stringify(body) })
+    .then((r) => r.json()).catch(() => ({ error: "连不上 Adaptive Subs 程序，请确认它在运行" }));
+
+  // ---- what is on this computer: downloaded videos (by source link, or the [BV…_pN] in the file name)
+  function epKey(url) { const m = PAGE_RE.exec(url || ""); return m ? (m[2] ? `${m[1]}_p${m[2]}` : m[1]) : ""; }
+  function libFor(ep) {
+    const k = epKey(ep.url);
+    return lib.find((v) => v.source === ep.url) ||
+           (k && lib.find((v) => v.file.includes(`[${k}]`) || (!k.includes("_p") && v.file.includes(`[${k}_p1]`))));
+  }
+  function dlFor(ep) { return downloads.find((d) => d.url === ep.url && d.state !== "cancelled"); }
+  function epState(ep) {
+    const v = libFor(ep);
+    if (v) return { got: v };
+    const d = dlFor(ep);
+    if (d && d.state === "running") return { run: d };
+    if (d && d.state === "error") return { err: d };
+    return {};
+  }
+  function counts(it) {
+    let got = 0, run = 0;
+    for (const ep of it.eps) { const s = epState(ep); if (s.got) got++; else if (s.run) run++; }
+    return { got, run };
+  }
+  const subline = (it) => [it.en, it.year, it.row === "ted" ? `${views(it.views)} 次播放` : ""].filter(Boolean).join(" · ") || it.season || "";
+  const epCount = (it) => it.row === "movie" ? mins(it.dur) : it.eps.length > 1 ? `${it.eps.length} 集` : mins(it.dur);
+
+  // ---- the banner
+  function renderHero() {
+    const feat = Object.values(items).filter((i) => i.featured);
+    const hero = $("#hero");
+    clearInterval(heroTimer);
+    if (!feat.length) { hero.hidden = true; return; }
+    hero.hidden = false;
+    heroIdx = Math.min(heroIdx, feat.length - 1);
+    hero.innerHTML = feat.map((it, i) => `
+      <div class="slide${i === heroIdx ? " on" : ""}" data-i="${i}" aria-hidden="${i !== heroIdx}">
+        <img src="${esc(img(it.cover, 1280, 720))}" alt="" referrerpolicy="no-referrer" onerror="this.style.opacity=0">
+        <div class="info">
+          <div class="kicker"><span class="tag">精选</span><span>${esc(rowTitle(it.row))}</span>${it.year ? `<span>${it.year}</span>` : ""}
+            <span>${esc(epCount(it))}</span>${it.hardsub ? "<span>中文硬字幕</span>" : ""}</div>
+          <h1>${esc(it.zh)}</h1>${it.en ? `<div class="en">${esc(it.en)}</div>` : ""}
+          ${it.desc ? `<p>${esc(it.desc)}</p>` : ""}
+          <div class="go">
+            <button class="btn primary big" type="button" data-open="${esc(it.id)}">${it.eps.length > 1 ? "选集 / 下载" : "下载 / 观看"}</button>
+            <button class="btn light big" type="button" data-web="${esc(it.eps[0].url)}">去 B 站看${it.eps.length > 1 ? "第 1 集" : ""}</button>
+          </div>
+        </div>
+      </div>`).join("") +
+      (feat.length > 1 ? `<div class="dots">${feat.map((it, i) => `<button type="button" class="${i === heroIdx ? "on" : ""}" data-dot="${i}" aria-label="${esc(it.zh)}"></button>`).join("")}</div>` : "");
+    if (feat.length > 1) heroTimer = setInterval(() => { if (!hero.matches(":hover") && !$("#dlg").open && !document.hidden) showSlide(heroIdx + 1); }, 7000);
+  }
+  function showSlide(i) {
+    const slides = [...document.querySelectorAll("#hero .slide")];
+    if (!slides.length) return;
+    heroIdx = (i + slides.length) % slides.length;
+    slides.forEach((s, k) => { s.classList.toggle("on", k === heroIdx); s.setAttribute("aria-hidden", k !== heroIdx); });
+    document.querySelectorAll("#hero .dots button").forEach((d, k) => d.classList.toggle("on", k === heroIdx));
+  }
+
+  // ---- the rows
+  const rowTitle = (id) => ((data && data.rows.find((r) => r.id === id)) || {}).title || "";
+  function cardHtml(it) {
+    const c = counts(it), n = it.eps.length;
+    const badge = c.got ? `<span class="chip got">${n > 1 ? `已下载 ${c.got}/${n}` : "已下载"}</span>`
+                : c.run ? `<span class="chip run">下载中</span>` : "";
+    return `<button class="card" type="button" data-open="${esc(it.id)}" aria-label="${esc(it.zh)}">
+        <div class="cover"><div class="fallback">${esc(it.zh)}</div>
+          <img src="${esc(img(it.cover, 480, 270))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.classList.add('err')">
+          ${badge}${it.hardsub ? '<span class="chip hs">中文硬字幕</span>' : ""}<span class="chip n">${esc(epCount(it))}</span></div>
+        <div class="t" title="${esc(it.zh)}">${esc(it.zh)}</div>
+        <div class="s">${esc(subline(it))}</div>
+      </button>`;
+  }
+  function renderRows() {
+    const box = $("#rows");
+    box.innerHTML = data.rows.map((r) => {
+      const list = (r.items || []).map((id) => items[id]).filter(Boolean);
+      if (!list.length) return "";
+      return `<section class="row" aria-label="${esc(r.title)}">
+          <div class="row-head"><h2>${esc(r.title)}</h2><span class="sub">${esc(r.sub || `${list.length} 部`)}</span>
+            <span class="arrows"><button class="btn" type="button" data-scroll="-1" aria-label="向左">${ARROW_L}</button>
+            <button class="btn" type="button" data-scroll="1" aria-label="向右">${ARROW_R}</button></span></div>
+          <div class="rail${r.id === "ted" ? " talks" : ""}" data-row="${esc(r.id)}">${list.map(cardHtml).join("")}</div>
+        </section>`;
+    }).join("");
+    box.style.display = "grid"; box.style.gap = "22px";
+  }
+  function refreshBadges() {          // after downloads change: only the cards' corner badges
+    document.querySelectorAll(".rail .card").forEach((card) => {
+      const it = items[card.dataset.open];
+      if (!it) return;
+      const tmp = document.createElement("div");
+      tmp.innerHTML = cardHtml(it);
+      const fresh = tmp.firstElementChild.querySelector(".cover");
+      const cov = card.querySelector(".cover");
+      for (const cls of ["got", "run"]) {
+        const a = cov.querySelector(`.chip.${cls}`), b = fresh.querySelector(`.chip.${cls}`);
+        if (a && !b) a.remove();
+        else if (b && !a) cov.appendChild(b);
+        else if (a && b && a.textContent !== b.textContent) a.textContent = b.textContent;
+      }
+    });
+  }
+
+  // ---- one title
+  function fileTitle(it, ep) {
+    if (it.row === "movie") return [it.zh, it.en, it.year ? `(${it.year})` : ""].filter(Boolean).join(" ");
+    if (it.eps.length <= 1) return it.zh;
+    return [it.zh, it.season && /^第/.test(it.season) ? it.season : "", `第${String(ep.n).padStart(2, "0")}集`, ep.title].filter(Boolean).join(" ");
+  }
+  function openTitle(id) {
+    const it = items[id];
+    if (!it) return;
+    open = it;
+    $("#dImg").src = img(it.cover, 1280, 720);
+    $("#dTitle").textContent = it.zh;
+    $("#dEn").textContent = it.en || "";
+    $("#dKick").innerHTML = [rowTitle(it.row), it.season, it.year, it.eps.length > 1 && !/集/.test(it.season || "") ? `${it.eps.length} 集` : "", mins(it.dur)]
+      .filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join("");
+    $("#dDesc").textContent = it.desc || "";
+    $("#dDesc").hidden = !it.desc;
+    $("#dHs").hidden = !it.hardsub;
+    const page = PAGE_RE.test(it.page) ? it.page : "";
+    $("#dSrc").innerHTML = `来源：B 站 UP 主「${esc(it.owner || "未知")}」${page ? ` · <a href="${esc(page)}" target="_blank" rel="noreferrer" data-web="${esc(page)}">${esc(it.orig_title)}</a>` : ""}` +
+      ` · 视频随时可能被 UP 主删除或下架`;
+    renderEps();
+    if (!$("#dlg").open) $("#dlg").showModal();
+    $("#dlg .d-body").scrollTop = 0;
+  }
+  function renderEps() {
+    const it = open;
+    if (!it) return;
+    $("#annOn").disabled = !hasKey;
+    $("#annLbl").classList.toggle("off", !hasKey);
+    if (!hasKey) $("#annOn").checked = false;
+    $("#annHint").textContent = !hasKey ? "生成注释需要先在设置里填 API Key；不勾也能下载，播放时再生成"
+      : $("#annOn").checked && it.eps.length > 1 ? "每一集下载完都会调用模型生成注释（会消耗 token）" : "";
+    const left = it.eps.filter((ep) => { const s = epState(ep); return !s.got && !s.run; });
+    $("#dlAll").hidden = it.eps.length < 2;
+    $("#dlAll").disabled = !left.length;
+    $("#dlAll").textContent = left.length === it.eps.length ? `下载全部 ${it.eps.length} 集` : left.length ? `下载剩下的 ${left.length} 集` : "已全部下载";
+    $("#eps").innerHTML = it.eps.map((ep, i) => {
+      const s = epState(ep);
+      const name = it.row === "movie" ? "正片" : ep.title || (it.eps.length > 1 ? `第 ${ep.n} 集` : it.zh);
+      let line = `<span>${mins(ep.dur)}</span>`, act, bar = "";
+      if (s.got) {
+        const v = s.got;
+        const ann = v.ann === "done" ? "字幕和注释已生成" : v.ann === "running" ? `正在生成注释 ${v.pct || 0}%` : "已下载";
+        line = `<span class="ok">${mins(ep.dur)} · ${ann}</span>`;
+        act = `<button class="btn primary" type="button" data-play="${esc(v.id)}">带字幕播放</button>`;
+      } else if (s.run) {
+        const d = s.run, pct = d.total ? Math.min(99, Math.round((100 * d.done) / d.total)) : 0;
+        line = `<span class="run">${esc(d.msg || "正在下载…")}${d.total && /下载/.test(d.msg || "") ? ` ${pct}%` : ""}</span>`;
+        bar = `<div class="bar-p"><span style="width:${pct}%"></span></div>`;
+        act = `<button class="btn quiet" type="button" data-cancel="${esc(d.id)}">取消</button>`;
+      } else {
+        if (s.err) line = `<span class="err">${esc(s.err.msg || "下载失败")}</span>`;
+        act = `<button class="btn quiet" type="button" data-web="${esc(ep.url)}" title="在浏览器里打开，插件会配字幕">B 站看</button>
+               <button class="btn" type="button" data-dl="${i}">${s.err ? "重试" : "下载"}</button>`;
+      }
+      return `<div class="ep"><span class="no">${it.row === "movie" || it.eps.length < 2 ? "▶" : ep.n}</span>
+          <div class="nm"><b title="${esc(name)}">${esc(name)}</b>${line}</div><div class="act">${act}</div>${bar}</div>`;
+    }).join("");
+  }
+  async function download(it, eps) {
+    const annotate = $("#annOn").checked && hasKey;
+    let started = 0, err = "";
+    for (const ep of eps) {
+      if (!PAGE_RE.test(ep.url)) continue;
+      const r = await post("/api/download", { url: ep.url, annotate, title: fileTitle(it, ep), hardsub: !!it.hardsub });
+      if (r.error) { err = r.error; break; }
+      downloads = downloads.filter((d) => d.id !== r.id).concat(r);
+      started++;
+    }
+    if (err) toast(err);
+    else toast(started > 1 ? `已开始下载 ${started} 集（同时下 2 个，其余排队），可以关掉这个页面` : "已开始下载，下好后在「我下载的视频」里");
+    renderEps(); refreshBadges();
+    pollStatus(true);
+  }
+
+  // ---- talking to the program
+  async function pollStatus(soon) {
+    clearTimeout(statusTimer);
+    try {
+      const s = await (await fetch("/api/status", { headers: H, cache: "no-store" })).json();
+      downloads = s.downloads || [];
+      hasKey = !!s.key;
+      const done = downloads.filter((d) => d.state === "done").map((d) => d.id + d.local_id).join();
+      if (done !== lastDone) { lastDone = done; await loadLibrary(); }
+    } catch { /* the program is closed: keep what we have */ }
+    if (open && $("#dlg").open) renderEps();
+    refreshBadges();
+    const busy = downloads.some((d) => d.state === "running") || lib.some((v) => v.ann === "running");
+    statusTimer = setTimeout(pollStatus, soon || busy ? 2000 : 10000);
+  }
+  async function loadLibrary() {
+    try { lib = (await (await fetch("/api/local/library", { headers: H, cache: "no-store" })).json()).videos || []; } catch { /* keep */ }
+  }
+  async function load(refresh) {
+    $("#empty").hidden = true;
+    let r;
+    try { r = await (await fetch(`/api/recommend${refresh ? "?refresh=1" : ""}`, { headers: H, cache: "no-store" })).json(); }
+    catch { r = { error: "连不上 Adaptive Subs 程序，请确认它在运行" }; }
+    const n = $("#notice");
+    if (!r.data) {
+      $("#hero").hidden = true; $("#rows").innerHTML = ""; n.hidden = true;
+      $("#emptyWhy").textContent = `片单放在官网上，需要联网读取。${r.error ? `（${r.error}）` : ""}`;
+      $("#empty").hidden = false;
+      return;
+    }
+    data = r.data;
+    data.rows = Array.isArray(data.rows) ? data.rows : [];
+    items = {};
+    for (const [id, it] of Object.entries(data.items || {})) {
+      if (it && Array.isArray(it.eps) && it.eps.length) items[id] = { ...it, id };
+    }
+    n.hidden = !r.stale;
+    if (r.stale) n.innerHTML = `<b>暂时连不上官网</b>显示的是上次读取的片单（${esc(data.updated || "")}）。<button class="btn quiet" type="button" id="reload">重试</button>`;
+    renderHero();
+    renderRows();
+  }
+
+  document.addEventListener("click", async (e) => {
+    const t = e.target.closest("[data-open],[data-web],[data-dl],[data-play],[data-cancel],[data-dot],[data-scroll],[data-close],#reload,#retry,#dlAll");
+    if (!t) return;
+    if (t.dataset.web !== undefined) {
+      if (!PAGE_RE.test(t.dataset.web)) return;
+      if (!APP) { if (t.tagName !== "A") window.open(t.dataset.web, "_blank", "noreferrer"); return; }
+      e.preventDefault();
+      const r = await post("/api/open-page", { url: t.dataset.web });
+      toast(r.error || "已在浏览器中打开，装了插件就会自动配字幕");
+      return;
+    }
+    if (t.dataset.open !== undefined) return openTitle(t.dataset.open);
+    if (t.dataset.dl !== undefined) { t.disabled = true; return download(open, [open.eps[+t.dataset.dl]]); }
+    if (t.id === "dlAll") { t.disabled = true; return download(open, open.eps.filter((ep) => { const s = epState(ep); return !s.got && !s.run; })); }
+    if (t.dataset.play !== undefined) {
+      if (!APP) { window.open(`/player.html?v=${encodeURIComponent(t.dataset.play)}`, "_blank"); return; }
+      const r = await post("/api/local/play", { id: t.dataset.play });
+      toast(r.error || "已在浏览器中打开");
+      return;
+    }
+    if (t.dataset.cancel !== undefined) { await post("/api/download/cancel", { id: t.dataset.cancel }); return pollStatus(true); }
+    if (t.dataset.dot !== undefined) return showSlide(+t.dataset.dot);
+    if (t.dataset.scroll !== undefined) {
+      const rail = t.closest(".row").querySelector(".rail");
+      rail.scrollBy({ left: +t.dataset.scroll * rail.clientWidth * 0.85 });
+      return;
+    }
+    if (t.dataset.close !== undefined) return $("#dlg").close();
+    if (t.id === "reload" || t.id === "retry") return load(true);
+  });
+  $("#dlg").addEventListener("click", (e) => { if (e.target === $("#dlg")) $("#dlg").close(); });   // click outside
+  $("#dlg").addEventListener("close", () => { if (!$("#dlg").open) open = null; });   // (fires a moment later: maybe reopened since)
+  $("#annOn").addEventListener("change", () => { localStorage.setItem("asubs.recAnn", $("#annOn").checked ? "1" : ""); renderEps(); });
+  $("#annOn").checked = localStorage.getItem("asubs.recAnn") === "1";
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pollStatus(); });
+
+  Promise.all([load(), loadLibrary()]).then(() => {
+    const want = new URLSearchParams(location.search).get("open");      // from the control panel's shelf
+    if (want && items[want]) {
+      openTitle(want);
+      const q = new URLSearchParams(location.search); q.delete("open");
+      history.replaceState(null, "", `${location.pathname}${q.toString() ? `?${q}` : ""}`);
+    }
+    pollStatus();
+  });
+})();
+</script>
+</body>
+</html>

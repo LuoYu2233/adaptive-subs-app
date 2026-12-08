@@ -1,0 +1,54 @@
+{
+  "_comment": "The 推荐片源 list. Edit here, run tools/build_recommend.py (fetches covers / episodes from Bilibili) -> website/recommend.json, then deploy the website. hardsub: auto from the uploader's title (中字/双字/中英/字幕) unless set here. season_eps: the episodes are the separate videos of the uploader's 合集, not the pages of this one.",
+  "rows": [
+    {"id": "series", "title": "剧集"},
+    {"id": "movie", "title": "电影"},
+    {"id": "ted", "title": "TED 演讲", "sub": "TED 官方账号播放最多的演讲，10 分钟左右，适合每天一个"}
+  ],
+  "items": [
+    {"bv": "BV1WZuwz9EHK", "row": "series", "zh": "爱、死亡和机器人", "en": "Love, Death & Robots", "season": "第一季", "year": 2019, "featured": true,
+     "desc": "Netflix 成人向动画短片集，每集 6–17 分钟、画风和题材各不相同，短小好入门。"},
+    {"bv": "BV15cbNzFEkt", "row": "series", "zh": "后翼弃兵", "en": "The Queen's Gambit", "season": "限定剧", "year": 2020, "featured": true,
+     "desc": "孤儿院长大的女孩贝丝凭国际象棋天赋一路下到世界冠军赛。对白清晰、节奏舒缓。"},
+    {"bv": "BV1u7HU6rEae", "row": "series", "zh": "魔女嘉莉", "en": "Carrie", "season": "限定剧", "year": 2026, "featured": true,
+     "desc": "Mike Flanagan 改编斯蒂芬·金同名小说，把被霸凌的少女嘉莉放进社交媒体时代。"},
+    {"bv": "BV1vbto6oENR", "row": "series", "zh": "寡妇湾", "en": "Widow's Bay", "season": "第一季", "year": 2026, "featured": true,
+     "desc": "恐怖喜剧：海岛小镇的镇长一心想把小镇变成旅游胜地，镇上却怪事不断。"},
+    {"bv": "BV12LitBkEKm", "row": "series", "zh": "杰克·莱恩", "en": "Tom Clancy's Jack Ryan", "season": "第一季", "year": 2018,
+     "desc": "CIA 分析员杰克·莱恩被卷入追查恐怖分子的外勤任务，改编自汤姆·克兰西小说。"},
+    {"bv": "BV1thGb6ZEtr", "row": "series", "zh": "中央情报局", "en": "CIA", "season": "第一季", "year": 2026,
+     "desc": "《FBI》系列衍生剧：一名 CIA 特工和一名 FBI 探员在纽约搭档办案。"},
+    {"bv": "BV1aBMc6yEeB", "row": "series", "zh": "达顿牧场", "en": "Dutton Ranch", "season": "第一季", "year": 2026,
+     "desc": "《黄石》衍生剧，贝丝和里普离开黄石后在德州重新开始。"},
+    {"bv": "BV1RvWizBEjx", "row": "series", "zh": "再造淑女", "en": "Selfie", "season": "全 13 集", "year": 2014,
+     "desc": "网红女孩请公司里的营销专家帮她“重塑形象”。轻松职场喜剧，日常口语多。"},
+    {"bv": "BV1mrtez8EKd", "row": "series", "zh": "黑镜", "en": "Black Mirror", "season": "第一季", "year": 2011,
+     "desc": "英剧，每集一个独立故事，讲科技把人性推向极端。英式口音。"},
+    {"bv": "BV13n1MYhEAH", "row": "series", "zh": "怪奇物语", "en": "Stranger Things", "season": "第一季", "year": 2016, "season_eps": true,
+     "desc": "80 年代美国小镇，一个男孩离奇失踪，他的朋友们和一个有超能力的女孩卷入超自然事件。UP 主把每集切成了 20 分钟左右的几段。"},
+    {"bv": "BV1ZvkYz1ErL", "row": "series", "zh": "青春共体", "en": "", "season": "全 8 集", "year": null, "desc": ""},
+
+    {"bv": "BV1SzVpzwE1g", "row": "movie", "zh": "黑寡妇", "en": "Black Widow", "year": 2021, "featured": true,
+     "desc": "漫威：娜塔莎·罗曼诺夫回头面对“红房子”和她曾经的“家人”。"},
+    {"bv": "BV1VwYuzUE3w", "row": "movie", "zh": "康斯坦丁", "en": "Constantine", "year": 2005,
+     "desc": "基努·里维斯饰演能看见天使与恶魔的驱魔人约翰·康斯坦丁。"},
+    {"bv": "BV1fE85zhE9Y", "row": "movie", "zh": "偷心女盗", "en": "The Hustle", "year": 2019,
+     "desc": "安妮·海瑟薇和瑞贝尔·威尔森饰演两个女骗子，在法国海滨比赛谁先骗到科技新贵。"},
+    {"bv": "BV1kf1izBErr", "row": "movie", "zh": "鲸口脱险", "en": "Whalefall", "year": 2026,
+     "desc": "潜水员寻找父亲遗骸时被抹香鲸吞进肚子，只剩一小时氧气。"},
+    {"bv": "BV1K4bXz2EH9", "row": "movie", "zh": "基督山伯爵", "en": "The Count of Monte Cristo", "year": null,
+     "desc": "大仲马名著改编的复仇故事。"}
+  ],
+  "skipped": {
+    "BV1NJCTzREgj": "视频已被删除（404）",
+    "BV1NFqUBMEaJ": "《西线无战事》是德语片，不适合英语学习"
+  },
+  "ted": [
+    "BV19H4y1w7Bn", "BV1Gh4y1H7uU", "BV1at4y1d7oL", "BV1jT411X7Dz", "BV1zj411K7zL", "BV1JzH8z9EY2",
+    "BV1tX4y1x79d", "BV1334y1P76X", "BV1gd4y1n73T", "BV1RXDUYbETg", "BV1Yw411T76F", "BV1ms4y177SZ",
+    "BV1yF41197X1", "BV1n84y1M78U", "BV1CQ4y1772H", "BV1Mu4y1X7Qt", "BV1ux4y147E4", "BV1u14y1F72S",
+    "BV1jg4y1A7AU", "BV12r421c7gL", "BV1jN4y1r7BK", "BV11H4y1E7A5", "BV1Vz4y1c7D9", "BV1GKdaYsELN",
+    "BV1R24y1B7FR", "BV12X4y167WB", "BV1Tv4y147nE", "BV1ho4y1p71s", "BV1ju411b79w", "BV1Gb421J7ZA"
+  ],
+  "_ted_comment": "TED 官方（space.bilibili.com/1954415159）按「最多播放」排序的前 30 个，2026-12-08 从网页上抄下。"
+}

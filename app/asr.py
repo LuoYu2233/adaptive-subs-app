@@ -313,6 +313,41 @@ def stream_audio(url: str, on_status=None, cancelled=lambda: False):
                      f"音频下载失败：{str(last).splitlines()[0][:120] if last else '没有音频流'}")
 
 
+def stream_file(path: str, cancelled=lambda: False):
+    """Like stream_audio, for a video file on this computer: its duration first, then sample blocks."""
+    try:
+        import av
+    except ImportError:
+        av = None
+    if av is None:
+        yield 0.0
+        yield decode(Path(path))
+        return
+    try:
+        container = av.open(path)
+    except Exception as e:
+        raise AudioError(f"打不开这个视频文件：{str(e)[:120]}")
+    with container:
+        duration = container.duration / 1_000_000 if container.duration else 0.0
+        if duration > MAX_HOURS * 3600:
+            raise AudioError(f"视频超过 {MAX_HOURS} 小时，暂不支持语音识别")
+        stream = next((s for s in container.streams if s.type == "audio"), None)
+        if stream is None:
+            raise AudioError("这个视频文件里没有声音")
+        yield duration
+        resampler = av.AudioResampler(format="s16", layout="mono", rate=SR)
+        try:
+            for frame in container.decode(stream):
+                if cancelled():
+                    return
+                for r in resampler.resample(frame):
+                    yield r.to_ndarray().reshape(-1).astype(np.int16, copy=False)
+        except av.error.FFmpegError as e:        # a damaged spot near the end: keep what was decoded
+            print(f"  audio decoding stopped early: {str(e)[:120]}")
+        for r in resampler.resample(None):
+            yield r.to_ndarray().reshape(-1).astype(np.int16, copy=False)
+
+
 def download_audio(url: str) -> Path:
     """Download the audio track into a temp folder. Bilibili offers a few audio streams and some of
     its mirrors answer 503 now and then, so each stream is tried in turn."""

@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我下载的视频 · Adaptive Subs</title>
+<link rel="icon" href="/assets/icon-96.png">
+<style>
+  /* same glass console as the control panel (app.html) */
+  :root {
+    --base: #eef3ff; --ink: #121a33; --ink-2: #4c5875; --ink-3: #7f8aa6;
+    --glass: rgba(255, 255, 255, 0.58); --glass-strong: rgba(255, 255, 255, 0.86); --edge: rgba(255, 255, 255, 0.75);
+    --rule: rgba(18, 26, 51, 0.09); --sea: #2e4fb8; --sky: #7db8ff; --ember: #ff9a4a; --gloss: #f6b23c; --gloss-ink: #241602;
+    --ok: #1d9a63; --warn: #d0601a; --link: #2e4fb8;
+    --shadow: 0 10px 40px rgba(28, 47, 122, 0.12), 0 1px 2px rgba(28, 47, 122, 0.08);
+    --display: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+    --text: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+    --mono: "Cascadia Mono", Consolas, monospace;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --base: #0b1330; --ink: #eaf0ff; --ink-2: #a7b3d1; --ink-3: #7180a6;
+      --glass: rgba(20, 30, 66, 0.5); --glass-strong: rgba(22, 32, 70, 0.92); --edge: rgba(160, 190, 255, 0.16);
+      --rule: rgba(160, 190, 255, 0.1); --sea: #3f63e0; --gloss: #ffc65c; --ok: #4fd393; --warn: #ff9a5c; --link: #7db8ff;
+      --shadow: 0 14px 50px rgba(0, 0, 0, 0.35);
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--base); color: var(--ink); }
+  body { font: 14px/1.55 var(--text); overflow-x: hidden; }
+  button, a, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--gloss); outline-offset: 2px; border-radius: 6px; }
+
+  .bg { position: fixed; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; }
+  .blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: 0.5; }
+  .b1 { width: 520px; height: 520px; left: -120px; top: -140px; background: var(--sky); }
+  .b2 { width: 460px; height: 460px; right: -140px; top: 120px; background: var(--ember); opacity: 0.32; }
+  .b3 { width: 560px; height: 560px; left: 30%; bottom: -260px; background: var(--sea); opacity: 0.38; }
+
+  .glass { position: relative; background: var(--glass); border: 1px solid var(--edge); border-radius: 16px; box-shadow: var(--shadow);
+           -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
+  .shell { position: relative; z-index: 2; max-width: 1080px; margin: 0 auto; padding: 16px max(20px, env(safe-area-inset-left)) 28px; display: grid; gap: 14px; }
+
+  .bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px; }
+  .bar img { width: 40px; height: 40px; border-radius: 12px; display: block; box-shadow: 0 0 0 1px var(--edge), 0 4px 14px rgba(46, 79, 184, 0.25); }
+  .brand { flex: 1; min-width: 0; }
+  .brand b { display: block; font: 650 16px/1.2 var(--display); }
+  .brand span { font-size: 12.5px; color: var(--ink-2); }
+
+  .btn { position: relative; border: 1px solid var(--rule); background: rgba(255, 255, 255, 0.35); border-radius: 10px; padding: 6px 13px;
+         cursor: pointer; text-decoration: none; white-space: nowrap; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;
+         transition: transform 0.15s var(--ease), background 0.2s, border-color 0.2s, box-shadow 0.2s; }
+  @media (prefers-color-scheme: dark) { .btn { background: rgba(255, 255, 255, 0.05); } }
+  .btn:hover { border-color: rgba(125, 184, 255, 0.6); box-shadow: 0 4px 14px rgba(46, 79, 184, 0.15); }
+  .btn:active { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.55; cursor: default; transform: none; box-shadow: none; }
+  .btn.primary { background: linear-gradient(180deg, #ffd27a, var(--gloss)); border-color: transparent; color: var(--gloss-ink); font-weight: 650;
+                 box-shadow: 0 4px 16px rgba(246, 178, 60, 0.35); }
+  .btn.quiet { border-color: transparent; background: transparent; color: var(--ink-2); box-shadow: none; }
+  .btn.quiet:hover { color: var(--ink); background: rgba(125, 184, 255, 0.12); }
+  .btn.danger:hover { color: var(--warn); background: rgba(208, 96, 26, 0.1); }
+
+  /* title row */
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 16px 18px; }
+  .top h1 { margin: 0; font: 650 20px/1.25 var(--display); }
+  .top .sum { font-size: 12.5px; color: var(--ink-3); flex: 1; min-width: 200px; }
+  .top .sum code { font: 12px var(--mono); color: var(--ink-2); word-break: break-all; }
+  .search { border: 1px solid var(--rule); border-radius: 10px; padding: 6px 12px; font-size: 13.5px; width: 220px; max-width: 100%;
+            background: rgba(255, 255, 255, 0.5); }
+  @media (prefers-color-scheme: dark) { .search { background: rgba(255, 255, 255, 0.06); } }
+  .search:focus { outline: 2px solid rgba(125, 184, 255, 0.7); outline-offset: 0; border-color: transparent; }
+
+  /* the videos */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  .card { overflow: hidden; display: flex; flex-direction: column; animation: rise 0.5s var(--ease) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .thumb { position: relative; aspect-ratio: 16 / 9; background: linear-gradient(135deg, #1b2a5c, #0b1330); cursor: pointer; overflow: hidden; border: 0; padding: 0; display: block; width: 100%; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.4s var(--ease), opacity 0.3s; }
+  .thumb img.err { opacity: 0; }
+  .thumb:hover img { transform: scale(1.04); }
+  .thumb .play { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity 0.2s; background: rgba(5, 9, 24, 0.35); }
+  .thumb:hover .play, .thumb:focus-visible .play { opacity: 1; }
+  .thumb .play span { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+                      background: linear-gradient(180deg, #ffd27a, var(--gloss)); box-shadow: 0 6px 24px rgba(246, 178, 60, 0.5); }
+  .thumb .play svg { width: 22px; height: 22px; fill: var(--gloss-ink); margin-left: 3px; }
+  .chip { position: absolute; font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; color: #fff; background: rgba(5, 9, 24, 0.72); }
+  .chip.dur { right: 8px; bottom: 8px; font-variant-numeric: tabular-nums; }
+  .chip.site { left: 8px; top: 8px; }
+  .chip.site.bilibili { background: rgba(251, 114, 153, 0.92); }
+  .chip.site.youtube { background: rgba(230, 33, 23, 0.9); }
+  .body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .title { font-weight: 600; font-size: 14px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.8em; }
+  .meta { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .state { font-size: 12.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+  .state i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); flex: none; }
+  .state.done { color: var(--ok); } .state.done i { background: var(--ok); }
+  .state.run i { background: var(--gloss); animation: pulse 1.2s ease-in-out infinite; }
+  .state.err { color: var(--warn); } .state.err i { background: var(--warn); }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+  .bar-p { height: 4px; background: rgba(125, 184, 255, 0.16); border-radius: 3px; overflow: hidden; }
+  .bar-p span { display: block; height: 100%; background: linear-gradient(90deg, var(--sky), var(--gloss)); transition: width 0.6s var(--ease); }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
+  .acts .btn { padding: 4px 10px; font-size: 12.5px; }
+
+  .empty { padding: 48px 20px; text-align: center; color: var(--ink-2); }
+  .empty b { display: block; font: 650 17px/1.4 var(--display); color: var(--ink); margin-bottom: 6px; }
+  .empty .btn { margin-top: 14px; }
+
+  dialog { border: 1px solid var(--edge); border-radius: 18px; padding: 22px 24px; background: var(--glass-strong); color: var(--ink);
+           box-shadow: 0 30px 80px rgba(8, 14, 36, 0.35); max-width: 440px; width: calc(100% - 32px);
+           -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); }
+  dialog::backdrop { background: rgba(8, 14, 36, 0.4); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+  dialog h3 { margin: 0 0 8px; font: 650 17px/1.3 var(--display); }
+  dialog p { margin: 0 0 6px; color: var(--ink-2); }
+  dialog .name { font-weight: 600; color: var(--ink); word-break: break-all; }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 10;
+           background: rgba(8, 13, 32, 0.92); color: #eef2ff; padding: 9px 16px; border-radius: 12px; font-size: 13.5px;
+           transition: opacity 0.25s, transform 0.25s var(--ease); max-width: calc(100% - 32px); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+
+<div class="shell">
+  <header class="glass bar">
+    <img src="/assets/icon-96.png" alt="">
+    <div class="brand"><b>Adaptive Subs</b><span>下载的视频都在这里，点开就能带字幕看</span></div>
+    <a class="btn quiet" href="/discover" id="toRec">推荐片源</a>
+    <a class="btn" href="/app" id="backToApp" hidden>← 返回控制台</a>
+  </header>
+
+  <section class="glass top">
+    <h1>我下载的视频</h1>
+    <div class="sum" id="sum">正在读取…</div>
+    <input class="search" id="search" type="search" placeholder="搜索标题" aria-label="搜索标题" hidden>
+    <button class="btn" type="button" id="openDir">打开下载文件夹</button>
+  </section>
+
+  <div class="grid" id="grid"></div>
+  <div class="glass empty" id="empty" hidden>
+    <b>还没有下载过视频</b>
+    回到控制台，在「本地视频 · 下载视频」里粘贴 B 站或 YouTube 链接，下载好的视频会出现在这里。
+    <div><a class="btn primary" href="/app?app=1" id="emptyBack">去下载</a></div>
+  </div>
+</div>
+
+<dialog id="delDlg">
+  <h3>删除这个视频？</h3>
+  <p class="name" id="delName"></p>
+  <p>视频文件和旁边的字幕文件会移到回收站，需要时可以从回收站还原。</p>
+  <div class="dlg-actions">
+    <button class="btn" type="button" data-close>取消</button>
+    <button class="btn primary" type="button" id="delYes">移到回收站</button>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const H = { "X-Adaptive-Subs": "1", "Content-Type": "application/json" };
+  const APP = new URLSearchParams(location.search).has("app");    // inside the program's window
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const size = (n) => n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : `${Math.max(0.1, n / 1048576).toFixed(n < 104857600 ? 1 : 0)} MB`;
+  const dur = (s) => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0");
+                       return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+  const day = (t) => { const d = new Date(t * 1000), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+                       const same = (a, b) => a.toDateString() === b.toDateString();
+                       return same(d, now) ? `今天 ${d.toTimeString().slice(0, 5)}` : same(d, y) ? `昨天 ${d.toTimeString().slice(0, 5)}`
+                            : d.getFullYear() === now.getFullYear() ? `${d.getMonth() + 1}月${d.getDate()}日` : `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
+  const SITE = { bilibili: "B 站", youtube: "YouTube" };
+  const PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>';
+  let videos = [], timer = 0, toastTimer = 0, delId = "", sumHtml = "正在读取…";
+
+  if (APP) { $("#backToApp").href = "/app"; $("#backToApp").hidden = false; $("#toRec").href = "/discover?app=1"; }
+  else $("#emptyBack").href = "/app";
+
+  function toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+  const post = (url, body) => fetch(url, { method: "POST", headers: H, body: JSON.stringify(body) })
+    .then((r) => r.json()).catch(() => ({ error: "连不上 Adaptive Subs 程序，请确认它在运行" }));
+
+  function stateHtml(v) {
+    if (v.ann === "running") return `<div class="state run"><i></i>正在生成字幕和注释 ${v.pct}%</div><div class="bar-p"><span style="width:${v.pct}%"></span></div>`;
+    if (v.ann === "done") return `<div class="state done"><i></i>字幕和注释已生成，可以直接看</div>`;
+    if (v.ann === "error") return `<div class="state err"><i></i>上次生成出错了，可以再试一次</div>`;
+    return `<div class="state"><i></i>${v.subs ? "有英文字幕，还没生成注释" : "还没生成字幕（播放时会自动语音识别）"}</div>`;
+  }
+  function cardHtml(v) {
+    const site = v.site ? `<span class="chip site ${v.site}">${SITE[v.site]}</span>` : "";
+    const gen = v.ann === "done" || v.ann === "running" ? "" : `<button class="btn" type="button" data-ann="${v.id}">生成字幕和注释</button>`;
+    return `<button class="thumb" type="button" data-play="${v.id}" aria-label="带字幕播放：${esc(v.title)}">
+        <img src="/thumb/${v.id}.jpg" alt="" loading="lazy" onerror="this.classList.add('err')">
+        <span class="play"><span>${PLAY}</span></span>${site}${v.duration ? `<span class="chip dur">${dur(v.duration)}</span>` : ""}</button>
+      <div class="body">
+        <div class="title" title="${esc(v.file)}">${esc(v.title)}</div>
+        <div class="meta">${size(v.size)} · ${day(v.mtime)} 下载</div>
+        ${stateHtml(v)}
+        <div class="acts">
+          <button class="btn primary" type="button" data-play="${v.id}">带字幕播放</button>${gen}
+          <button class="btn quiet" type="button" data-reveal="${v.id}" title="在文件资源管理器中显示">打开位置</button>
+          <button class="btn quiet danger" type="button" data-del="${v.id}">删除</button>
+        </div>
+      </div>`;
+  }
+
+  // keyed update: a card is rebuilt only when what it shows changed (no image flicker while polling)
+  function render() {
+    const q = $("#search").value.trim().toLowerCase();
+    const shown = q ? videos.filter((v) => v.title.toLowerCase().includes(q) || v.file.toLowerCase().includes(q)) : videos;
+    const grid = $("#grid"), old = new Map([...grid.children].map((c) => [c.dataset.id, c]));
+    let prev = null;
+    for (const v of shown) {
+      const html = cardHtml(v);
+      let card = old.get(v.id);
+      if (!card) { card = document.createElement("article"); card.className = "glass card"; card.dataset.id = v.id; }
+      if (card.dataset.html !== html) {
+        const img = card.querySelector(".thumb img");            // keep the loaded picture
+        card.innerHTML = html; card.dataset.html = html;
+        if (img) card.querySelector(".thumb img").replaceWith(img);
+      }
+      old.delete(v.id);
+      if (prev ? prev.nextSibling !== card : grid.firstChild !== card) grid.insertBefore(card, prev ? prev.nextSibling : grid.firstChild);
+      prev = card;
+    }
+    for (const c of old.values()) c.remove();
+    $("#empty").hidden = videos.length > 0;
+    $("#search").hidden = videos.length < 6;
+    if (videos.length && q && !shown.length) $("#sum").textContent = `没有标题里包含「${$("#search").value.trim()}」的视频`;
+    else $("#sum").innerHTML = sumHtml;
+  }
+
+  async function load() {
+    clearTimeout(timer);
+    try {
+      const r = await fetch("/api/local/library", { headers: H, cache: "no-store" });
+      const d = await r.json();
+      videos = d.videos || [];
+      const total = videos.reduce((a, v) => a + v.size, 0);
+      sumHtml = videos.length
+        ? `共 ${videos.length} 个视频，占用 ${size(total)} · 保存在 <code>${esc(d.dir)}</code>`
+        : `保存在 <code>${esc(d.dir)}</code>`;
+      render();
+    } catch {
+      $("#sum").textContent = "连不上 Adaptive Subs 程序，请确认它在运行";
+    }
+    // faster while something is being made, so the percentage moves
+    timer = setTimeout(load, videos.some((v) => v.ann === "running") ? 2000 : 8000);
+  }
+
+  document.addEventListener("click", async (e) => {
+    const pl = e.target.closest("[data-play]");
+    if (pl) {
+      if (!APP) { window.open(`/player.html?v=${pl.dataset.play}`, "_blank"); return; }
+      const r = await post("/api/local/play", { id: pl.dataset.play });
+      toast(r.error || "已在浏览器中打开");
+      return;
+    }
+    const an = e.target.closest("[data-ann]");
+    if (an) {
+      an.disabled = true;
+      const r = await post("/api/local/annotate", { id: an.dataset.ann });
+      toast(r.error || r.note || "开始生成字幕和注释，可以先去看，边看边生成");
+      load();
+      return;
+    }
+    const rv = e.target.closest("[data-reveal]");
+    if (rv) { const r = await post("/api/local/reveal", { id: rv.dataset.reveal }); if (r.error) toast(r.error); return; }
+    const dl = e.target.closest("[data-del]");
+    if (dl) {
+      const v = videos.find((x) => x.id === dl.dataset.del);
+      if (!v) return;
+      delId = v.id;
+      $("#delName").textContent = v.file;
+      $("#delDlg").showModal();
+      return;
+    }
+    if (e.target.closest("[data-close]")) e.target.closest("dialog").close();
+  });
+  $("#delYes").onclick = async () => {
+    $("#delDlg").close();
+    const r = await post("/api/local/delete", { id: delId });
+    toast(r.error || "已移到回收站");
+    load();
+  };
+  $("#openDir").onclick = async () => {
+    const r = await post("/api/open-folder", { what: "downloads" });
+    toast(r.error ? `打不开：${r.error}` : "已在文件资源管理器中打开");
+  };
+  $("#search").addEventListener("input", render);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+  load();
+})();
+</script>
+</body>
+</html>

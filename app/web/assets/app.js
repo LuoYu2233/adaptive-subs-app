@@ -31,6 +31,10 @@
     pref: normPref(saved.pref),              // concise (55%) | detailed (30%)
     subPos: saved.subPos || "inside",        // inside (over the video) | below
     autoPause: !!saved.autoPause,
+    showProper: saved.showProper !== false,  // first mention of names gets a gloss (same as the extension's setting)
+    // cover board (P): one switch and one position for every video; rect in fractions of the picture
+    cover: { on: !!(saved.cover && saved.cover.on), r: (saved.cover && saved.cover.r) || null },
+    defs: saved.defs && typeof saved.defs === "object" ? saved.defs : {},   // key -> short meaning of words looked up
     known: new Set(saved.known || []),       // never gloss
     unknown: new Set(saved.unknown || []),   // always gloss
     tempUnknown: new Map(),                  // recent lookups (auto-decaying)
@@ -56,7 +60,7 @@
     const eff = (n.kind === "phrase" ? thP : th) - delta;
     return 1 - sig(a * (eff - b));
   }
-  const isHard = (n) => (n.kind === "proper" ? true : probUnknown(n) >= PREFS[S.pref].tau);
+  const isHard = (n) => (n.kind === "proper" ? S.showProper : probUnknown(n) >= PREFS[S.pref].tau);
   const markKey = (n) => (
     n.kind === "word" ? n.key
     : n.kind === "sense" ? (n.sense ? `sense:${n.key}:${n.sense}` : `sense:${n.key}`)
@@ -74,6 +78,7 @@
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
         level: S.level, pref: S.pref, mode: S.mode, gloss: S.gloss, subPos: S.subPos, autoPause: S.autoPause,
+        showProper: S.showProper, cover: S.cover, defs: S.defs,
         known: [...S.known], unknown: [...S.unknown], book: S.book,
         introSeen: S.introSeen, test: S.test, tab: S.tab,
       }));
@@ -89,7 +94,37 @@
   const sample = (a, n) => shuffle(a).slice(0, n);
 
   // ------------------------------------------------ visibility (core rule) ---
+  // rough base forms of a word as written, to match the library's lemma keys ("decided" -> "decide")
+  function lemmaGuesses(w) {
+    w = w.toLowerCase().replace(/['’]s$/, "");
+    const out = [w];
+    const add = (x) => { if (x.length >= 2 && !out.includes(x)) out.push(x); };
+    if (w.endsWith("ies")) add(w.slice(0, -3) + "y");
+    if (w.endsWith("es")) add(w.slice(0, -2));
+    if (w.endsWith("s")) add(w.slice(0, -1));
+    if (w.endsWith("ied")) add(w.slice(0, -3) + "y");
+    if (w.endsWith("ed")) { add(w.slice(0, -2)); add(w.slice(0, -1)); if (/(.)ed$/.test(w)) add(w.slice(0, -3)); }
+    if (w.endsWith("ing")) { add(w.slice(0, -3)); add(w.slice(0, -3) + "e"); if (/(.)ing$/.test(w)) add(w.slice(0, -4)); }
+    return out;
+  }
+  // Words marked 不认识 (or looked up recently) that this video has no annotation for: gloss them with
+  // the meaning saved when they were looked up / marked — like the extension does.
+  function addMarkedWords(c) {
+    c.notes = c.notes.filter((n) => !n.local);
+    if (!S.unknown.size && !S.tempUnknown.size) return;
+    const extra = [];
+    for (const m of c.text.matchAll(WORD_RE)) {
+      const s = m.index, e = s + m[0].length;
+      if (c.notes.some((n) => n.s < e && s < n.e)) continue;
+      const zhOf = (k) => (S.tempUnknown.get(k) && S.tempUnknown.get(k).zh) || S.defs[k] || "";
+      const key = lemmaGuesses(m[0]).find((k) => (S.unknown.has(k) || S.tempUnknown.has(k)) && zhOf(k));
+      if (key) extra.push({ s, e, zh: zhOf(key), lv: 99999, kind: "word", key, local: true });
+    }
+    if (extra.length) c.notes = c.notes.concat(extra).sort((a, b) => a.s - b.s);
+  }
+
   function computeVisible() {
+    S.cues.forEach(addMarkedWords);
     const count = new Map();
     S.visible = S.cues.map((c) => {
       const cand = [];
@@ -164,6 +199,7 @@
     const target = subsInside() ? $("#overlaySubs") : $("#stage");
     if (st.parentElement !== target) target.prepend(st);
     $("#stage").classList.toggle("bar-only", subsInside());
+    layoutCover();
   }
 
   function renderStage() {
@@ -183,9 +219,12 @@
     if (ci < 0 || !S.cues[ci]) {
       line.className = "line";
       line.innerHTML = `<span class="placeholder">${esc(S.cues.length ? "▶ 播放视频，字幕会显示在这里" : S.statusMsg || "正在加载字幕…")}</span>`
-        + (S.retryId && !S.cues.length ? ` <button class="btn btn-primary retry-btn" type="button">重试</button>` : "");
+        + (S.retryId && !S.cues.length ? ` <button class="btn btn-primary retry-btn" type="button">重试</button>` : "")
+        + (!S.video && S.emptyPick ? ` <button class="btn btn-primary pick-btn" type="button">打开本地视频</button>` : "");
       const rb = $(".retry-btn", line);
       if (rb) rb.onclick = () => openVideo(S.retryId);
+      const pb = $(".pick-btn", line);
+      if (pb) pb.onclick = pickLocal;
       zh.hidden = true;
       meta.textContent = S.cues.length ? `共 ${S.cues.length} 句` : "";
       return;
@@ -193,9 +232,36 @@
     const style = S.mode === "adaptive" ? S.gloss : "none";
     line.className = "line" + (style === "paren" ? " paren" : "");
     line.innerHTML = lineHTML(ci, style);
-    zh.hidden = S.mode !== "bilingual" || !S.cues[ci].zh;
-    zh.textContent = S.cues[ci].zh || "";
+    const peek = peekOn(ci), czh = S.cues[ci].zh || "";
+    zh.hidden = !(peek || (S.mode === "bilingual" && czh));
+    zh.textContent = czh || (peek ? "这句的翻译还没生成" : "");
+    zh.classList.toggle("wait", !czh);
     meta.textContent = `第 ${ci + 1} / ${S.cues.length} 句 · ${fmtTime(S.cues[ci].s)}${isDone(ci) ? "" : " · 这句的注释生成中…"}`;
+  }
+
+  // Z: this line's Chinese while the key is held; a quick tap keeps it until the next line starts
+  const PEEK = { hold: false, sticky: false, line: -1, downAt: 0, wasSticky: false };
+  const peekOn = (ci) => ci >= 0 && (PEEK.hold || PEEK.sticky) && PEEK.line === ci;
+  function startPeek() {
+    const i = S.cur >= 0 ? S.cur : (ready && player ? cueAtOrBefore(player.getCurrentTime()) : -1);
+    if (i < 0) { toast("还没到第一句字幕"); return; }
+    PEEK.wasSticky = PEEK.sticky && PEEK.line === i;          // tapping again on the same line hides it
+    Object.assign(PEEK, { hold: true, line: i, downAt: performance.now() });
+    S.gap = false;
+    renderStage();
+  }
+  function endPeek(tap) {
+    if (!PEEK.hold) return;
+    PEEK.hold = false;
+    PEEK.sticky = tap && !PEEK.wasSticky;
+    renderStage();
+  }
+  const MODES = ["adaptive", "plain", "bilingual"];
+  const MODE_NAMES = { adaptive: "自适应（只注释生词）", plain: "纯英文", bilingual: "中英对照" };
+  function cycleMode() {
+    S.mode = MODES[(MODES.indexOf(S.mode) + 1) % MODES.length];
+    save(); renderAll();
+    toast(`字幕：${MODE_NAMES[S.mode]}`);
   }
 
   function renderDensity() {
@@ -226,6 +292,8 @@
     placeSubs();
     $("#glossSeg").closest(".ctl-group").style.opacity = S.mode === "adaptive" ? "" : "0.5";
     $("#autoPause").checked = S.autoPause;
+    $("#showProper").checked = S.showProper;
+    $("#regenBtn").disabled = !S.video || !S.video.local || !!es;
     $$(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)));
     $$(".tab-panel").forEach((p) => { p.hidden = p.id !== `tab-${S.tab}`; });
     $("#bookCount").textContent = S.book.length;
@@ -247,7 +315,7 @@
   function renderTranscript(scrollToActive = true) {
     const panel = $("#tab-transcript");
     panel.innerHTML = S.cues.map((c, ci) => `
-      <div class="tr-row${isDone(ci) ? "" : " pending"}" data-c="${ci}">
+      <div class="tr-row${isDone(ci) ? "" : " pending"}" data-c="${ci}"${c.text ? "" : " hidden"}>
         <span class="tr-time">${fmtTime(c.s)}</span>
         <div><div class="tr-text">${trText(ci)}</div>${S.mode === "bilingual" && c.zh ? `<div class="tr-zh">${esc(c.zh)}</div>` : ""}</div>
       </div>`).join("");
@@ -350,8 +418,8 @@
     S.known.add(key); S.unknown.delete(key); save(); renderAll(); pushMark(key, "known");
     if (!silent) toast(`已标为认识：${shownKey(key)}，之后不再提示`, () => { S.known.delete(key); save(); renderAll(); pushMark(key, "clear"); });
   }
-  function markUnknown(key) {
-    S.unknown.add(key); S.known.delete(key); save(); renderAll(); pushMark(key, "unknown");
+  function markUnknown(key, zh) {
+    S.unknown.add(key); S.known.delete(key); save(); renderAll(); pushMark(key, "unknown", zh);
     toast(`以后总是提示：${shownKey(key)}`, () => { S.unknown.delete(key); save(); renderAll(); pushMark(key, "clear"); });
   }
   function restore(key) { S.known.delete(key); S.unknown.delete(key); save(); renderAll(); pushMark(key, "clear"); toast(`已恢复：${shownKey(key)}`); }
@@ -383,10 +451,11 @@
     }
     return {};
   }
-  async function pushMark(key, state) {
+  async function pushMark(key, state, zh) {
     if (!shared) return;
     try {
       const meta = (state === "known" || state === "unknown") ? noteMetaForKey(key) : {};
+      if (zh) meta.zh = zh;
       const r = await fetch("api/mark", { method: "POST", headers: API_H, body: JSON.stringify({ key, state, ...meta }) });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       loadShared();
@@ -473,23 +542,29 @@
         : S.known.has(key)
           ? `<button class="btn btn-primary btn-sm" data-act="restore" data-key="${esc(key)}">恢复提示</button>`
           : `<button class="btn btn-primary btn-sm" data-act="unknown" data-key="${esc(key)}">标为生词，总是提示</button>`;
-      const why = shown
-        ? (S.unknown.has(key) ? "你标记过这个词，所以总是提示" : `按你的词汇量（≈ ${fmtNum(S.level)}）显示`)
-        : S.known.has(key) ? (shared && note.kind === "word" ? "在你的熟词库里（考试词表 / 常见词 / 测试 / 你的标记），所以不提示" : "你标记过认识，所以不提示") : !isHard(note) ? `大约 ${fmtNum(note.lv)} 词水平，按你的词汇量和注释偏好不提示` : "这句已经有更难的词，或者这个词本集提示够多次了";
+      const pct = Math.round(probUnknown(note) * 100), th = Math.round(PREFS[S.pref].tau * 100);
+      const why = note.local ? "你标记过或最近查过这个词，所以提示（释义来自当时的查询）"
+        : note.kind === "proper" ? (S.showProper ? "专有名词，首次出现时提示（可在下方关闭）" : "专有名词提示已关闭")
+        : shown
+        ? (S.unknown.has(key) ? "你标记过这个词，所以总是提示" : S.tempUnknown.has(key) ? "你最近查过这个词，所以先提示几次" : `预计不认识概率 ${pct}%（≥ 当前阈值 ${th}%），所以提示`)
+        : S.known.has(key) ? (shared && note.kind === "word" ? "在你的熟词库里（考试词表 / 常见词 / 测试 / 你的标记），所以不提示" : "你标记过认识，所以不提示")
+        : !isHard(note) ? `预计不认识概率 ${pct}%（< 当前阈值 ${th}%），所以不提示` : "这句已经有更难的词，或者这个词本集提示够多次了";
       main = `
         <div class="wc-head"><span class="wc-term">${esc(term)}</span>
           <span class="tag ${note.kind !== "word" ? `tag-${note.kind}` : ""}">${KIND_LABEL[note.kind]}</span>
-          <span class="tag">≈ ${fmtNum(note.lv)} 词</span></div>
-        <div class="wc-zh">${esc(note.zh)}</div>
+          ${note.local ? "" : `<span class="tag">≈ ${fmtNum(note.lv)} 词</span>`}</div>
+        ${note.local ? `<div class="wc-look" id="wcLook"></div>` : `<div class="wc-zh">${esc(note.zh)}</div><div class="wc-dim">（这句话里的意思）</div>`}
         <div class="wc-note">${why}</div>
         <div class="wc-actions">${action}`;
     } else {
       main = `
         <div class="wc-head"><span class="wc-term">${esc(term)}</span></div>
-        <div class="wc-none">这个词没有预先生成释义，一般是常用词。</div>
-        <div class="wc-note">不确定的话，可以去词典查一下，或者先收进生词本。</div>
-        <div class="wc-actions">`;
+        ${shared ? `<div class="wc-look" id="wcLook"></div>`
+          : `<div class="wc-none">这个词没有预先生成释义，一般是常用词。</div><div class="wc-note">不确定的话，可以去词典查一下，或者先收进生词本。</div>`}
+        <div class="wc-actions">${shared ? `<button class="btn btn-primary btn-sm" data-act="unknown" data-key="${esc(key)}" data-zh="">${S.unknown.has(key) ? "已标为生词" : "标为生词，总是提示"}</button>` : ""}`;
     }
+    // looking at a gloss that wasn't shown counts as a lookup (temporary unknown, fades after 3 exposures)
+    if (note && !note.local && !shown) recordLookup(key, note, note.zh);
     const inBook = bookKeys.has(key);
     main += `
         <button class="btn btn-ghost btn-sm" data-act="book" data-c="${ci}" ${ni != null ? `data-n="${ni}"` : ""} data-w="${esc(term)}" ${inBook ? "disabled" : ""}>${inBook ? "✓ 已在生词本" : "+ 生词本"}</button>
@@ -509,6 +584,48 @@
     if (top + ch > window.innerHeight - 8) top = Math.max(8, r.top - ch - 10);
     card.style.left = `${left}px`;
     card.style.top = `${top}px`;
+    if (shared && (!note || note.local)) lookUp(term, key, c.text, note, shown);
+  }
+
+  // A word without a gloss: the dictionary meaning (instant, general) + its meaning in this line (asks the
+  // annotation model, 1-2 s; cached by the program) — the dictionary alone can be wrong here.
+  let lookReq = 0;
+  async function lookUp(term, key, sentence, note, shown) {
+    const req = ++lookReq;
+    const st = { dict: null, dictDone: false, ctx: null, ctxDone: false, err: "" };
+    const draw = () => {
+      const box = req === lookReq && $("#wcLook");
+      if (!box) return;
+      const ctx = st.ctx && st.ctx.zh
+        ? `<div class="wc-zh">${st.ctx.pos ? `<span class="wc-pos">${esc(st.ctx.pos)}</span>` : ""}${esc(st.ctx.zh)}</div>
+           <div class="wc-dim">（这句话里的意思${st.ctx.note ? `；${esc(st.ctx.note)}` : ""}）</div>`
+        : st.ctxDone ? (st.err ? `<div class="wc-dim">这句话里的意思没查到：${esc(st.err)}</div>` : "") : `<div class="wc-dim">正在查这句话里的意思…</div>`;
+      const dict = st.dict ? `<div class="wc-dict"><span class="wc-dim">词典</span> ${esc(st.dict.zh)}</div>`
+        + (st.dict.lists && st.dict.lists.length ? `<div class="wc-dim">考试词表：${esc(st.dict.lists.join("、"))}</div>` : "")
+        : st.dictDone ? `<div class="wc-dim">词典里没有这个词</div>` : "";
+      box.innerHTML = ctx + dict;
+      const short = (st.ctx && st.ctx.zh) || (st.dict && st.dict.short) || "";
+      const ub = $('#wordCard [data-act="unknown"]');
+      if (ub) ub.dataset.zh = short;
+      if (card().offsetTop + card().offsetHeight > window.innerHeight - 8) card().style.top = `${Math.max(8, window.innerHeight - card().offsetHeight - 8)}px`;
+    };
+    const card = () => $("#wordCard");
+    draw();
+    const get = (u, o) => fetch(u, { headers: API_H, ...(o || {}) }).then((r) => r.json()).catch(() => ({ error: "连不上程序" }));
+    (async () => {
+      for (const g of lemmaGuesses(term)) {
+        const d = await get(`api/define?w=${encodeURIComponent(g)}`);
+        if (d.zh) { st.dict = d; break; }
+      }
+      st.dictDone = true;
+      draw();
+    })();
+    const r = await get("api/explain", { method: "POST", body: JSON.stringify({ word: term, sentence }) });
+    st.ctxDone = true;
+    if (r.zh) st.ctx = r; else st.err = r.error || "";
+    draw();
+    const short = (st.ctx && st.ctx.zh) || (st.dict && st.dict.short) || "";
+    if (!shown && !note) recordLookup(lemmaGuesses(term).find((k) => S.defs[k]) || key, null, short);
   }
 
   function closeCard(resume) {
@@ -522,21 +639,60 @@
   }
 
   // -------------------------------------------------------------- player ---
+  // `player` is the active one: YouTube's iframe player, or `localPlayer` (a <video>) for files on this
+  // computer, which offers the same few methods so the rest of the page doesn't care which it is.
   let player = null, ready = false, pausedFor = -1;
+  let ytPlayer = null, ytReady = false, vidEl = null;
+  const localPlayer = {
+    getCurrentTime: () => vidEl.currentTime,
+    seekTo: (t) => { vidEl.currentTime = t; },
+    playVideo: () => { vidEl.play().catch(() => {}); },
+    pauseVideo: () => vidEl.pause(),
+    getPlayerState: () => (vidEl.paused || vidEl.ended ? 2 : 1),
+    getVideoData: () => ({ video_id: vidEl.dataset.id }),
+  };
+
+  function localVideoEl() {
+    if (vidEl) return vidEl;
+    vidEl = document.createElement("video");
+    vidEl.id = "lv";
+    vidEl.className = "local-video";
+    vidEl.controls = true;
+    vidEl.playsInline = true;
+    vidEl.preload = "auto";
+    vidEl.disablePictureInPicture = true;
+    // its own fullscreen button would show the bare video without our subtitles: ours (F) keeps them
+    vidEl.setAttribute("controlsList", "nofullscreen nodownload noremoteplayback");
+    vidEl.addEventListener("error", () => {
+      if (!vidEl.getAttribute("src")) return;
+      const codec = S.video && S.video.vcodec ? `（视频编码：${S.video.vcodec}）` : "";
+      S.statusMsg = `浏览器播放不了这个视频的格式${codec}。MP4（H.264）、WebM、MKV 一般都能播；AVI、WMV、HEVC/H.265 编码的视频请先转成 MP4`;
+      renderStage();
+      toast(S.statusMsg);
+    });
+    vidEl.addEventListener("dblclick", (e) => { e.preventDefault(); toggleFullscreen(); });
+    vidEl.addEventListener("loadedmetadata", layoutCover);
+    vidEl.addEventListener("ended", () => flushWatch(true));
+    frame().insertBefore(vidEl, $("#overlaySubs"));
+    return vidEl;
+  }
 
   function loadYouTube() {
     window.onYouTubeIframeAPIReady = () => {
-      player = new YT.Player("yt", {
+      ytPlayer = new YT.Player("yt", {
         videoId: S.video.id,
         // fs: 0 hides YouTube's fullscreen button: it would fullscreen the bare video without our subtitles
         playerVars: { cc_load_policy: 0, rel: 0, modestbranding: 1, playsinline: 1, fs: 0 },
         events: {
           // YouTube may switch its own captions on; keep only ours
           onReady: (e) => {
-            ready = true;
+            ytReady = true;
             e.target.unloadModule("captions");
             // the viewer may have switched videos while the player was loading
-            if (S.video && e.target.getVideoData().video_id !== S.video.id) e.target.cueVideoById(S.video.id);
+            if (S.video && !S.video.local) {
+              player = ytPlayer; ready = true;
+              if (e.target.getVideoData().video_id !== S.video.id) e.target.cueVideoById(S.video.id);
+            }
           },
           onApiChange: (e) => e.target.unloadModule("captions"),
           onStateChange: (e) => { if (e.data === YT.PlayerState.PLAYING) e.target.unloadModule("captions"); },
@@ -562,10 +718,24 @@
   let ytLoading = false;
   function ensurePlayer() {
     if (!S.video) return;
-    if (ready) {
+    const yt = document.getElementById("yt");
+    if (S.video.local) {
+      if (ytReady && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
+      if (yt) yt.style.visibility = "hidden";
+      const v = localVideoEl();
+      v.hidden = false;
+      if (v.dataset.id !== S.video.id) { v.dataset.id = S.video.id; v.src = S.video.src; }
+      player = localPlayer; ready = true;
+      return;
+    }
+    if (vidEl) { vidEl.pause(); vidEl.hidden = true; }
+    if (yt) yt.style.visibility = "";
+    if (ytReady) {
+      player = ytPlayer; ready = true;
       if (player.getVideoData().video_id !== S.video.id) player.cueVideoById(S.video.id);
       return;
     }
+    player = null; ready = false;
     if (!ytLoading) { ytLoading = true; loadYouTube(); }   // its onReady picks up S.video
   }
 
@@ -597,7 +767,9 @@
     // video resumed from YouTube's own controls while a word card is open: let subtitles move on
     if (!$("#wordCard").hidden && isPlaying()) closeCard(false);
     // a line stays on screen until it ends (+ a short grace), not until the next one starts
-    const gap = i >= 0 && t > S.cues[i].e + GAP_GRACE;
+    if (PEEK.sticky && i !== PEEK.line) PEEK.sticky = false;
+    const gap = i >= 0 && (t > S.cues[i].e + GAP_GRACE || !S.cues[i].text) && !peekOn(i);
+    trackWatch(i, t);
     if ((i !== S.cur || gap !== S.gap) && $("#wordCard").hidden) {
       const moved = i !== S.cur;
       S.cur = i;
@@ -625,10 +797,156 @@
     seekCue(ci >= 0 ? ci : 0);
   }
   const replay = () => seekCue(S.cur >= 0 ? S.cur : 0);
-  const step = (d) => seekCue(Math.max(0, Math.min(S.cues.length - 1, (S.cur >= 0 ? S.cur : -1) + d)));
+  const step = (d) => {
+    let ci = (S.cur >= 0 ? S.cur : -1) + d;
+    while (S.cues[ci] && !S.cues[ci].text) ci += d;          // skip lines without words (music, silence)
+    seekCue(Math.max(0, Math.min(S.cues.length - 1, ci)));
+  };
   function togglePlay() {
     if (!ready) return;
     isPlaying() ? player.pauseVideo() : player.playVideo();
+  }
+
+  // ---- cover board (P): a frosted board over subtitles printed in the picture (common in Bilibili
+  // downloads). One switch and one position for all videos; our subtitles sit on the board.
+  const COVER_DEFAULT = { x0: 0.1, y0: 0.78, x1: 0.9, y1: 0.95 };
+  let coverEl = null;
+  function pictureRect() {              // where the picture is inside the frame (letterboxed)
+    const f = frame().getBoundingClientRect();
+    let w = f.width, h = f.height;
+    const vw = vidEl && !vidEl.hidden ? vidEl.videoWidth : 16, vh = vidEl && !vidEl.hidden ? vidEl.videoHeight : 9;
+    if (vw && vh) { if (w / h > vw / vh) w = h * vw / vh; else h = w * vh / vw; }
+    return { x: (f.width - w) / 2, y: (f.height - h) / 2, w, h };
+  }
+  function coverRect() { return S.cover.on && S.video ? (S.cover.r || COVER_DEFAULT) : null; }
+  function layoutCover() {
+    const r = coverRect(), ov = $("#overlaySubs");
+    if (!coverEl) { if (!r) return; buildCover(); }
+    coverEl.hidden = !r;
+    if (!r) { ov.style.bottom = ""; ov.style.transform = ""; return; }
+    const pic = pictureRect(), fh = frame().clientHeight;
+    Object.assign(coverEl.style, { left: `${pic.x + r.x0 * pic.w}px`, top: `${pic.y + r.y0 * pic.h}px`,
+      width: `${(r.x1 - r.x0) * pic.w}px`, height: `${(r.y1 - r.y0) * pic.h}px` });
+    const mid = pic.y + ((r.y0 + r.y1) / 2) * pic.h;            // subtitles centred on the board
+    ov.style.bottom = `${fh - mid}px`;
+    ov.style.transform = "translateY(50%)";
+  }
+  function buildCover() {
+    coverEl = document.createElement("div");
+    coverEl.className = "cover-board";
+    coverEl.innerHTML = `<span class="cover-hint">遮挡板 · 拖动移动 · 拖边缘调大小 · 双击恢复默认 · 按 P 关闭</span>
+      <button class="cover-x" type="button" aria-label="关闭遮挡板" title="关闭遮挡板（P）">×</button>
+      <span class="cover-edge" data-edge="t"></span><span class="cover-edge" data-edge="b"></span>
+      <span class="cover-edge" data-edge="l"></span><span class="cover-edge" data-edge="r"></span>`;
+    frame().insertBefore(coverEl, $("#overlaySubs"));
+    let drag = null;
+    coverEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest(".cover-x")) return;
+      e.preventDefault();
+      drag = { edge: e.target.dataset.edge || "move", x: e.clientX, y: e.clientY, r: { ...coverRect() }, pic: pictureRect() };
+      coverEl.setPointerCapture(e.pointerId);
+      coverEl.classList.add("active");
+    });
+    coverEl.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const dx = (e.clientX - drag.x) / drag.pic.w, dy = (e.clientY - drag.y) / drag.pic.h, r = { ...drag.r };
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      if (drag.edge === "move") {
+        const w = r.x1 - r.x0, h = r.y1 - r.y0;
+        r.x0 = clamp(r.x0 + dx, 0, 1 - w); r.x1 = r.x0 + w;
+        r.y0 = clamp(r.y0 + dy, 0, 1 - h); r.y1 = r.y0 + h;
+      } else if (drag.edge === "t") r.y0 = clamp(r.y0 + dy, 0, r.y1 - 0.04);
+      else if (drag.edge === "b") r.y1 = clamp(r.y1 + dy, r.y0 + 0.04, 1);
+      else if (drag.edge === "l") r.x0 = clamp(r.x0 + dx, 0, r.x1 - 0.08);
+      else if (drag.edge === "r") r.x1 = clamp(r.x1 + dx, r.x0 + 0.08, 1);
+      S.cover.r = r;
+      layoutCover();
+    });
+    const end = () => { if (drag) { drag = null; coverEl.classList.remove("active"); save(); } };
+    coverEl.addEventListener("pointerup", end);
+    coverEl.addEventListener("pointercancel", end);
+    coverEl.addEventListener("dblclick", (e) => { e.stopPropagation(); S.cover.r = null; save(); layoutCover(); });
+    coverEl.querySelector(".cover-x").addEventListener("click", (e) => { e.stopPropagation(); toggleCover(); });
+  }
+  function toggleCover() {
+    if (!S.video) return;
+    S.cover.on = !S.cover.on;
+    save();
+    layoutCover();
+    placeSubs();
+    toast(S.cover.on ? "遮挡板：开（所有视频都会记住，按 P 关闭）" : "遮挡板：关");
+  }
+
+  // ---- watching calibration: lines really watched (playing, not skipped, not fast-forwarded) are
+  // reported with which of their words were glossed, plus words looked up; the program updates the
+  // profile from them (same as the extension). Only with the local program.
+  const WATCH = { vid: "", cues: new Set(), dwell: new Map(), acted: new Set(), lookups: new Map(),
+                  tempSeen: new Set(), decayed: new Set(), dirty: false, lastFlushAt: Date.now(), lastT: 0 };
+  function resetWatch(vid) {
+    flushWatch(true);
+    WATCH.vid = vid || "";
+    WATCH.cues.clear(); WATCH.dwell.clear(); WATCH.acted.clear(); WATCH.lookups.clear();
+    WATCH.tempSeen.clear(); WATCH.decayed.clear(); WATCH.dirty = false; WATCH.lastFlushAt = Date.now();
+  }
+  function trackWatch(i, t) {
+    const dt = t - WATCH.lastT;
+    WATCH.lastT = t;
+    if (!shared || !S.video || S.mode !== "adaptive" || !isPlaying() || document.visibilityState !== "visible") return;
+    if ((vidEl && !vidEl.hidden && (vidEl.playbackRate || 1) > 1.75) || i < 0 || !S.cues[i] || dt <= 0 || dt > 0.35) return;
+    const c = S.cues[i];
+    const dw = (WATCH.dwell.get(i) || 0) + dt;
+    WATCH.dwell.set(i, dw);
+    if (dw >= Math.min(0.8, Math.max(0.3, 0.4 * ((c.e - c.s) || 2))) && !WATCH.cues.has(i)) {
+      WATCH.cues.add(i);
+      WATCH.dirty = true;
+      for (const ni of S.visible[i] || []) {
+        const n = c.notes[ni], mk = n && markKey(n);
+        if (mk && S.tempUnknown.has(mk) && !WATCH.acted.has(mk)) WATCH.tempSeen.add(mk);
+      }
+    }
+    if (WATCH.dirty && Date.now() - WATCH.lastFlushAt > 90000) flushWatch(false);
+  }
+  function recordLookup(key, note, zhShort) {
+    if (!shared || !key || S.known.has(key) || S.unknown.has(key)) return;
+    const kind = note ? note.kind : "word";
+    if (kind === "proper") return;
+    WATCH.acted.add(key);
+    const prev = WATCH.lookups.get(key);
+    const zh = zhShort || (prev && prev.zh) || "";
+    WATCH.lookups.set(key, { key, kind, b: note && note.b != null ? Number(note.b) : null, a: note && note.a != null ? Number(note.a) : null, zh });
+    if (zhShort && !S.defs[key]) { S.defs[key] = zhShort; save(); }
+    S.tempUnknown.set(key, { rem: 3, zh });
+    WATCH.dirty = true;
+  }
+  function flushWatch(applyDecay) {
+    if (!shared || !WATCH.dirty || !WATCH.vid) return;
+    const wordBins = new Map(), phrBins = new Map(), seen = new Set();
+    for (const ci of WATCH.cues) {
+      const c = S.cues[ci], vis = S.visible[ci] || new Set();
+      if (!c) continue;
+      c.notes.forEach((n, ni) => {
+        if (n.local || (n.kind !== "word" && n.kind !== "phrase") || n.b == null) return;
+        const mk = markKey(n);
+        if (S.known.has(mk) || S.unknown.has(mk) || S.tempUnknown.has(mk) || WATCH.acted.has(mk) || seen.has(mk)) return;
+        seen.add(mk);
+        const bm = (Math.round(Number(n.b) * 4) / 4).toFixed(2);
+        const map = n.kind === "word" ? wordBins : phrBins;
+        const row = map.get(bm) || [Number(bm), 0, 0];
+        row[vis.has(ni) ? 2 : 1] += 1;
+        map.set(bm, row);
+      });
+    }
+    const lookups = [...WATCH.lookups.values()];
+    const tempSeen = applyDecay ? [...WATCH.tempSeen].filter((k) => !WATCH.decayed.has(k) && !WATCH.acted.has(k)) : [];
+    WATCH.dirty = false;
+    WATCH.lastFlushAt = Date.now();
+    if (!lookups.length && !tempSeen.length && !wordBins.size && !phrBins.size) return;
+    WATCH.lookups.clear();
+    tempSeen.forEach((k) => WATCH.decayed.add(k));
+    // all lines watched so far each time: the program replaces this video's previous report
+    fetch("api/watch", { method: "POST", headers: API_H, keepalive: true, body: JSON.stringify({
+      vid: WATCH.vid, lookups, temp_seen: tempSeen, word_bins: [...wordBins.values()], phr_bins: [...phrBins.values()] }) })
+      .then((r) => r.json()).then((r) => { if (r && !r.error) loadShared(); }).catch(() => {});
   }
 
   // ---- fullscreen: the frame (video + our subtitles + toolbar) goes fullscreen together.
@@ -877,7 +1195,11 @@
     if (!b || b.disabled) return;
     const act = b.dataset.act, key = b.dataset.key;
     if (act === "know") { closeCard(true); markKnown(key); }
-    else if (act === "unknown") { closeCard(true); markUnknown(key); }
+    else if (act === "unknown") {
+      if (b.dataset.zh) { S.defs[key] = b.dataset.zh; save(); }
+      closeCard(true); markUnknown(key, b.dataset.zh);
+    }
+    else if (act === "regen") regenerate();
     else if (act === "restore") { closeCard(true); restore(key); }
     else if (act === "book") {
       const ci = +b.dataset.c;
@@ -912,6 +1234,7 @@
       openVideo(v);
     });
     $("#videoSelect").addEventListener("change", (e) => openVideo(e.target.value));
+    $("#openLocal").addEventListener("click", pickLocal);
     $("#posSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { S.subPos = b.dataset.pos; save(); renderControls(); renderStage(); } });
     $("#fsBtn").addEventListener("click", toggleFullscreen);
     $("#fsBar").addEventListener("click", (e) => {
@@ -932,6 +1255,8 @@
     $("#modeSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { S.mode = b.dataset.mode; save(); renderAll(); } });
     $("#glossSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { S.gloss = b.dataset.gloss; save(); renderAll(); } });
     $("#prefSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { S.pref = b.dataset.pref; save(); renderAll(); } });
+    $("#showProper").addEventListener("change", (e) => { S.showProper = e.target.checked; save(); renderAll(); });
+    $("#regenBtn").addEventListener("click", regenerate);
     $("#autoPause").addEventListener("change", (e) => { S.autoPause = e.target.checked; pausedFor = -1; save(); toast(S.autoPause ? "每句结束时会自动暂停，按空格继续" : "已关闭每句暂停"); });
     $$(".tabs button").forEach((b) => b.addEventListener("click", () => { S.tab = b.dataset.tab; save(); renderControls(); if (S.tab === "transcript") markActiveRow(true); }));
 
@@ -959,13 +1284,27 @@
         else if (frame().classList.contains("pseudo-fs")) toggleFullscreen();
         return;
       }
-      if (e.target.closest("input, textarea, select") || e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.key === " " && !e.target.closest("button, a")) { e.preventDefault(); togglePlay(); }
-      else if (e.key === "f" || e.key === "F") toggleFullscreen();
-      else if (e.key === "r" || e.key === "R") replay();
-      else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
-      else if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+      // physical keys (e.code), so a Chinese input method or Caps Lock doesn't matter — same as the extension
+      const tg = e.target instanceof Element ? e.target : document.body;
+      if (tg.closest("input, textarea, select") || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      const k = e.code;
+      if (k === "Space" && !tg.closest("button, a")) { e.preventDefault(); togglePlay(); }
+      else if (k === "ArrowLeft") { e.preventDefault(); step(-1); }
+      else if (k === "ArrowRight") { e.preventDefault(); step(1); }
+      else if (e.shiftKey || e.repeat) return;
+      else if (k === "KeyF") toggleFullscreen();
+      else if (k === "KeyR") replay();
+      else if (k === "KeyZ") { e.preventDefault(); startPeek(); }
+      else if (k === "KeyB") cycleMode();
+      else if (k === "KeyP") toggleCover();
     });
+    document.addEventListener("keyup", (e) => {
+      if (e.code === "KeyZ" && PEEK.hold) endPeek(performance.now() - PEEK.downAt < 300);
+    });
+    // switching windows while holding Z: the keyup never comes
+    window.addEventListener("blur", () => endPeek(false));
+    document.addEventListener("visibilitychange", () => { if (document.hidden) { endPeek(false); flushWatch(true); } });
+    window.addEventListener("pagehide", () => flushWatch(true));
     window.addEventListener("resize", () => closeCard(false));
     // re-decide inside/below whenever the video's own width changes (rotation, window resize, layout)
     const relayout = () => {
@@ -980,9 +1319,15 @@
   // ------------------------------------------------------- video loading ---
   // Saved videos load from data/<id>.json. With the local server (server.py) running, any YouTube
   // link can be opened: subtitles arrive in seconds, annotations stream in while you watch.
-  let index = [];      // saved videos [{id, title, file}]
+  let index = [];      // saved videos [{id, title, file}] (the static demo build)
+  let locals = [];     // with the local program: video files on this computer [{id, title, done, running}]
   let live = false;    // local server available
   let es = null;       // EventSource of a video being generated
+
+  async function loadLocals() {
+    try { locals = (await (await fetch("api/local/list", { headers: API_H, cache: "no-store" })).json()).videos || []; }
+    catch { locals = []; }
+  }
 
   async function loadIndex() {
     try {
@@ -993,6 +1338,7 @@
   }
 
   function resetVideo(video) {
+    resetWatch(video && video.id);
     if (es) { es.close(); es = null; }
     closeCard(false);
     S.video = video;
@@ -1007,10 +1353,15 @@
   }
 
   function renderVideoSelect() {
-    const list = index.slice();
-    if (S.video && !list.some((v) => v.id === S.video.id)) list.push({ id: S.video.id, title: S.video.title || S.video.id, pending: true });
+    // with the local program: the video files opened before; the static demo: its saved YouTube videos
+    const list = live
+      ? locals.map((v) => ({ id: v.id, title: v.title, tag: (S.video && v.id === S.video.id && es) || v.running ? "（生成中）" : v.done ? "" : "（还没生成字幕）" }))
+      : index.slice();
+    if (S.video && !list.some((v) => v.id === S.video.id)) {
+      list.unshift({ id: S.video.id, title: S.video.title || S.video.id, tag: es ? "（生成中）" : "" });
+    }
     const sel = $("#videoSelect");
-    sel.innerHTML = list.map((v) => `<option value="${esc(v.id)}">${esc(v.title)}${v.pending ? "（生成中）" : ""}</option>`).join("");
+    sel.innerHTML = list.map((v) => `<option value="${esc(v.id)}">${esc(v.title)}${v.tag || ""}</option>`).join("");
     if (S.video) sel.value = S.video.id;
     sel.hidden = !list.length;
   }
@@ -1020,6 +1371,24 @@
     renderVideoSelect();
     renderAll();
     ensurePlayer();
+    autoCover();
+  }
+
+  // a video downloaded from 推荐片源 with Chinese subtitles printed in the picture: the first time it is
+  // played, open the cover board over them (once per video, so P turns it off for good)
+  function autoCover() {
+    const v = S.video;
+    if (!v || !v.hardsub || S.cover.on) return;
+    let seen;
+    try { seen = JSON.parse(localStorage.getItem("asubs.autocover") || "[]"); } catch { seen = []; }
+    if (!Array.isArray(seen)) seen = [];
+    if (seen.includes(v.id)) return;
+    seen.push(v.id);
+    try { localStorage.setItem("asubs.autocover", JSON.stringify(seen.slice(-300))); } catch {}
+    S.cover.on = true;
+    save();
+    placeSubs();
+    toast("这个视频画面里有中文字幕，已打开遮挡板盖住（可拖动调整，按 P 关闭）");
   }
 
   async function loadSaved(entry) {
@@ -1034,6 +1403,8 @@
   async function openVideo(input) {
     const v = String(input || "").trim();
     if (!v) return;
+    if (/^local_[0-9a-f]{16}$/.test(v)) return openLocal(v);
+    if (live) return;              // the program's player shows video files on this computer only
     const saved = index.find((x) => x.id === v);
     if (saved) return loadSaved(saved);
     if (!live) { toast("打开新视频需要先打开 Adaptive Subs 程序"); return; }
@@ -1048,10 +1419,61 @@
     startLive(r.id);
   }
 
-  function startLive(id) {
-    resetVideo({ id, title: "正在获取字幕…" });
+  // a video file on this computer: played from the local server (/media/<id>); subtitles from a subtitle
+  // file next to it, else speech recognition of the file, streamed in like a YouTube video's annotations
+  async function openLocal(id) {
+    if (!live) { toast("播放本地视频需要先打开 Adaptive Subs 程序"); return; }
+    let r;
+    try { r = await (await fetch("api/local/open", { method: "POST", headers: API_H, body: JSON.stringify({ id }) })).json(); }
+    catch { toast("连不上本地服务器，请确认 Adaptive Subs 程序还开着"); return; }
+    if (!r.video) { toast(r.error || "打不开这个视频"); return; }
+    if (!r.video.playable) toast(`这个视频的格式${r.video.vcodec ? `（${r.video.vcodec}）` : ""}浏览器可能放不了，放不了的话请先转成 MP4`);
+    if (r.cached) {
+      resetVideo(r.video);
+      S.cues = r.data.cues;
+      afterVideoChange();
+      return;
+    }
+    if (r.error) {                       // the video still plays, just without subtitles
+      resetVideo(r.video);
+      S.statusMsg = r.error;
+      afterVideoChange();
+      toast(r.error);
+      return;
+    }
+    startLive(id, r.video, r.asr || r.running ? "正在识别视频里的英语…" : "正在读取字幕文件…");
+    if (r.subs) toast(`用的是视频旁边的字幕文件：${r.subs}`);
+    loadLocals().then(renderVideoSelect);
+  }
+
+  // make the glosses again (the subtitles / recognised text are kept, so no second speech recognition)
+  async function regenerate() {
+    if (!S.video || !S.video.local || es) return;
+    if (!confirm("重新生成这个视频的注释？字幕文本会保留，注释会重新调用模型生成（消耗 token）。")) return;
+    let r;
+    try { r = await (await fetch("api/local/open", { method: "POST", headers: API_H, body: JSON.stringify({ id: S.video.id, force: true }) })).json(); }
+    catch { toast("连不上本地服务器，请确认 Adaptive Subs 程序还开着"); return; }
+    if (r.error) { toast(r.error); return; }
+    const t = ready && player ? player.getCurrentTime() : 0;
+    startLive(S.video.id, r.video, "正在重新生成注释…");
+    if (r.asr) toast("没有可复用的字幕文本，正在重新识别语音");
+    if (t && vidEl) vidEl.currentTime = t;
+  }
+
+  async function pickLocal() {
+    if (!live) { toast("播放本地视频需要先打开 Adaptive Subs 程序"); return; }
+    toast("请在弹出的窗口里选择视频文件");
+    let r;
+    try { r = await (await fetch("api/local/pick", { method: "POST", headers: API_H, body: "{}" })).json(); }
+    catch { toast("连不上本地服务器，请确认 Adaptive Subs 程序还开着"); return; }
+    if (r.error) { toast(r.error); return; }
+    if (r.id) openVideo(r.id);
+  }
+
+  function startLive(id, video, msg) {
+    resetVideo(video || { id, title: "正在获取字幕…" });
     S.annDone = new Set();
-    S.statusMsg = "正在获取英文字幕…";
+    S.statusMsg = msg || "正在获取英文字幕…";
     afterVideoChange();
     let queued = false;
     const rerender = () => {   // batch re-renders while annotations stream in
@@ -1064,7 +1486,7 @@
     const on = (type, fn) => src.addEventListener(type, (e) => { if (es === src) fn(JSON.parse(e.data)); });
     on("status", (d) => { S.statusMsg = d.msg; renderStage(); });
     on("meta", (d) => {
-      S.video = d.video;
+      S.video = { ...S.video, ...d.video };
       S.cues = d.cues.map((c) => ({ s: c.s, e: c.e, text: c.text, zh: "", notes: [] }));
       renderVideoSelect();
       renderAll();
@@ -1075,12 +1497,22 @@
       rerender();
     });
     on("zh", (d) => { for (const [k, z] of Object.entries(d)) if (S.cues[+k]) S.cues[+k].zh = z; rerender(); });
+    // speech recognition: more lines are cut while the audio is read; each line's words arrive later
+    on("more", (d) => {
+      d.cues.forEach((c, k) => {
+        const i = d.from + k, old = S.cues[i];
+        S.cues[i] = { s: c.s, e: c.e, text: c.text || (old && old.text) || "", zh: (old && old.zh) || "", notes: (old && old.notes) || [] };
+      });
+      rerender();
+    });
+    on("text", (d) => { for (const [k, t] of Object.entries(d)) if (S.cues[+k]) S.cues[+k].text = t; rerender(); });
     on("progress", (d) => { S.progress = d; renderDensity(); });
     on("done", async (d) => {
       src.close(); es = null;
       S.annDone = null;
       S.progress = { done: 1, total: 1, finished: true, seconds: d.seconds };
-      await loadIndex();
+      if (S.video.local) { S.cues = S.cues.filter((c) => c.text); S.cur = -1; lastIdx = -1; }   // = the saved result
+      if (live) await loadLocals(); else await loadIndex();
       renderVideoSelect();
       renderAll(false);
       toast(`全部注释已生成（用时 ${d.seconds} 秒），以后打开这个视频会直接加载`);
@@ -1109,7 +1541,9 @@
       return;
     }
     try { live = !!(await (await fetch("api/health", { cache: "no-store" })).json()).ok; } catch { live = false; }
-    $("#urlForm").hidden = !live;
+    $("#urlForm").hidden = true;          // the program's player is for video files; YouTube: the extension
+    $("#openLocal").hidden = !live;
+    $("#regenBtn").hidden = !live;
     if (live) {
       await loadShared();
       // the profile page (another tab) may change it: reload when coming back
@@ -1118,14 +1552,18 @@
     // a local address without the live server = an old plain file server: say how to fix it
     // (on GitHub Pages there is never a server, so no hint there)
     $("#liveHint").hidden = live || !/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
-    await loadIndex();
+    if (live) await loadLocals(); else await loadIndex();
     renderVideoSelect();
     setInterval(tick, 100);
     const want = params.get("v");
-    if (want && (live || index.some((v) => v.id === want))) await openVideo(want);
+    if (live) {
+      if (want && /^local_/.test(want)) await openVideo(want);
+      else if (locals.length) await openVideo(locals[0].id);
+      else { S.statusMsg = "还没有本地视频，选一个电脑上的英语视频开始看"; S.emptyPick = true; renderStage(); }
+    } else if (want && index.some((v) => v.id === want)) await openVideo(want);
     else if (index.length) await loadSaved(index[0]);
     else {
-      S.statusMsg = live ? "在上方粘贴一个 YouTube 链接开始" : "没有找到字幕数据（data/index.json）：先运行 annotate.py，或确认 data 文件夹已上传";
+      S.statusMsg = "没有找到字幕数据（data/index.json）：先运行 annotate.py，或确认 data 文件夹已上传";
       renderStage();
     }
     if (!S.introSeen) $("#introDialog").showModal();

@@ -38,6 +38,7 @@ import annotate as A
 import applog
 import asr as ASR
 import local_asr as LOCAL_ASR
+import media as M
 import profile_store as PS
 import providers as P
 
@@ -51,6 +52,7 @@ BUNDLE_DATA = BUNDLE / "data"                                         # read-onl
 HOME = Path(os.environ["ASUBS_HOME"]) if os.environ.get("ASUBS_HOME") else (
     (Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "AdaptiveSubs") if FROZEN else BUNDLE.parent)
 DATA = HOME / "data"
+LOCAL_DATA = DATA / "local"                                            # local video files: registry + results
 CONFIG = HOME / ("config.env" if FROZEN else ".env")                  # API keys + chosen model
 PROFILE = PS.Store(HOME / "profile.json")                              # learner profile + known words
 SEG = 12               # lines per batch: small batches -> first annotations sooner
@@ -443,7 +445,7 @@ def start_asr(job: Job) -> dict:
     job.cues, job.texts, job.cands, job.has_text, job.pieces = [], [], [], [], []
     job.feeding = True
     job.audio_error = None
-    job.emit("status", {"msg": "正在获取音频地址…"})
+    job.emit("status", {"msg": "正在读取视频里的声音…" if job.asr_url.startswith("local:") else "正在获取音频地址…"})
     threading.Thread(target=feed_audio, args=(job,), daemon=True).start()
     with job.cond:
         while job.feeding and not job.cues and not job.audio_error and not job.aborted:
@@ -466,7 +468,10 @@ def feed_audio(job: Job):
 
     gen = None
     try:
-        gen = ASR.stream_audio(job.asr_url, on_status=status, cancelled=lambda: job.aborted)
+        if job.asr_url.startswith("local:"):         # a video file on this computer: decode it directly
+            gen = ASR.stream_file(job.asr_url[len("local:"):], cancelled=lambda: job.aborted)
+        else:
+            gen = ASR.stream_audio(job.asr_url, on_status=status, cancelled=lambda: job.aborted)
         duration = next(gen)
         job.seg = ASR.StreamSegmenter(duration or job.sub.get("duration") or 0)
         for block in gen:
@@ -901,7 +906,9 @@ Reply with JSON only:
 If the word is a name or not English, give its usual Chinese rendering (or a transliteration) in "zh"."""
 
 STATIC_PAGES = {"/": "player.html", "/player.html": "player.html", "/setup": "setup.html", "/setup.html": "setup.html",
-                "/profile": "profile.html", "/profile.html": "profile.html", "/app": "app.html", "/app.html": "app.html"}
+                "/profile": "profile.html", "/profile.html": "profile.html", "/app": "app.html", "/app.html": "app.html",
+                "/library": "library.html", "/library.html": "library.html",
+                "/discover": "discover.html", "/discover.html": "discover.html"}
 LAST_EXT = 0.0            # when the browser extension last talked to us (shown in the control panel)
 STARTED = time.time()
 LOCAL_HOST_RE = re.compile(r"(127\.0\.0\.1|localhost|\[::1\])(:\d+)?")
@@ -951,11 +958,11 @@ def extension_dir() -> Path:
 def recent_videos(limit: int = 8) -> list:
     """Videos finished before (Bilibili extension + player), newest first. Only the head of each file is read."""
     out = []
-    for folder, kind in ((EXT_DATA, "bili"), (DATA, "youtube")):
+    for folder, kind in ((EXT_DATA, "bili"), (DATA, "youtube"), (LOCAL_DATA, "local")):
         if not folder.exists():
             continue
         for f in folder.glob("*.json"):
-            if f.name == "index.json":
+            if f.name == "index.json" or f.name.startswith("_"):
                 continue
             try:
                 head = f.open(encoding="utf-8").read(600)
@@ -968,9 +975,10 @@ def recent_videos(limit: int = 8) -> list:
             vid = f.stem
             bv = re.match(r"bili_(BV[0-9A-Za-z]{10})", vid)
             yt = re.fullmatch(r"yt_([A-Za-z0-9_-]{11})_asr", vid)
-            url = (f"https://www.bilibili.com/video/{bv.group(1)}" if bv else
+            url = (f"/player.html?v={vid}" if kind == "local" else
+                   f"https://www.bilibili.com/video/{bv.group(1)}" if bv else
                    f"https://www.youtube.com/watch?v={yt.group(1) if yt else vid}" if yt or kind == "youtube" else "")
-            out.append({"id": vid, "title": title, "url": url, "asr": vid.endswith("_asr"),
+            out.append({"id": vid, "title": title, "url": url, "asr": vid.endswith("_asr"), "local": kind == "local",
                         "mtime": f.stat().st_mtime})
     out.sort(key=lambda x: -x["mtime"])
     return out[:limit]
@@ -999,8 +1007,124 @@ def app_status(port: int) -> dict:
         "profile": {k: prof[k] for k in ("setup", "level", "test", "lists", "irt")} | {"known": prof["stats"]["known"],
                     "marked": prof["stats"]["marked_known"] + prof["stats"]["marked_unknown"]},
         "jobs": running, "recent": recent_videos(),
+        "downloads": [{**{k: v for k, v in d.items() if k != "cancel"}, "ann": job_progress(d.get("local_id"))}
+                      for d in M.list_downloads()],
+        "downloads_dir": str(M.downloads_dir()), "library_count": M.library_count(),
         "log": applog.tail(60), "home": str(HOME), "extension_dir": str(extension_dir()),
     }
+
+
+def start_local_job(entry: dict, info: dict | None = None) -> dict:
+    """Start making a local video's subtitles + glosses: from a subtitle file next to it, else speech
+    recognition of the file. Returns {"subs": name} / {"asr": True}, or {"error": ...} when it can't."""
+    vid, path = entry["id"], entry["path"]
+    info = info or M.probe(path)
+    if not P.has_key():
+        return {"error": key_missing_msg()}
+    side = M.sidecar_subtitles(path)
+    cues = clean_ext_cues(side[0]) if side else []
+    if cues:
+        print(f"[{vid}] {len(cues)} lines from the subtitle file {side[1]}")
+        get_job(vid, start=True, sub={"title": entry["title"], "duration": info["duration"], "source": "manual",
+                                      "cues": cues}, save_dir=LOCAL_DATA)
+        return {"subs": side[1]}
+    if not info["has_audio"]:
+        return {"error": "这个视频没有声音，旁边也没有英文字幕文件，没法生成字幕"}
+    asr_ok, eff_asr = asr_ready()
+    if not asr_ok:
+        return {"error": "没有英文字幕文件，也没有可用的语音识别引擎：请安装本地模型或在「程序设置」里填写小米 MiMo API key"}
+    print(f"[{vid}] starting ASR of the local file ({eff_asr})")
+    get_job(vid, start=True, sub={"title": entry["title"], "duration": info["duration"], "source": "asr", "cues": []},
+            save_dir=LOCAL_DATA, asr_url=f"local:{path}")
+    return {"asr": True}
+
+
+def annotate_download(entry: dict) -> str:
+    """After a download (when asked): start its subtitles + glosses right away. Returns a note for the list."""
+    if (LOCAL_DATA / f"{entry['id']}.json").exists():
+        return "字幕和注释以前就生成好了"
+    job = get_job(entry["id"], start=False)
+    if job and job.state == "running":
+        return ""
+    r = start_local_job(entry)
+    return f"没能生成注释：{r['error']}" if r.get("error") else ""
+
+
+def local_videos() -> list:
+    """Local videos for the player's list, newest first, with whether their glosses are ready."""
+    out = []
+    for e in M.list_videos():
+        job = get_job(e["id"], start=False)
+        out.append({"id": e["id"], "title": e["title"], "added": e.get("added", 0),
+                    "done": (LOCAL_DATA / f"{e['id']}.json").exists(),
+                    "running": bool(job and job.state == "running")})
+    return out
+
+
+def library_videos() -> list:
+    """The downloads library for its page: each video with how far its subtitles + glosses are."""
+    out = []
+    for v in M.library():
+        job = get_job(v["id"], start=False)
+        if job and job.state == "running":
+            v["ann"] = "running"
+            v["pct"] = min(99, round(100 * job.finished / job.progress_total())) if job.progress_total() else 0
+        elif (LOCAL_DATA / f"{v['id']}.json").exists():
+            v["ann"] = "done"
+        elif job and job.state == "error":
+            v["ann"] = "error"
+        else:
+            v["ann"] = ""
+        out.append(v)
+    return out
+
+
+# ---- 推荐片源: a list kept on the website (tools/build_recommend.py -> website/recommend.json), so it can change
+# without a new release; the last copy is kept for when the site can't be reached
+RECOMMEND_URL = os.environ.get("ADAPTIVE_SUBS_RECOMMEND_URL", "https://minigwen.online/recommend.json")
+RECOMMEND_FILE = DATA / "recommend.json"
+RECOMMEND = {"t": 0.0, "data": None}
+RECOMMEND_LOCK = threading.Lock()
+BILI_PAGE_RE = re.compile(r"https://www\.bilibili\.com/video/BV[0-9A-Za-z]{10}/?(\?p=\d{1,4})?")
+
+
+def recommend_list(force: bool = False) -> dict:
+    with RECOMMEND_LOCK:
+        if RECOMMEND["data"] and not force and time.time() - RECOMMEND["t"] < 600:
+            return {"data": RECOMMEND["data"]}
+        import urllib.request
+        err = ""
+        try:
+            req = urllib.request.Request(RECOMMEND_URL, headers={"User-Agent": "AdaptiveSubs", "Cache-Control": "no-cache"})
+            with urllib.request.urlopen(req, timeout=8) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            if not isinstance(data, dict) or not isinstance(data.get("rows"), list) or not isinstance(data.get("items"), dict):
+                raise ValueError("片单格式不对")
+            RECOMMEND.update(t=time.time(), data=data)
+            try:
+                RECOMMEND_FILE.parent.mkdir(parents=True, exist_ok=True)
+                RECOMMEND_FILE.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass
+            return {"data": data}
+        except Exception as e:
+            print(f"  recommend list: {short_err(e)}")
+            err = "连不上官网（minigwen.online），请检查网络" if isinstance(e, OSError) else f"片单读取出错：{short_err(e)}"
+        if not RECOMMEND["data"]:
+            try:
+                RECOMMEND["data"] = json.loads(RECOMMEND_FILE.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                pass
+        if RECOMMEND["data"]:
+            return {"data": RECOMMEND["data"], "stale": True, "error": err}
+        return {"error": err or "读不到片单"}
+
+
+def job_progress(vid: str) -> dict | None:
+    job = get_job(vid, start=False) if vid else None
+    if not job:
+        return None
+    return {"state": job.state, "done": job.finished, "total": job.progress_total() if job.state == "running" else job.total}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -1146,6 +1270,22 @@ class Handler(SimpleHTTPRequestHandler):
                     job.cond.wait(timeout=8)
                 events, nxt = job.events[since:], len(job.events)
             return self.send_json({"events": events, "next": nxt})
+        if u.path == "/api/local/list":
+            if not self.ext_ok():
+                return
+            return self.send_json({"videos": local_videos()})
+        if u.path == "/api/recommend":
+            if not self.ext_ok():
+                return
+            return self.send_json(recommend_list(force=bool(parse_qs(u.query).get("refresh"))))
+        if u.path == "/api/local/library":
+            if not self.ext_ok():
+                return
+            return self.send_json({"dir": str(M.downloads_dir()), "videos": library_videos()})
+        if re.fullmatch(r"/thumb/local_[0-9a-f]{16}\.jpg", u.path):
+            return self.serve_thumb(u.path[len("/thumb/"):-4])
+        if u.path.startswith("/media/"):
+            return self.serve_media(u.path[len("/media/"):])
         return self.serve_static(u.path)
 
     def note_extension(self):
@@ -1173,7 +1313,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         if path not in ("/api/ext/open", "/api/settings", "/api/settings/test", "/api/profile", "/api/mark", "/api/watch", "/api/explain",
-                        "/api/open-folder", "/api/quit"):
+                        "/api/open-folder", "/api/quit", "/api/local/pick", "/api/local/open", "/api/local/play",
+                        "/api/local/reveal", "/api/local/annotate", "/api/local/delete",
+                        "/api/download", "/api/download/cancel", "/api/open-page"):
             return self.send_json({"error": "not found"}, 404)
         if not self.ext_ok():
             return
@@ -1189,7 +1331,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self.explain(body)
         if path == "/api/open-folder":
             folder = {"data": HOME / "data", "logs": applog.LOG_FILE.parent if applog.LOG_FILE else HOME,
-                      "extension": extension_dir()}.get(str(body.get("what")))
+                      "extension": extension_dir(), "downloads": M.downloads_dir()}.get(str(body.get("what")))
+            if body.get("what") == "downloads":
+                folder.mkdir(parents=True, exist_ok=True)
             if not folder or not folder.exists():
                 return self.send_json({"error": "文件夹不存在"}, 404)
             try:
@@ -1214,6 +1358,16 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"error": err}, 400)
             pl = PROFILE.payload()
             return self.send_json({"ok": True, "rev": pl["rev"], "irt": pl["irt"], "calib": pl["calib"], "temp_unknown": pl["temp_unknown"]})
+        if path == "/api/open-page":
+            # a recommended Bilibili video in the viewer's own browser (the extension adds the subtitles there)
+            url = str(body.get("url", ""))
+            if not BILI_PAGE_RE.fullmatch(url):
+                return self.send_json({"error": "只能打开 B 站视频页面"}, 400)
+            import webbrowser
+            webbrowser.open(url)
+            return self.send_json({"ok": True})
+        if path.startswith("/api/local/") or path.startswith("/api/download"):
+            return self.local_api(path, body)
         if path == "/api/settings":
             return self.save_settings(body)
         if path == "/api/settings/test":
@@ -1329,6 +1483,191 @@ class Handler(SimpleHTTPRequestHandler):
                "source": "auto" if body.get("source") == "auto" else "manual", "cues": cues}
         get_job(vid, start=True, sub=sub, save_dir=EXT_DATA)
         return self.send_json({"id": vid, "cached": False})
+
+    # ---------------------------------------------- local videos + downloads ---
+
+    def open_player(self, vid: str):
+        """Show a local video in the browser (the program's window keeps the control panel)."""
+        import webbrowser
+        webbrowser.open(f"http://127.0.0.1:{self.server.server_address[1]}/player.html?v={vid}")
+
+    def local_api(self, path: str, body: dict):
+        if path == "/api/local/pick":
+            if not M.DIALOG_LOCK.acquire(blocking=False):
+                return self.send_json({"error": "选择文件的窗口已经开着了（可能在其他窗口后面）"})
+            try:
+                start_dir = M.last_dir() or (str(M.downloads_dir()) if M.downloads_dir().is_dir() else None)
+                picked = M.pick_file(start_dir)
+            except Exception as e:
+                return self.send_json({"error": f"打不开选择文件的窗口：{short_err(e)}"}, 500)
+            finally:
+                M.DIALOG_LOCK.release()
+            if not picked:
+                return self.send_json({"cancelled": True})
+            if Path(picked).suffix.lower() in (".srt", ".vtt", ".ass", ".txt"):
+                return self.send_json({"error": "请选择视频文件；字幕文件和视频放在同一个文件夹、名字相同就会自动使用"})
+            entry = M.register(picked)
+            print(f"[{entry['id']}] local video: {picked}")
+            if body.get("play"):
+                self.open_player(entry["id"])
+            return self.send_json({"id": entry["id"], "title": entry["title"]})
+        if path == "/api/local/play":
+            entry = M.get(str(body.get("id", "")))
+            if not entry:
+                return self.send_json({"error": "找不到这个视频文件，可能被移动或删除了"}, 404)
+            self.open_player(entry["id"])
+            return self.send_json({"ok": True})
+        if path == "/api/local/reveal":
+            entry = M.get(str(body.get("id", "")))
+            if not entry:
+                return self.send_json({"error": "找不到这个视频文件，可能被移动或删除了"}, 404)
+            import subprocess
+            subprocess.Popen(["explorer", f"/select,{entry['path']}"])
+            return self.send_json({"ok": True})
+        if path == "/api/local/open":
+            return self.local_open(body)
+        if path == "/api/local/annotate":
+            entry = M.get(str(body.get("id", "")))
+            if not entry:
+                return self.send_json({"error": "找不到这个视频文件，可能被移动或删除了"}, 404)
+            if not P.has_key():
+                return self.send_json({"error": key_missing_msg()}, 400)
+            note = annotate_download(entry)
+            return self.send_json({"error": note} if note.startswith("没能") else {"ok": True, "note": note})
+        if path == "/api/local/delete":
+            entry = M.get(str(body.get("id", "")))
+            if not entry:
+                return self.send_json({"error": "找不到这个视频文件，可能已经删除了"}, 404)
+            with JOBS_LOCK:                  # stop making its glosses: the file is going away
+                job = JOBS.pop(entry["id"], None)
+                if job:
+                    job.aborted = True
+            err = M.recycle(entry)
+            if err:
+                return self.send_json({"error": err})
+            print(f"[{entry['id']}] moved to the Recycle Bin: {entry['path']}")
+            return self.send_json({"ok": True})
+        if path == "/api/download":
+            url = M.normalize_url(str(body.get("url", "")))
+            if not url:
+                return self.send_json({"error": "没认出 B 站或 YouTube 视频链接，请粘贴完整的视频地址"}, 400)
+            print(f"  download requested: {url}")
+            if body.get("annotate") and not P.has_key():
+                return self.send_json({"error": key_missing_msg()}, 400)
+            title = re.sub(r"\s+", " ", str(body.get("title") or "")).strip()[:120] or None
+            task = M.start_download(url, fetch_subs=lambda yid: fetch_subtitles(yid)["cues"],
+                                    after=annotate_download if body.get("annotate") else None,
+                                    title=title, extra={"hardsub": True} if body.get("hardsub") else None)
+            return self.send_json({k: v for k, v in task.items() if k != "cancel"})
+        if path == "/api/download/cancel":
+            return self.send_json({"ok": M.cancel_download(str(body.get("id", "")))})
+        return self.send_json({"error": "not found"}, 404)
+
+    def local_open(self, body: dict):
+        """A local video for the player: the saved result, or start making its subtitles
+        (from a subtitle file next to it, else speech recognition of the file)."""
+        entry = M.get(str(body.get("id", "")))
+        if not entry:
+            return self.send_json({"error": "找不到这个视频文件（可能被移动、改名或删除了），请重新选择"}, 404)
+        vid, path = entry["id"], entry["path"]
+        info = M.probe(path)
+        video = {"id": vid, "title": entry["title"], "duration": round(info["duration"], 2), "local": True,
+                 "src": f"/media/{vid}", "playable": info["playable"], "vcodec": info["vcodec"], "hardsub": bool(entry.get("hardsub"))}
+        saved = LOCAL_DATA / f"{vid}.json"
+        if body.get("force"):
+            # make the glosses again: the subtitle / speech-recognition text is reused (not recognised twice)
+            if not P.has_key():
+                return self.send_json({"id": vid, "error": key_missing_msg(), "video": video})
+            reuse = None
+            try:
+                old = json.loads(saved.read_text(encoding="utf-8")) if saved.exists() else None
+                cues = [{"s": c["s"], "e": c["e"], "text": c["text"]} for c in (old or {}).get("cues", []) if c.get("text")]
+                if cues:
+                    reuse = {"title": entry["title"], "duration": info["duration"], "source": old.get("source") or "manual", "cues": cues}
+            except (OSError, ValueError):
+                pass
+            with JOBS_LOCK:
+                old_job = JOBS.pop(vid, None)
+                if old_job:
+                    old_job.aborted = True
+            saved.unlink(missing_ok=True)
+            if reuse:
+                print(f"[{vid}] regenerating annotations ({len(reuse['cues'])} lines)")
+                get_job(vid, start=True, sub=reuse, save_dir=LOCAL_DATA)
+                return self.send_json({"id": vid, "cached": False, "video": video})
+        if saved.exists():
+            try:
+                data = json.loads(saved.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                data = None
+            if data:
+                for i in tag_only_lines(data) + refusal_lines(data):
+                    data["cues"][i].update(text="", notes=[], zh="")
+                data["cues"] = [c for c in data["cues"] if c.get("text")]
+                data["video"] = {**data.get("video", {}), **video}
+                return self.send_json({"id": vid, "cached": True, "data": data, "video": video})
+        job = get_job(vid, start=False)
+        if job and job.state == "running":
+            return self.send_json({"id": vid, "cached": False, "running": True, "asr": bool(job.asr_url), "video": video})
+        return self.send_json({"id": vid, "cached": False, **start_local_job(entry, info), "video": video})
+
+    def serve_thumb(self, vid: str):
+        entry = M.get(vid)
+        f = M.thumbnail(entry, LOCAL_DATA / "thumbs") if entry else None
+        if not f:
+            return self.send_error(404)
+        body = f.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "private, max-age=86400")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def serve_media(self, vid: str):
+        """A local video file, with range requests (the player seeks by asking for byte ranges)."""
+        entry = M.get(vid)
+        if not entry:
+            return self.send_error(404)
+        path = entry["path"]
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            return self.send_error(404)
+        start, end = 0, size - 1
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", (self.headers.get("Range") or "").strip())
+        if m and (m[1] or m[2]):
+            if m[1]:
+                start = int(m[1])
+                end = min(int(m[2]), size - 1) if m[2] else size - 1
+            else:
+                start = max(0, size - int(m[2]))
+            if start > end or start >= size:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        else:
+            self.send_response(200)
+        self.send_header("Content-Type", M.media_type(path))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.end_headers()
+        try:
+            with open(path, "rb") as f:
+                f.seek(start)
+                left = end - start + 1
+                while left > 0:
+                    data = f.read(min(1 << 20, left))
+                    if not data:
+                        break
+                    self.wfile.write(data)
+                    left -= len(data)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            return                      # the player cancels ranges it no longer needs: normal
 
     def youtube_subs(self, vid: str):
         """English subtitles of a YouTube video for the extension, without generating glosses."""
@@ -1464,7 +1803,8 @@ def main():
     HOME.mkdir(parents=True, exist_ok=True)
     A.load_dotenv(CONFIG)
     A.CACHE_DIR = HOME / ".cache"
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    M.init(LOCAL_DATA)
+    ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8765)))
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--open", action="store_true", help="open the player in the browser once the server is up")
