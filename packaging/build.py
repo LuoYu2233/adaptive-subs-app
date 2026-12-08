@@ -65,6 +65,10 @@ GUIDE = """Adaptive Subs（测试版）使用说明
 5. 插件图标里还能调词汇量、注释多少、中英对照、字幕位置、遮挡板；「程序设置」可以换模型或 key。
 6. 画面里本来印着字幕的视频：可以用遮挡板盖住原字幕，可以拖动、拖边缘调大小，按 UP 主 / 频道记住。
    默认不显示，看视频时按 P 打开 / 关闭。
+7. 程序窗口里还可以：
+   - 「打开本地视频」：电脑上的英语视频文件也能带自适应字幕播放（旁边有同名英文字幕就直接用，没有就语音识别）。
+   - 粘贴 B 站或 YouTube 视频链接点「下载」，可以顺便提前生成字幕和注释；下好的视频在「我下载的视频」里。
+   - 「推荐片源」：B 站上的英语剧集、电影和 TED 演讲，点封面选集，在线看或下载。
 
 三、费用
   - 官方服务：按 token 包购买，300 万 token 约可看 3 小时视频（按实测平均用量估算），首次使用后 90 天有效。
@@ -147,7 +151,7 @@ def main():
     print(f"  done: {ext_zip}  ({ext_zip.stat().st_size / 1e3:.1f} KB)")
 
     # Standard per-user Windows installer via Inno Setup 6 (no admin UAC prompt)
-    version = json.loads((ROOT / "extension" / "manifest.json").read_text(encoding="utf-8")).get("version", "0.4.0")
+    version = json.loads((ROOT / "extension" / "manifest.json").read_text(encoding="utf-8")).get("version", "0.5.0")
     iscc_candidates = [
         shutil.which("ISCC"),
         os.path.expandvars(r"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"),
