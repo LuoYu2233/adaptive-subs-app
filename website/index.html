@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://minigwen.online/assets/hero-prism.jpg">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
 <link rel="preload" as="image" href="assets/hero-prism.webp" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="assets/site-v10.css">
+<link rel="stylesheet" href="assets/site-v11.css">
 <script src="config.js?v=2"></script>
 </head>
 <body>
@@ -40,6 +40,7 @@
     <nav class="nav-links" aria-label="主导航">
       <a href="#overview">产品介绍</a>
       <a href="#story">工作原理</a>
+      <a href="#desktop">桌面程序</a>
       <a href="#metrics">核心指标</a>
       <a class="nav-buy-link" href="#pricing">官方服务</a>
       <a href="guide.html">使用教程</a>
@@ -64,6 +65,7 @@
 <nav class="mobile-drawer" id="mobileNav" aria-label="移动端导航" hidden>
   <a href="#overview">产品介绍</a>
   <a href="#story">工作原理 · 四幕演进</a>
+  <a href="#desktop">桌面程序 · 本地视频与下载</a>
   <a href="#metrics">核心指标</a>
   <a class="drawer-buy" href="#pricing">官方服务 · 购买 token</a>
   <a href="guide.html">安装与使用教程</a>
@@ -353,7 +355,72 @@
     </div>
   </section>
 
-  <!-- 03 / METRICS (Ad Astra Rolling Serif Counters + Slow Orbit + Selective-Color Projector Photo) -->
+  <!-- 03 / DESKTOP APP: local video, download, library, discover -->
+  <section class="band" id="desktop">
+    <div class="wrap">
+      <div class="band-rule">
+        <div class="grid-12 desk-head-row js-reveal">
+          <div class="col-3">
+            <div class="eyebrow"><span class="diamond"></span><span>03 — DESKTOP APP</span></div>
+          </div>
+          <div class="col-9">
+            <h2 class="editorial-h2">不在网页上的视频，<em>也配好字幕</em></h2>
+            <p class="editorial-sub">桌面程序自带播放器：电脑里的视频、从 B 站和 YouTube 下载的视频，都按你的词汇量配注释；还整理了一份英语片单，挑一部就能开看。</p>
+          </div>
+        </div>
+
+        <div class="desk-grid">
+          <figure class="desk-plate js-reveal">
+            <div class="desk-shot">
+              <img src="assets/app-media-v1.webp" width="1200" height="759" alt="控制台的「本地视频 · 下载视频」面板：打开本地视频按钮、粘贴链接的下载框和最近下载列表" loading="lazy" decoding="async">
+            </div>
+            <figcaption>
+              <span class="pillar-num">01 / LOCAL VIDEO</span>
+              <h3>电脑里的视频，直接打开看</h3>
+              <p>在控制台点「打开本地视频」，选一个 MP4、MKV 等视频文件就能播放。视频旁边有同名英文字幕（.srt / .vtt）就直接用，没有就在本机做语音识别，再配上注释。</p>
+            </figcaption>
+          </figure>
+
+          <figure class="desk-plate js-reveal">
+            <div class="desk-shot">
+              <img src="assets/app-dialog-v1.webp" width="1200" height="750" alt="下载确认弹窗：可以选择只下载，或下载完马上生成字幕和注释" loading="lazy" decoding="async">
+            </div>
+            <figcaption>
+              <span class="pillar-num">02 / DOWNLOAD</span>
+              <h3>粘贴链接，就能下载</h3>
+              <p>复制 B 站或 YouTube 视频页面的链接，粘贴到控制台的下载框里点「下载」；B 站的分享文字和 BV 号也能直接粘贴。可以选下载完马上生成字幕和注释，打开就能看，不用边看边等。</p>
+            </figcaption>
+          </figure>
+
+          <figure class="desk-plate js-reveal">
+            <div class="desk-shot">
+              <img src="assets/app-library-v1.webp" width="1200" height="750" alt="「我下载的视频」页面：每个视频带封面、时长、大小和字幕是否已生成" loading="lazy" decoding="async">
+            </div>
+            <figcaption>
+              <span class="pillar-num">03 / LIBRARY</span>
+              <h3>下载的视频，都在一页里</h3>
+              <p>「我下载的视频」把下载过的视频集中在一起：封面、时长、字幕和注释是否已经生成一目了然，点「带字幕播放」就开始看，也可以提前把字幕生成好。</p>
+            </figcaption>
+          </figure>
+
+          <figure class="desk-plate js-reveal">
+            <div class="desk-shot">
+              <img src="assets/app-discover-v1.webp" width="1200" height="747" alt="「推荐片源」页面：精选大图和带封面的 TED 演讲横排" loading="lazy" decoding="async">
+            </div>
+            <figcaption>
+              <span class="pillar-num">04 / DISCOVER <span class="desk-new">V0.5 NEW</span></span>
+              <h3>推荐片源：挑一部，马上开看</h3>
+              <p>整理好的 B 站英语剧集、电影和 TED 演讲，带封面和选集。可以在 B 站上看（浏览器插件自动配字幕），也可以下载到电脑；遇到画面里自带中文字幕的片子会提前提示，播放时自动打开遮挡板。</p>
+            </figcaption>
+          </figure>
+        </div>
+
+        <p class="desk-foot js-reveal">怎么用？看 <a href="guide.html#local">使用教程 · 本地视频、下载和推荐片源</a>。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 / METRICS (Ad Astra Rolling Serif Counters + Slow Orbit + Selective-Color Projector Photo) -->
   <section class="band momentum-band" id="metrics">
     <svg class="orbit-svg" viewBox="0 0 800 800" fill="none" aria-hidden="true">
       <circle cx="400" cy="400" r="190" stroke="rgba(242,242,239,0.22)" stroke-width="0.6" stroke-dasharray="1 8"/>
@@ -365,7 +432,7 @@
       <div class="band-rule">
         <div class="grid-12">
           <div class="col-3 js-reveal">
-            <div class="eyebrow"><span class="diamond"></span><span>03 — BY THE NUMBERS</span></div>
+            <div class="eyebrow"><span class="diamond"></span><span>04 — BY THE NUMBERS</span></div>
           </div>
 
           <div class="col-5 js-reveal">
@@ -419,7 +486,7 @@
       <div class="band-rule">
         <div class="grid-12" style="margin-bottom:40px">
           <div class="col-3 js-reveal">
-            <div class="eyebrow"><span class="diamond gold"></span><span>04 — OFFICIAL SERVICE</span></div>
+            <div class="eyebrow"><span class="diamond gold"></span><span>05 — OFFICIAL SERVICE</span></div>
           </div>
           <div class="col-9 js-reveal">
             <h2 class="editorial-h2">不想申请 API Key？<em>买一个激活码就能用</em></h2>
@@ -478,7 +545,7 @@
       <div class="band-rule">
         <div class="grid-12" style="margin-bottom:44px">
           <div class="col-3 js-reveal">
-            <div class="eyebrow"><span class="diamond"></span><span>05 — DOWNLOAD</span></div>
+            <div class="eyebrow"><span class="diamond"></span><span>06 — DOWNLOAD</span></div>
           </div>
           <div class="col-9 js-reveal">
             <h2 class="editorial-h2">下载桌面程序与<em>浏览器插件</em></h2>
@@ -559,7 +626,7 @@
       <div class="band-rule">
         <div class="grid-12">
           <div class="col-4 js-reveal">
-            <div class="eyebrow" style="margin-bottom:16px"><span class="diamond"></span><span>06 — FAQ</span></div>
+            <div class="eyebrow" style="margin-bottom:16px"><span class="diamond"></span><span>07 — FAQ</span></div>
             <h2 class="editorial-h2">常见问题</h2>
           </div>
 
@@ -584,6 +651,18 @@
               <details class="faq-item">
                 <summary>B 站视频没有英文字幕怎么办？</summary>
                 <p>打开英语视频后，播放器左上角会出现字幕操作按钮，点击即可在本机离线转写英文字幕并同步生成生词注释（普通笔记本 CPU 约 2.7× 实时速度，零费用）。如果遇到口音很重或专业术语密集的视频，也可以在程序设置里切换为云端小米 MiMo 识别（10 分钟约 ¥0.08）。</p>
+              </details>
+              <details class="faq-item">
+                <summary>能下载 B 站或 YouTube 的视频吗？</summary>
+                <p>可以。在桌面程序的控制台里，把视频页面的链接粘贴到「本地视频 · 下载视频」的下载框，点「下载」即可；B 站的分享文字和 BV 号也能直接粘贴。下载时可以选择顺便生成字幕和注释，下载好的视频都在「我下载的视频」里，点开就能带字幕看。请只下载你有权观看的内容，仅供个人学习使用。</p>
+              </details>
+              <details class="faq-item">
+                <summary>电脑里已经有的视频（比如 MP4、MKV）能用吗？</summary>
+                <p>能。在控制台点「打开本地视频」选择文件，就会在程序自带的播放器里播放。视频旁边如果有同名的英文字幕文件（.srt / .vtt）会直接使用；没有的话会在本机离线语音识别出英文字幕，再按你的词汇量配注释。</p>
+              </details>
+              <details class="faq-item">
+                <summary>「推荐片源」里的视频是哪来的？</summary>
+                <p>是我们从 B 站上整理的公开英语剧集、电影和 TED 演讲合集，视频本身都在 B 站，由各自的上传者发布，详情页会注明来源。片单会不定期更新，程序启动后自动获取最新版本。部分视频画面里自带中文字幕，我们会标出来，播放下载版时自动打开遮挡板。</p>
               </details>
               <details class="faq-item">
                 <summary>不会申请 API Key 怎么办？</summary>
