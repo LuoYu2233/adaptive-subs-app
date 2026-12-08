@@ -1,15 +1,15 @@
 {
-  "version": "0.4.0",
-  "date": "2026-12-05",
-  "setup_url": "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.4.0/AdaptiveSubs-Setup.exe",
-  "zip_url": "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.4.0/AdaptiveSubs-Windows.zip",
+  "version": "0.5.0",
+  "date": "2026-12-08",
+  "setup_url": "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.5.0/AdaptiveSubs-Setup.exe",
+  "zip_url": "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.5.0/AdaptiveSubs-Windows.zip",
   "extension_url": "https://minigwen.online/downloads/AdaptiveSubs-Extension.zip",
-  "notes_url": "https://github.com/LuoYu2233/adaptive-subs-app/releases/tag/v0.4.0",
+  "notes_url": "https://github.com/LuoYu2233/adaptive-subs-app/releases/tag/v0.5.0",
   "highlights": [
-    "内置 int8 预量化 faster-distil-whisper-small.en，支持全本地免费离线语音识别与云端小米 MiMo 共存",
-    "全新 40,462 词中国学习者认知词表 + 25,344 条词形映射",
-    "3PL 自适应测词 + 看视频自动在线校准",
-    "精简 / 详细双档密度 + 智能断行 1-2 行紧凑字幕",
-    "新增免管理员权限 Windows 标准安装向导"
+    "官方服务：买 token 包填激活码即可用，不用自己申请 API Key",
+    "本地视频：电脑上的英语视频文件也能带自适应字幕播放",
+    "粘贴 B 站 / YouTube 链接下载视频，可顺便提前生成字幕和注释",
+    "「我下载的视频」封面库：播放、生成注释、删除到回收站",
+    "「推荐片源」：B 站英语剧集、电影和 TED，点封面选集在线看或下载"
   ]
 }
