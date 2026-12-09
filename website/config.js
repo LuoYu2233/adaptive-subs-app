@@ -26,7 +26,10 @@ window.ASUBS_CONFIG = {
     mirrorLabel: "国内网盘备用下载",
   },
 
-  repoUrl: "https://github.com/LuoYu2233/adaptive-subs-app",
+  // 首页「已有 N 位用户」：中转服务器上的下载计数（只记下载类型和次数），留空则不显示
+  statsApi: "https://api.minigwen.online/stats",
+
+  repoUrl:"https://github.com/LuoYu2233/adaptive-subs-app",
   releasesUrl: "https://github.com/LuoYu2233/adaptive-subs-app/releases",
   issuesUrl: "https://github.com/LuoYu2233/adaptive-subs-app/issues",
 

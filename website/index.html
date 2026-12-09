@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://minigwen.online/assets/hero-prism.jpg">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
 <link rel="preload" as="image" href="assets/hero-prism.webp" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="assets/site-v13.css">
+<link rel="stylesheet" href="assets/site-v14.css">
 <script src="config.js?v=2"></script>
 </head>
 <body>
@@ -128,6 +128,10 @@
             <span>不想申请 API Key？¥4.9 起买激活码，付款后自动发货</span>
             <span aria-hidden="true">→</span>
           </a>
+          <div class="user-count js-user-count" hidden>
+            <span class="live-dot" aria-hidden="true"></span>
+            <span>已有 <strong class="js-user-num">—</strong> 位用户</span>
+          </div>
         </div>
       </div>
     </div>
@@ -624,6 +628,10 @@
           <div class="col-9 js-reveal">
             <h2 class="editorial-h2">下载桌面程序与<em>浏览器插件</em></h2>
             <p class="editorial-sub">桌面程序在本机安全存放密钥并运行词表与离线识别，浏览器扩展负责把字幕叠加到 B 站和 YouTube 播放器上，两者配合使用。</p>
+            <div class="user-count js-user-count" hidden>
+              <span class="live-dot" aria-hidden="true"></span>
+              <span>已有 <strong class="js-user-num">—</strong> 位用户</span>
+            </div>
           </div>
         </div>
 
@@ -969,6 +977,61 @@
       copyBtn.classList.remove("copied");
     }, 4000);
   });
+
+  // Live user count: the relay counts desktop downloads (only the kind, no visitor data)
+  const STATS = C.statsApi || "";
+  const countEls = document.querySelectorAll(".js-user-count");
+  let shownUsers = 0;
+  let countAnim = 0;
+  function renderUsers(n, bump) {
+    const from = shownUsers;
+    shownUsers = n;
+    countEls.forEach((el) => { el.hidden = false; el.classList.toggle("bump", !!bump); });
+    cancelAnimationFrame(countAnim);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const start = performance.now();
+    const dur = from && !reduce ? 900 : 0;
+    const step = (t) => {
+      const k = dur ? Math.min(1, (t - start) / dur) : 1;
+      const v = Math.round(from + (n - from) * (1 - Math.pow(1 - k, 3)));
+      document.querySelectorAll(".js-user-num").forEach((el) => { el.textContent = v.toLocaleString("zh-CN"); });
+      if (k < 1) countAnim = requestAnimationFrame(step);
+      else if (bump) setTimeout(() => countEls.forEach((el) => el.classList.remove("bump")), 1200);
+    };
+    countAnim = requestAnimationFrame(step);
+  }
+  async function refreshUsers() {
+    if (!STATS || document.hidden) return;
+    try {
+      const r = await fetch(`${STATS}/users`, { cache: "no-store" });
+      if (!r.ok) return;
+      const n = Number((await r.json()).users);
+      if (Number.isFinite(n) && n > 0 && n !== shownUsers) renderUsers(Math.max(n, shownUsers), shownUsers > 0);
+    } catch (e) { /* offline or blocked: keep the last number, or stay hidden */ }
+  }
+  if (STATS) {
+    refreshUsers();
+    setInterval(refreshUsers, 30000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshUsers(); });
+  }
+
+  // Count a desktop download once per browser per kind per day
+  const dlKinds = new Map([[D.setupExe, "win"], [D.portableZip, "win-zip"], [D.macDmg, "mac"]].filter(([u]) => u));
+  function countDownload(e) {
+    const a = e.target.closest && e.target.closest("a[href]");
+    const kind = a && dlKinds.get(a.href);
+    if (!kind || !STATS || (e.type === "auxclick" && e.button !== 1)) return;
+    const key = `asubs-dl-${kind}`;
+    try {
+      if (Date.now() - Number(localStorage.getItem(key) || 0) < 86400000) return;
+      localStorage.setItem(key, String(Date.now()));
+    } catch (err) { /* storage blocked: still count */ }
+    const url = `${STATS}/download?kind=${kind}`;
+    if (!(navigator.sendBeacon && navigator.sendBeacon(url))) fetch(url, { method: "POST", mode: "no-cors", keepalive: true }).catch(() => {});
+    if (shownUsers) renderUsers(shownUsers + 1, true);
+  }
+  document.addEventListener("click", countDownload);
+  document.addEventListener("auxclick", countDownload);
 
   // 3. Mobile navigation drawer
   const toggle = $("#menuToggle");

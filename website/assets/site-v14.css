@@ -1839,3 +1839,43 @@ button.dl-btn { width: 100%; text-align: left; font: inherit; }
 .dl-info { min-width: 0; }
 .cmd-line { min-width: 0; box-sizing: border-box; }
 .doc-body ol > li, .doc-body ul > li { min-width: 0; }
+
+/* ---------------- v14: live user count ---------------- */
+.user-count {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.user-count[hidden] { display: none; }
+.user-count strong {
+  font-family: var(--mono);
+  font-size: 1.18em;
+  font-weight: 600;
+  color: var(--ink-pure);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.live-dot {
+  position: relative;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1px solid #4ade80;
+  opacity: 0;
+  animation: livePulse 2.4s ease-out infinite;
+}
+@keyframes livePulse { 0% { transform: scale(0.5); opacity: 0.8; } 100% { transform: scale(1.6); opacity: 0; } }
+.user-count.bump strong { color: #4ade80; transition: color 0.2s; }
+.dl-users { margin: 0 0 28px; }
+@media (prefers-reduced-motion: reduce) { .live-dot::after { animation: none; } }

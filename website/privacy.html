@@ -7,7 +7,7 @@
 <meta name="description" content="Adaptive Subs 桌面程序与浏览器扩展隐私政策：纯本地运行，不收集、不上传任何个人隐私数据。">
 <link rel="canonical" href="https://minigwen.online/privacy">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
-<link rel="stylesheet" href="assets/site-v13.css">
+<link rel="stylesheet" href="assets/site-v14.css">
 <script src="config.js?v=2"></script>
 </head>
 <body>
@@ -67,6 +67,7 @@
 
       <h2>1. 我们收集哪些数据？</h2>
       <p><strong>我们不收集任何可识别你个人身份的数据。</strong>本扩展与桌面程序不含广告代码、不含第三方统计 SDK，不会上传你的浏览记录，也不会读取或保存你的 B 站或 YouTube 登录凭证（Cookie / Token）。</p>
+      <p><strong>官网下载计数：</strong>你在官网点桌面程序的下载按钮，或用 Mac 一行命令装完程序时，会向 <code>api.minigwen.online</code> 发送一次计数请求，只告诉服务器下载的是哪一种安装包（Windows 安装包 / 便携版 / Mac 版）。服务器只累加每种安装包的总次数，用来在首页显示用户数，不记录你的 IP、浏览器信息或任何个人数据。桌面程序和浏览器扩展本身从不发送这类统计。</p>
 
       <h2>2. 数据保存在哪里？</h2>
       <ul>
@@ -114,6 +115,7 @@
         <li><strong>Local Storage (<code>storage</code>):</strong> Stores display preferences and per-channel subtitle cover-board geometry locally in <code>chrome.storage.local</code>; never transmitted externally.</li>
         <li><strong>BYOK AI Requests:</strong> With the user's own API key, all LLM annotation requests (DeepSeek, Xiaomi MiMo, or OpenAI) go directly from the user's local desktop app to that provider.</li>
         <li><strong>Optional Official Service:</strong> If the user chooses the paid official service and enters an activation code, the desktop app sends the English subtitle text to the developer-operated relay <code>api.minigwen.online</code>, which forwards it to DeepSeek and returns the annotations. The relay does not store subtitle or annotation content; it keeps only a hash of the activation code and per-request token counts for billing. The browser extension itself never contacts this server.</li>
+        <li><strong>Website Download Counter:</strong> Clicking a desktop download button on minigwen.online, or finishing the one-line Mac install, sends one request to <code>api.minigwen.online</code> naming only the package type. The server keeps a running total per type to show the user count on the home page; it stores no IP address, browser details or other personal data. The desktop app and the extension never send such statistics.</li>
       </ul>
     </article>
   </div>

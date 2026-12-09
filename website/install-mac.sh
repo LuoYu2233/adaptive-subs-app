@@ -94,6 +94,11 @@ mv "${TMP_DIR}/AdaptiveSubs.app" "$TARGET_APP"
 xattr -dr com.apple.quarantine "$TARGET_APP" >/dev/null 2>&1 || true
 
 ok "安装完成：${TARGET_APP}"
+
+# 官网「已有 N 位用户」计数：只发送一次「mac-cli」类型，不含任何个人信息；设置 ASUBS_NO_STATS=1 可跳过
+if [ -z "${ASUBS_NO_STATS:-}" ]; then
+  curl -fsS -m 3 -X POST "https://api.minigwen.online/stats/download?kind=mac-cli" >/dev/null 2>&1 || true
+fi
 echo ""
 echo "  浏览器插件位置：${TARGET_APP}/Contents/Resources/浏览器插件"
 echo "  （也可以在程序打开后点「浏览器插件 → 安装方法 → 打开插件文件夹」直达）"
