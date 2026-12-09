@@ -120,7 +120,7 @@
     }
   });
   const SERVER_MSG = {
-    noserver: "Adaptive Subs 程序没开：先运行它（AdaptiveSubs.exe 或 start.bat），再刷新本页" + (YOUTUBE ? "" : "（现在先显示纯英文字幕）"),
+    noserver: "Adaptive Subs 程序没开：先打开 Adaptive Subs 程序，再刷新本页" + (YOUTUBE ? "" : "（现在先显示纯英文字幕）"),
     oldserver: "Adaptive Subs 程序是旧版本：关掉它的窗口重新打开，再刷新本页",
     ext: "插件刚被重新加载：请刷新本页",
   };

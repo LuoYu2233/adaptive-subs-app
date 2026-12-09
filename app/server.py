@@ -40,18 +40,18 @@ import asr as ASR
 import local_asr as LOCAL_ASR
 import media as M
 import learn as LN
+import platform_utils as PU
 import profile_store as PS
 import providers as P
 
 # Running from the source folder: everything lives here. As a packaged program (PyInstaller):
-# the page files are inside the bundle (read-only) and settings / results go to %LOCALAPPDATA%.
+# the page files are inside the bundle (read-only) and settings / results go to the OS app-data folder.
 FROZEN = bool(getattr(sys, "frozen", False))
 BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))        # app/ in the source tree; the bundle when packaged
 WEB = BUNDLE / "web"                                                  # pages + assets
 BUNDLE_DATA = BUNDLE / "data"                                         # read-only data shipped with the program
-# settings, results, cache: %LOCALAPPDATA%\AdaptiveSubs when packaged; the repository root when run from source
-HOME = Path(os.environ["ASUBS_HOME"]) if os.environ.get("ASUBS_HOME") else (
-    (Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "AdaptiveSubs") if FROZEN else BUNDLE.parent)
+HOME = PU.app_home(Path(__file__))
+WINDOW = None                                                         # pywebview window when running in GUI mode
 DATA = HOME / "data"
 LOCAL_DATA = DATA / "local"                                            # local video files: registry + results
 CONFIG = HOME / ("config.env" if FROZEN else ".env")                  # API keys + chosen model
@@ -1001,14 +1001,8 @@ def key_hint(name: str) -> str:
 
 
 def extension_dir() -> Path:
-    """The browser extension folder: sibling of exe (Inno Setup) or parent (release zip), or source folder."""
-    if FROZEN:
-        exe_dir = Path(sys.executable).resolve().parent
-        for cand in (exe_dir / "浏览器插件", exe_dir.parent / "浏览器插件"):
-            if cand.exists():
-                return cand
-        return exe_dir.parent / "浏览器插件"
-    return Path(__file__).resolve().parent.parent / "extension"
+    """The browser extension folder (bundled in app resources/release folder, or source folder)."""
+    return PU.extension_dir(Path(__file__))
 
 
 def recent_videos(limit: int = 8) -> list:
@@ -1067,6 +1061,7 @@ def app_status(port: int) -> dict:
                       for d in M.list_downloads()],
         "downloads_dir": str(M.downloads_dir()), "library_count": M.library_count(), "learn": LEARN.summary(),
         "log": applog.tail(60), "home": str(HOME), "extension_dir": str(extension_dir()),
+        "platform": PU.platform_info(),
     }
 
 
@@ -1358,7 +1353,7 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/local/library":
             if not self.ext_ok():
                 return
-            return self.send_json({"dir": str(M.downloads_dir()), "videos": library_videos()})
+            return self.send_json({"dir": str(M.downloads_dir()), "videos": library_videos(), "platform": PU.platform_info()})
         if re.fullmatch(r"/thumb/local_[0-9a-f]{16}\.jpg", u.path):
             return self.serve_thumb(u.path[len("/thumb/"):-4])
         if u.path.startswith("/media/"):
@@ -1416,7 +1411,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not folder or not folder.exists():
                 return self.send_json({"error": "文件夹不存在"}, 404)
             try:
-                os.startfile(str(folder))          # Windows: open in File Explorer
+                PU.open_folder(folder)
             except Exception as e:
                 return self.send_json({"error": short_err(e)}, 500)
             return self.send_json({"ok": True})
@@ -1629,7 +1624,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"error": "选择文件的窗口已经开着了（可能在其他窗口后面）"})
             try:
                 start_dir = M.last_dir() or (str(M.downloads_dir()) if M.downloads_dir().is_dir() else None)
-                picked = M.pick_file(start_dir)
+                picked = M.pick_file(start_dir, window=WINDOW)
             except Exception as e:
                 return self.send_json({"error": f"打不开选择文件的窗口：{short_err(e)}"}, 500)
             finally:
@@ -1653,8 +1648,7 @@ class Handler(SimpleHTTPRequestHandler):
             entry = M.get(str(body.get("id", "")))
             if not entry:
                 return self.send_json({"error": "找不到这个视频文件，可能被移动或删除了"}, 404)
-            import subprocess
-            subprocess.Popen(["explorer", f"/select,{entry['path']}"])
+            PU.reveal_file(entry["path"])
             return self.send_json({"ok": True})
         if path == "/api/local/open":
             return self.local_open(body)
@@ -2009,17 +2003,29 @@ QUIT_TEXT = ("关闭窗口会停止 Adaptive Subs，B 站插件就不能生成�
 
 
 def run_window(url: str, httpd):
-    """The program's window: the control panel in a native window (Edge WebView2 via pywebview).
-    Closing it stops the program. Without WebView2, the panel opens in the browser instead."""
+    """The program's window: the control panel in a native window (Edge WebView2 on Windows, WKWebView on macOS).
+    Closing it stops the program. Without a webview backend, the panel opens in the browser instead."""
+    global WINDOW
     try:
         import webview
         webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True     # target=_blank links -> the browser
+        webview.settings["ALLOW_DOWNLOADS"] = True                    # allow CSV export from /learn inside WKWebView
         w, h = window_size()
-        webview.create_window("Adaptive Subs", url, width=w, height=h, min_size=(min(w, 760), min(h, 520)),
-                              confirm_close=True, background_color="#04060e")      # = the intro: no white flash on launch
-        webview.start(localization={"global.quitConfirmation": QUIT_TEXT, "global.ok": "退出", "global.cancel": "取消"},
-                      private_mode=False, storage_path=str(HOME / "webview"))
+        WINDOW = webview.create_window("Adaptive Subs", url, width=w, height=h, min_size=(min(w, 760), min(h, 520)),
+                                       confirm_close=True, background_color="#04060e")  # = the intro: no white flash on launch
+        loc = {
+            "global.quitConfirmation": QUIT_TEXT, "global.ok": "退出", "global.cancel": "取消",
+            "cocoa.menu.about": "关于", "cocoa.menu.services": "服务",
+            "cocoa.menu.view": "显示", "cocoa.menu.edit": "编辑",
+            "cocoa.menu.hide": "隐藏", "cocoa.menu.hideOthers": "隐藏其他",
+            "cocoa.menu.showAll": "全部显示", "cocoa.menu.quit": "退出",
+            "cocoa.menu.fullscreen": "进入全屏幕",
+            "cocoa.menu.cut": "剪切", "cocoa.menu.copy": "拷贝",
+            "cocoa.menu.paste": "粘贴", "cocoa.menu.selectAll": "全选",
+        }
+        webview.start(localization=loc, private_mode=False, storage_path=str(HOME / "webview"))
     except Exception as e:
+        WINDOW = None
         print(f"  could not open the window ({short_err(e)}); opening the control panel in the browser")
         import webbrowser
         webbrowser.open(url.replace("setup?app=1", "setup").replace("/app", "/app?browser=1"))
@@ -2031,31 +2037,19 @@ def run_window(url: str, httpd):
 
 
 def window_size() -> tuple[int, int]:
-    """1040 x 760, or smaller to fit the screen's work area (above the taskbar), in logical pixels."""
-    try:
-        import ctypes
-        from ctypes import wintypes
-        r = wintypes.RECT()
-        ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(r), 0)     # SPI_GETWORKAREA
-        scale = max(1.0, ctypes.windll.user32.GetDpiForSystem() / 96)
-        return int(min(1040, (r.right - r.left) / scale - 40)), int(min(760, (r.bottom - r.top) / scale - 40))
-    except Exception:
-        return 1040, 720
+    """1040 x 760, or smaller to fit the screen's visible work area, in logical pixels."""
+    return PU.window_size()
 
 
 def dark_mode() -> bool:
-    try:
-        import winreg
-        k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
-        return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0
-    except Exception:
-        return False
+    return PU.dark_mode()
 
 
 def is_live_server(host: str, port: int) -> bool:
     import urllib.request
     try:
-        with urllib.request.urlopen(f"http://{host}:{port}/api/health", timeout=1.5) as r:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(f"http://{host}:{port}/api/health", timeout=1.5) as r:
             return bool(json.loads(r.read().decode("utf-8")).get("ok"))
     except Exception:
         return False

@@ -741,7 +741,8 @@
     if (f) {
       const r = await fetch("/api/open-folder", { method: "POST", headers: H, body: JSON.stringify({ what: f.dataset.folder }) })
         .then((x) => x.json()).catch(() => ({ error: "连不上程序" }));
-      toast(r.error ? `打不开：${r.error}` : "已在文件资源管理器中打开");
+      const fm = (lastStatus && lastStatus.platform && lastStatus.platform.file_manager) || "文件资源管理器";
+      toast(r.error ? `打不开：${r.error}` : `已在${fm}中打开`);
     }
     const post = (url, body) => fetch(url, { method: "POST", headers: H, body: JSON.stringify(body) })
       .then((x) => x.json()).catch(() => ({ error: "连不上程序" }));

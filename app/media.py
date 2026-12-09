@@ -23,6 +23,8 @@ import traceback
 import uuid
 from pathlib import Path
 
+import platform_utils as PU
+
 VIDEO_EXTS = (".mp4", ".m4v", ".mkv", ".webm", ".mov", ".avi", ".flv", ".ts", ".wmv", ".mpg", ".mpeg", ".3gp")
 # what Chrome / Edge can usually play; the rest is offered anyway (the page explains if it fails)
 PLAYABLE_CODECS = {"h264", "vp8", "vp9", "av1", "hevc"}
@@ -134,48 +136,9 @@ def media_type(path: str) -> str:
 DIALOG_LOCK = threading.Lock()
 
 
-def pick_file(initial_dir: str | None = None) -> str | None:
-    """Windows' own Open dialog (comdlg32 via ctypes: no extra packages). Blocks until the viewer picks
-    a file (-> its path) or cancels (-> None). Shown in front of the window the viewer clicked in."""
-    import ctypes
-    from ctypes import wintypes
-
-    class OPENFILENAMEW(ctypes.Structure):
-        _fields_ = [("lStructSize", wintypes.DWORD), ("hwndOwner", wintypes.HWND), ("hInstance", wintypes.HINSTANCE),
-                    ("lpstrFilter", wintypes.LPCWSTR), ("lpstrCustomFilter", wintypes.LPWSTR),
-                    ("nMaxCustFilter", wintypes.DWORD), ("nFilterIndex", wintypes.DWORD),
-                    ("lpstrFile", wintypes.LPWSTR), ("nMaxFile", wintypes.DWORD),
-                    ("lpstrFileTitle", wintypes.LPWSTR), ("nMaxFileTitle", wintypes.DWORD),
-                    ("lpstrInitialDir", wintypes.LPCWSTR), ("lpstrTitle", wintypes.LPCWSTR),
-                    ("Flags", wintypes.DWORD), ("nFileOffset", wintypes.WORD), ("nFileExtension", wintypes.WORD),
-                    ("lpstrDefExt", wintypes.LPCWSTR), ("lCustData", wintypes.LPARAM), ("lpfnHook", ctypes.c_void_p),
-                    ("lpTemplateName", wintypes.LPCWSTR), ("pvReserved", ctypes.c_void_p),
-                    ("dwReserved", wintypes.DWORD), ("FlagsEx", wintypes.DWORD)]
-
-    pattern = ";".join(f"*{e}" for e in VIDEO_EXTS)
-    filt = ctypes.create_unicode_buffer(f"视频文件\0{pattern}\0所有文件\0*.*\0\0")
-    buf = ctypes.create_unicode_buffer(32768)
-    title = ctypes.create_unicode_buffer("选择要看的英语视频")
-    init = ctypes.create_unicode_buffer(initial_dir or "")
-    ofn = OPENFILENAMEW()
-    ofn.lStructSize = ctypes.sizeof(OPENFILENAMEW)
-    ofn.hwndOwner = ctypes.windll.user32.GetForegroundWindow()
-    ofn.lpstrFilter = ctypes.cast(filt, wintypes.LPCWSTR)
-    ofn.nFilterIndex = 1
-    ofn.lpstrFile = ctypes.cast(buf, wintypes.LPWSTR)
-    ofn.nMaxFile = len(buf)
-    ofn.lpstrTitle = ctypes.cast(title, wintypes.LPCWSTR)
-    if initial_dir:
-        ofn.lpstrInitialDir = ctypes.cast(init, wintypes.LPCWSTR)
-    # OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY
-    ofn.Flags = 0x00080000 | 0x00001000 | 0x00000800 | 0x00000008 | 0x00000004
-    ole32 = ctypes.windll.ole32
-    ole32.CoInitializeEx(None, 0x2)            # the dialog uses COM: single-threaded apartment
-    try:
-        ok = ctypes.windll.comdlg32.GetOpenFileNameW(ctypes.byref(ofn))
-    finally:
-        ole32.CoUninitialize()
-    return buf.value if ok and buf.value else None
+def pick_file(initial_dir: str | None = None, window=None) -> str | None:
+    """Native OS Open dialog. Blocks until the viewer picks a file (-> its path) or cancels (-> None)."""
+    return PU.pick_video_file(initial_dir, VIDEO_EXTS, window=window)
 
 
 # ------------------------------------------------------- subtitle files ---
@@ -270,21 +233,8 @@ DL_SLOTS = threading.BoundedSemaphore(2)      # at most two downloads at once; t
 
 
 def downloads_dir() -> Path:
-    """The Windows "Videos" folder (wherever the viewer moved it) / Adaptive Subs."""
-    base = None
-    try:
-        import ctypes
-        from ctypes import wintypes
-        # FOLDERID_Videos {18989B1D-99B5-455B-841C-AB7C74E4DDFC}
-        guid = (ctypes.c_byte * 16)(*uuid.UUID("18989B1D-99B5-455B-841C-AB7C74E4DDFC").bytes_le)
-        out = ctypes.c_wchar_p()
-        if ctypes.windll.shell32.SHGetKnownFolderPath(guid, 0, None, ctypes.byref(out)) == 0:
-            base = Path(out.value)
-            ctypes.windll.ole32.CoTaskMemFree(out)
-    except Exception:
-        base = None
-    base = base or (Path.home() / "Videos")
-    return base / "Adaptive Subs"
+    """Default folder for downloaded videos (~/Movies/Adaptive Subs on macOS, Videos\\Adaptive Subs on Windows)."""
+    return PU.downloads_dir()
 
 
 def normalize_url(text: str) -> str | None:
@@ -424,29 +374,15 @@ def thumbnail(entry: dict, cache_dir: Path) -> Path | None:
 
 
 def recycle(entry: dict) -> str | None:
-    """Move a downloaded video (and its subtitle files) to the Recycle Bin; returns an error message or None.
+    """Move a downloaded video (and its subtitle files) to Trash / Recycle Bin; returns an error message or None.
     Only files in the downloads folder: the library never touches videos opened from elsewhere."""
     if not in_downloads(entry):
         return "只能删除下载文件夹里的视频"
     p = Path(entry["path"])
     paths = [p] + [p.with_name(p.stem + x) for x in (".en.srt", ".srt", ".en.vtt", ".vtt") if p.with_name(p.stem + x).is_file()]
-    try:
-        import ctypes
-        from ctypes import wintypes
-
-        class SHFILEOPSTRUCTW(ctypes.Structure):
-            _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", ctypes.c_void_p),
-                        ("pTo", wintypes.LPCWSTR), ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wintypes.BOOL),
-                        ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wintypes.LPCWSTR)]
-        FO_DELETE, FOF_SILENT, FOF_NOCONFIRMATION, FOF_ALLOWUNDO, FOF_NOERRORUI = 3, 0x4, 0x10, 0x40, 0x400
-        names = ctypes.create_unicode_buffer("\0".join(str(x) for x in paths) + "\0\0")   # double-NUL-terminated list
-        op = SHFILEOPSTRUCTW(None, FO_DELETE, ctypes.cast(names, ctypes.c_void_p), None,
-                             FOF_SILENT | FOF_NOCONFIRMATION | FOF_ALLOWUNDO | FOF_NOERRORUI, False, None, None)
-        rc = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
-        if rc or op.fAnyOperationsAborted:
-            return f"没能删除（错误 {rc}），文件可能正在被其他程序使用"
-    except Exception as e:
-        return f"没能删除：{str(e)[:80]}"
+    err = PU.trash_files(paths)
+    if err:
+        return err
     with REG_LOCK:
         reg = _load()
         reg.pop(entry["id"], None)

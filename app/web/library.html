@@ -155,7 +155,7 @@
 <dialog id="delDlg">
   <h3>删除这个视频？</h3>
   <p class="name" id="delName"></p>
-  <p>视频文件和旁边的字幕文件会移到回收站，需要时可以从回收站还原。</p>
+  <p id="delHint">视频文件和旁边的字幕文件会移到回收站，需要时可以从回收站还原。</p>
   <div class="dlg-actions">
     <button class="btn" type="button" data-close>取消</button>
     <button class="btn primary" type="button" id="delYes">移到回收站</button>
@@ -180,6 +180,7 @@
   const SITE = { bilibili: "B 站", youtube: "YouTube" };
   const PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>';
   let videos = [], timer = 0, toastTimer = 0, delId = "", sumHtml = "正在读取…";
+  let platformInfo = { file_manager: "文件资源管理器", trash: "回收站" };
 
   if (APP) { $("#backToApp").href = "/app"; $("#backToApp").hidden = false; $("#toRec").href = "/discover?app=1"; }
   else $("#emptyBack").href = "/app";
@@ -210,7 +211,7 @@
         ${stateHtml(v)}
         <div class="acts">
           <button class="btn primary" type="button" data-play="${v.id}">带字幕播放</button>${gen}
-          <button class="btn quiet" type="button" data-reveal="${v.id}" title="在文件资源管理器中显示">打开位置</button>
+          <button class="btn quiet" type="button" data-reveal="${v.id}" title="在${platformInfo.file_manager}中显示">打开位置</button>
           <button class="btn quiet danger" type="button" data-del="${v.id}">删除</button>
         </div>
       </div>`;
@@ -247,6 +248,11 @@
     try {
       const r = await fetch("/api/local/library", { headers: H, cache: "no-store" });
       const d = await r.json();
+      if (d.platform) {
+        platformInfo = d.platform;
+        $("#delHint").textContent = `视频文件和旁边的字幕文件会移到${platformInfo.trash}，需要时可以从${platformInfo.trash}还原。`;
+        $("#delYes").textContent = `移到${platformInfo.trash}`;
+      }
       videos = d.videos || [];
       const total = videos.reduce((a, v) => a + v.size, 0);
       sumHtml = videos.length
@@ -292,12 +298,12 @@
   $("#delYes").onclick = async () => {
     $("#delDlg").close();
     const r = await post("/api/local/delete", { id: delId });
-    toast(r.error || "已移到回收站");
+    toast(r.error || `已移到${platformInfo.trash}`);
     load();
   };
   $("#openDir").onclick = async () => {
     const r = await post("/api/open-folder", { what: "downloads" });
-    toast(r.error ? `打不开：${r.error}` : "已在文件资源管理器中打开");
+    toast(r.error ? `打不开：${r.error}` : `已在${platformInfo.file_manager}中打开`);
   };
   $("#search").addEventListener("input", render);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });

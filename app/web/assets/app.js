@@ -1033,7 +1033,7 @@
       <p class="muted">现在的地址以 <code>file://</code> 开头，说明是直接双击打开的网页文件。浏览器出于安全限制，
       不允许这样的页面读取字幕和词汇测试数据，YouTube 视频也不能在本地文件里播放。</p>
       <ol class="intro-list">
-        <li><b>最简单</b>：打开 Adaptive Subs 程序（AdaptiveSubs.exe，从源码运行则双击 <code>start.bat</code>），再访问 <code>http://127.0.0.1:8765/player.html</code></li>
+        <li><b>最简单</b>：打开 Adaptive Subs 程序（Windows 运行 <code>AdaptiveSubs.exe</code> / <code>start.bat</code>，macOS 打开 <code>AdaptiveSubs.app</code> / <code>./start.sh</code>），再访问 <code>http://127.0.0.1:8765/player.html</code></li>
         <li>或者直接用部署好的 GitHub Pages 链接</li>
       </ol>
       <div class="modal-actions"><button class="btn btn-primary" data-act="tclose">知道了</button></div>`;

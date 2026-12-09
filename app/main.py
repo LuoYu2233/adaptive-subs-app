@@ -1,24 +1,21 @@
-"""Entry point of the Windows program (AdaptiveSubs.exe, built by packaging/build.py; start.bat runs it from source).
+"""Entry point of the desktop program (Windows AdaptiveSubs.exe / macOS AdaptiveSubs.app; start.bat / start.sh from source).
 
 A windowed program (no console): it starts the local server on this computer only and shows the
-control panel in its own window (Edge WebView2). Until an API key is set, the panel points the user to
-the settings page, where they pick the annotation model and enter their own keys. Everything that used to be
-printed to the console goes to %LOCALAPPDATA%\\AdaptiveSubs\\logs\\adaptive-subs.log (and the panel's log).
-Closing the window stops the program.
+control panel in its own native window (Edge WebView2 on Windows, WKWebView on macOS). Until an API key
+is set, the panel points the user to the settings page, where they pick the annotation model and enter
+their own keys. Everything that used to be printed to the console goes to the logs folder in the app's
+data directory (and the panel's log). Closing the window stops the program.
 """
-import os
 import sys
 import traceback
 from pathlib import Path
 
+import platform_utils as PU
+
 
 def home() -> Path:
-    """Where settings and logs live: %LOCALAPPDATA%/AdaptiveSubs for the program, the repository root from source."""
-    if os.environ.get("ASUBS_HOME"):
-        return Path(os.environ["ASUBS_HOME"])
-    if getattr(sys, "frozen", False):
-        return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "AdaptiveSubs"
-    return Path(__file__).resolve().parent.parent
+    """Where settings and logs live: platform app-data dir when packaged, repository root from source."""
+    return PU.app_home(Path(__file__))
 
 
 def main():
@@ -31,12 +28,8 @@ def main():
 
 
 def show_error(text: str):
-    """No console to print to: show the error in a message box."""
-    try:
-        import ctypes
-        ctypes.windll.user32.MessageBoxW(None, text[-1500:], "Adaptive Subs 出错了", 0x10)
-    except Exception:
-        pass
+    """No console to print to: show the error in a native dialog."""
+    PU.show_error_dialog("Adaptive Subs 出错了", text)
 
 
 if __name__ == "__main__":

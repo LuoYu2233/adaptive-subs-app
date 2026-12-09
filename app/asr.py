@@ -403,7 +403,9 @@ def decode(path: Path) -> np.ndarray:
             raise AudioError(f"音频解码失败：{str(e)[:120]}")
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
-        raise AudioError("没有找到 ffmpeg：语音识别需要它（winget install ffmpeg）")
+        import sys
+        hint = "brew install ffmpeg" if sys.platform == "darwin" else "winget install ffmpeg"
+        raise AudioError(f"没有找到 ffmpeg：语音识别需要它（{hint}）")
     p = subprocess.run([ffmpeg, "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(SR), "-f", "s16le", "-"],
                        capture_output=True, timeout=600)
     if p.returncode != 0 or not p.stdout:

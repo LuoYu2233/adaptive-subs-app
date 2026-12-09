@@ -166,7 +166,7 @@ chrome.runtime.sendMessage({ type: "health" }, (r) => {
     });
   }
   if (chrome.runtime.lastError || !r || r.error === "noserver") {
-    status("bad", "Adaptive Subs 程序没开：打开 AdaptiveSubs.exe 后刷新视频页。现在只能看纯英文字幕");
+    status("bad", "Adaptive Subs 程序没开：打开 Adaptive Subs 程序后刷新视频页。现在只能看纯英文字幕");
   } else if (!r.ext) {
     status("bad", "程序是旧版本：关掉它的窗口重新打开");
   } else if (!r.key) {
