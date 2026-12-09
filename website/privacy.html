@@ -7,7 +7,7 @@
 <meta name="description" content="Adaptive Subs 桌面程序与浏览器扩展隐私政策：纯本地运行，不收集、不上传任何个人隐私数据。">
 <link rel="canonical" href="https://minigwen.online/privacy">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
-<link rel="stylesheet" href="assets/site-v11.css">
+<link rel="stylesheet" href="assets/site-v12.css">
 <script src="config.js?v=2"></script>
 </head>
 <body>
@@ -71,7 +71,7 @@
       <h2>2. 数据保存在哪里？</h2>
       <ul>
         <li><strong>浏览器扩展设置</strong>（字幕显示偏好、按 UP 主 / 频道记忆的遮挡板位置尺寸等）：仅保存在你浏览器的本地存储（<code>chrome.storage.local</code>）中，不会离开你的设备。</li>
-        <li><strong>API Key、官方服务激活码与个人词汇水平记录</strong>：仅保存在你本机 <code>%LOCALAPPDATA%\AdaptiveSubs\</code> 目录下的 <code>config.env</code> 与 <code>profile.json</code> 文件中。</li>
+        <li><strong>API Key、官方服务激活码与个人词汇水平记录</strong>：仅保存在你本机的数据目录（Windows 是 <code>%LOCALAPPDATA%\AdaptiveSubs\</code>，Mac 是 <code class="nowrap">~/Library/Application Support/AdaptiveSubs</code>）下的 <code>config.env</code> 与 <code>profile.json</code> 文件中。</li>
         <li><strong>单词本、短语录、复习记录和看过的视频列表</strong>：仅保存在你本机数据目录的 <code>notebook.json</code> 与 <code>history.json</code> 中，不会上传。</li>
         <li><strong>已生成的字幕注释缓存</strong>：仅保存在你本机数据目录中，以便重看同一视频时免重复请求。</li>
       </ul>
@@ -99,7 +99,7 @@
       <p>语音识别、词汇水平记录和浏览器扩展的行为不受影响，与第 2–4 节相同。不使用官方服务时，你的设备不会连接这台服务器。</p>
 
       <h2>6. 数据的删除与控制</h2>
-      <p>你对所有数据拥有完全控制权：卸载浏览器扩展即可清除浏览器端本地设置；删除本机 <code>%LOCALAPPDATA%\AdaptiveSubs\</code> 目录即可清除所有 API Key、激活码、词汇水平记录、单词本和字幕缓存。如需停用某个官方服务激活码，可通过下方联系方式告诉我们。</p>
+      <p>你对所有数据拥有完全控制权：卸载浏览器扩展即可清除浏览器端本地设置；删除本机数据目录（Windows 的 <code>%LOCALAPPDATA%\AdaptiveSubs\</code> 或 Mac 的 <code class="nowrap">~/Library/Application Support/AdaptiveSubs</code>）即可清除所有 API Key、激活码、词汇水平记录、单词本和字幕缓存。如需停用某个官方服务激活码，可通过下方联系方式告诉我们。</p>
 
       <h2>7. 联系方式</h2>
       <p>如对本隐私政策有任何疑问，请通过 <a id="privIssues" href="https://github.com/LuoYu2233/adaptive-subs-app/issues" target="_blank" rel="noopener">GitHub Issues</a> 联系开发者。<span id="privEmailWrap" hidden>联系邮箱：<a id="privEmail" href="#"></a>。</span></p>
@@ -135,7 +135,7 @@
       <div class="footer-col">
         <h4>Product</h4>
         <ul>
-          <li><a href="./#download">Windows 下载</a></li>
+          <li><a href="./#download">下载 Windows / Mac 版</a></li>
           <li><a href="demo/">在线体验 Demo</a></li>
           <li><a href="./#story">工作原理</a></li>
           <li><a id="footReleases" href="https://github.com/LuoYu2233/adaptive-subs-app/releases" target="_blank" rel="noopener">更新日志</a></li>

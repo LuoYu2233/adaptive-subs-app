@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://minigwen.online/assets/hero-prism.jpg">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
 <link rel="preload" as="image" href="assets/hero-prism.webp" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="assets/site-v11.css">
+<link rel="stylesheet" href="assets/site-v12.css">
 <script src="config.js?v=2"></script>
 </head>
 <body>
@@ -111,7 +111,7 @@
 
           <div class="hero-actions">
             <a class="cta-pill" id="heroSetup" href="#download">
-              <span>下载 Windows 安装包</span>
+              <span id="heroSetupLabel">免费下载桌面程序</span>
               <span aria-hidden="true">↓</span>
             </a>
             <button class="cta-ghost" id="openVideoModal" type="button">
@@ -135,9 +135,11 @@
     <div class="wrap">
       <div class="hero-foot">
         <div class="hero-foot-left">
-          <span>WIN 10 / 11 (64-BIT)</span>
+          <span>WIN 10 / 11 · MACOS (APPLE 芯片)</span>
           <span>·</span>
           <a id="subPortable" href="#download">便携版 .ZIP</a>
+          <span>·</span>
+          <a id="subMac" href="#mac">Mac 版</a>
           <span>·</span>
           <a id="subExt" href="#download">浏览器插件 .ZIP</a>
           <span>·</span>
@@ -626,16 +628,16 @@
         </div>
 
         <div class="os-notice" id="osNotice" hidden>
-          <span>检测到你当前并非 Windows 桌面设备：一键安装包目前支持 <strong>Windows 10 / 11（64 位）</strong>。</span>
-          <a id="osRepoLink" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">查看 macOS / Linux 源码运行说明 →</a>
+          <span>安装包支持 <strong>Windows 10 / 11（64 位）</strong>和 <strong>Apple 芯片 Mac</strong>，请在电脑上打开本页下载。Linux 和 Intel 芯片 Mac 可以从源码运行。</span>
+          <a id="osRepoLink" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">查看源码运行说明 →</a>
         </div>
 
         <div class="dl-directory js-reveal">
           <!-- Step 01 -->
-          <div class="dl-row">
+          <div class="dl-row" id="win">
             <div class="dl-idx">01</div>
             <div class="dl-info">
-              <h3>Adaptive Subs 桌面程序</h3>
+              <h3>Adaptive Subs Windows 版</h3>
               <div class="dl-sub-meta" id="dlDesktopMeta">WINDOWS 10 / 11 (64-BIT) · V0.6.0</div>
               <p>免管理员权限安装到当前用户目录，内置离线语音识别模型与 4 万词表，卸载或更新不会丢失你的个人学习记录。</p>
               <div class="dl-footnote">
@@ -657,15 +659,42 @@
             </div>
           </div>
 
-          <!-- Step 02 -->
-          <div class="dl-row">
+          <!-- Step 02: Mac -->
+          <div class="dl-row" id="mac">
             <div class="dl-idx">02</div>
+            <div class="dl-info">
+              <h3>Adaptive Subs Mac 版</h3>
+              <div class="dl-sub-meta" id="dlMacMeta">MACOS 12+ · APPLE 芯片 (M1 及以后) · V0.6.0</div>
+              <p>功能和 Windows 版一样。推荐打开「终端」，粘贴下面这行命令后回车：自动下载并装进「应用程序」，装好直接打开，不会被系统拦截。</p>
+              <div class="cmd-line"><code id="macCmdText">curl -fsSL https://minigwen.online/install-mac.sh | sh</code></div>
+              <div class="dl-footnote">
+                也可以下载 DMG，双击打开后把 AdaptiveSubs 拖进「应用程序」。第一次打开若提示「无法验证开发者」，到 <strong>系统设置 → 隐私与安全性</strong> 页面底部点 <strong>仍要打开</strong>；若提示「已损坏」，在终端运行 <code class="nowrap">xattr -cr /Applications/AdaptiveSubs.app</code>。Intel 芯片 Mac 暂无安装包，可以<a id="macRepoLink" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">从源码运行</a>。
+              </div>
+            </div>
+            <div class="dl-actions">
+              <button class="dl-btn primary" id="btnCopyMac" type="button">
+                <span class="dl-btn-top"><span id="copyMacLabel">复制终端安装命令（推荐）</span><span aria-hidden="true">⧉</span></span>
+                <span class="dl-btn-meta" id="copyMacMeta">粘贴到「终端」回车 · 自动装进应用程序</span>
+              </button>
+              <a class="dl-btn" id="btnMacDmg" href="#">
+                <span class="dl-btn-top"><span>下载 DMG 安装包</span><span aria-hidden="true">↓</span></span>
+                <span class="dl-btn-meta">AdaptiveSubs-macOS-arm64.dmg <span id="sizeMacDmg"></span></span>
+              </a>
+              <a class="dl-btn" href="guide.html#mac">
+                <span class="dl-btn-top"><span>查看 Mac 详细安装步骤</span><span aria-hidden="true">→</span></span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Step 03 -->
+          <div class="dl-row" id="ext">
+            <div class="dl-idx">03</div>
             <div class="dl-info">
               <h3>Edge / Chrome 浏览器扩展</h3>
               <div class="dl-sub-meta">EDGE / CHROME · 约 80 KB · LOCALHOST 127.0.0.1</div>
               <p>仅在 B 站和 YouTube 视频页运行，通过本机回环地址 <code>127.0.0.1</code> 与桌面程序通信，不收集个人浏览数据。</p>
               <div class="dl-footnote" id="edgeHint">
-                安装包目录中也自带 <code class="nowrap">浏览器插件</code> 文件夹；Microsoft Edge 商店审核通过后将同步支持商店一键安装与自动更新。
+                桌面程序里也自带 <code class="nowrap">浏览器插件</code> 文件夹（控制台「浏览器插件 → 打开插件文件夹」）；Mac 用户建议下载这个 zip，解压到「文稿」等固定位置再加载。Microsoft Edge 商店审核通过后将同步支持商店一键安装与自动更新。
               </div>
             </div>
             <div class="dl-actions">
@@ -717,7 +746,7 @@
               </details>
               <details class="faq-item">
                 <summary>我的 API Key、词汇记录和观看内容会上传到开发者服务器吗？</summary>
-                <p>本项目不设账号体系或数据统计服务器：API Key 和激活码保存在本机 <code>%LOCALAPPDATA%\AdaptiveSubs\config.env</code>，词汇记录保存在本机 <code>profile.json</code>，单词本、短语录和复习记录也都存在本机，从不上传；桌面服务仅监听本机回环地址 <code>127.0.0.1</code>。</p>
+                <p>本项目不设账号体系或数据统计服务器：API Key 和激活码保存在本机 <code>config.env</code>（Windows 在 <code>%LOCALAPPDATA%\AdaptiveSubs</code>，Mac 在 <code class="nowrap">~/Library/Application Support/AdaptiveSubs</code>），词汇记录保存在本机 <code>profile.json</code>，单词本、短语录和复习记录也都存在本机，从不上传；桌面服务仅监听本机回环地址 <code>127.0.0.1</code>。</p>
                 <p>自带 API Key 时，字幕文字由你的电脑直接发给你选的模型服务商。使用官方服务时，字幕文字会经过我们的中转服务器 <code>api.minigwen.online</code> 转发给 DeepSeek 生成注释；服务器只记录每次调用的 token 数用于扣费，不保存字幕和注释内容。详见 <a href="privacy.html">隐私政策</a>。</p>
               </details>
               <details class="faq-item">
@@ -746,8 +775,9 @@
                 <p>可以直接在<a href="https://ifdian.net/item/5c54834ceffb11f18064525400c8052f" target="_blank" rel="noopener">爱发电购买官方服务 token 包</a>，把激活码填进软件就能用。想自己申请的话，跟着 <a href="guide.html#apikey">API Key 配置说明</a> 在 DeepSeek 开放平台注册并创建密钥即可，充值 ¥10 通常可以看几十集长视频。</p>
               </details>
               <details class="faq-item">
-                <summary>支持 macOS 或 Linux 吗？</summary>
-                <p>目前一键安装包面向 Windows 10 / 11（64 位）。macOS / Linux 用户可以从 <a id="faqRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">GitHub 源码</a> 通过 Python 虚拟环境运行，后续视需求推出原生安装包。</p>
+                <summary>支持 Mac 吗？Linux 呢？</summary>
+                <p>支持 Apple 芯片（M1 及以后）的 Mac，需要 macOS 12 或更新，功能和 Windows 版一样。最省事的装法是在「终端」里粘贴一行命令，见<a href="#mac">下载区</a>；也可以下载 DMG 拖进「应用程序」，第一次打开的放行步骤见<a href="guide.html#mac">安装教程</a>。</p>
+                <p>Intel 芯片的 Mac 和 Linux 暂时没有安装包，可以按 <a id="faqRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">GitHub 源码</a>里的说明用 Python 运行。</p>
               </details>
             </div>
           </div>
@@ -774,7 +804,7 @@
       <div class="footer-col">
         <h4>Product</h4>
         <ul>
-          <li><a href="#download">Windows 下载</a></li>
+          <li><a href="#download">下载 Windows / Mac 版</a></li>
           <li><a href="#pricing">官方服务 · 购买 token</a></li>
           <li><a href="demo/">在线体验 Demo</a></li>
           <li><a href="#story">工作原理</a></li>
@@ -843,9 +873,14 @@
   if (C.version) {
     $("#verTag").textContent = `V${C.version}`;
     $("#dlDesktopMeta").textContent = `WINDOWS 10 / 11 (64-BIT) · V${C.version}`;
+    $("#dlMacMeta").textContent = `MACOS 12+ · APPLE 芯片 (M1 及以后) · V${C.version}`;
   }
+  if (D.macDmg) {
+    $("#btnMacDmg").href = D.macDmg;
+    $("#sizeMacDmg").textContent = D.macDmgSize ? `· ${D.macDmgSize}` : "";
+  }
+  if (D.macInstallCmd) $("#macCmdText").textContent = D.macInstallCmd;
   if (D.setupExe) {
-    $("#heroSetup").href = D.setupExe;
     $("#btnSetupExe").href = D.setupExe;
     $("#sizeSetup").textContent = D.setupSize ? `· ${D.setupSize}` : "";
   }
@@ -878,7 +913,7 @@
     if (D.mirrorLabel) $("#mirrorLabel").textContent = D.mirrorLabel;
   }
   if (C.repoUrl) {
-    ["#navRepo", "#mobRepo", "#faqRepo", "#footRepo", "#osRepoLink"].forEach((id) => {
+    ["#navRepo", "#mobRepo", "#faqRepo", "#footRepo", "#osRepoLink", "#macRepoLink"].forEach((id) => {
       const el = $(id);
       if (el) el.href = C.repoUrl;
     });
@@ -889,9 +924,51 @@
   }
   if (C.issuesUrl) $("#footIssues").href = C.issuesUrl;
 
-  // 2. Non-Windows notice
+  // 2. Pick the download for this computer (iPad reports "Macintosh" too, so check touch points)
   const ua = navigator.userAgent || "";
-  if (ua && !/Windows/i.test(ua)) $("#osNotice").hidden = false;
+  const isWin = /Windows/i.test(ua);
+  const isMac = /Macintosh|Mac OS X/i.test(ua) && !/iPhone|iPad|iPod/i.test(ua) && !(navigator.maxTouchPoints > 1);
+  const heroBtn = $("#heroSetup");
+  if (isWin && D.setupExe) {
+    heroBtn.href = D.setupExe;
+    $("#heroSetupLabel").textContent = "下载 Windows 安装包";
+  } else if (isMac) {
+    heroBtn.href = "#mac";
+    $("#heroSetupLabel").textContent = "下载 Mac 版";
+    const dir = $(".dl-directory");
+    dir.insertBefore($("#mac"), dir.firstElementChild);
+    dir.querySelectorAll(".dl-idx").forEach((el, i) => { el.textContent = String(i + 1).padStart(2, "0"); });
+  } else if (ua) {
+    $("#osNotice").hidden = false;
+  }
+
+  // Copy the one-line Mac install command
+  const copyBtn = $("#btnCopyMac");
+  const copyLabel = $("#copyMacLabel");
+  const copyMeta = $("#copyMacMeta");
+  const copyIdle = [copyLabel.textContent, copyMeta.textContent];
+  let copyTimer = 0;
+  copyBtn.addEventListener("click", async () => {
+    const cmd = $("#macCmdText").textContent.trim();
+    let ok = false;
+    try { await navigator.clipboard.writeText(cmd); ok = true; } catch (e) { ok = false; }
+    if (!ok) {
+      const range = document.createRange();
+      range.selectNodeContents($("#macCmdText"));
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    }
+    copyLabel.textContent = ok ? "已复制安装命令" : "请手动复制左侧命令";
+    copyMeta.textContent = ok ? "打开「终端」，按 ⌘V 粘贴后回车" : "已帮你选中，按 ⌘C 复制";
+    copyBtn.classList.toggle("copied", ok);
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      [copyLabel.textContent, copyMeta.textContent] = copyIdle;
+      copyBtn.classList.remove("copied");
+    }, 4000);
+  });
 
   // 3. Mobile navigation drawer
   const toggle = $("#menuToggle");

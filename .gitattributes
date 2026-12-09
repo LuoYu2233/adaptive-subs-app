@@ -1,2 +1,5 @@
 # Windows batch files need CRLF line endings, whatever the platform that checks them out
 *.bat text eol=crlf
+
+# Shell scripts run on macOS / Linux and break with CRLF (the website serves install-mac.sh as-is)
+*.sh text eol=lf

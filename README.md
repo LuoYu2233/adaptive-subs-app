@@ -10,11 +10,12 @@
 [![下载次数](https://img.shields.io/github/downloads/LuoYu2233/adaptive-subs-app/total?label=%E4%B8%8B%E8%BD%BD)](https://github.com/LuoYu2233/adaptive-subs-app/releases)
 [![官网](https://img.shields.io/badge/%E5%AE%98%E7%BD%91-minigwen.online-efc268)](https://minigwen.online/)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)](#下载安装)
+[![macOS](https://img.shields.io/badge/macOS-Apple%20%E8%8A%AF%E7%89%87-555555)](#mac-版)
 [![Chrome / Edge](https://img.shields.io/badge/Chrome%20%2F%20Edge-%E6%8F%92%E4%BB%B6-4285F4)](#下载安装)
 [![B 站 · YouTube](https://img.shields.io/badge/B%20%E7%AB%99%20%C2%B7%20YouTube-%E6%94%AF%E6%8C%81-FB7299)](#快速开始)
 [![License: MIT](https://img.shields.io/github/license/LuoYu2233/adaptive-subs-app)](LICENSE)
 
-**[🌐 官网 minigwen.online](https://minigwen.online/)** · **[⬇ 下载 Windows 程序](https://minigwen.online/#download)** · [在线体验](https://minigwen.online/demo/) · [使用教程](https://minigwen.online/guide.html) · [使用指南](docs/使用指南.md) · [开发说明](docs/开发说明.md)
+**[🌐 官网 minigwen.online](https://minigwen.online/)** · **[⬇ 下载 Windows / Mac 程序](https://minigwen.online/#download)** · [在线体验](https://minigwen.online/demo/) · [使用教程](https://minigwen.online/guide.html) · [使用指南](docs/使用指南.md) · [开发说明](docs/开发说明.md)
 
 </div>
 
@@ -89,16 +90,29 @@ Adaptive Subs 提出了一种新方法：**字幕整句都是英文，只在你�
 |---|---|
 | `AdaptiveSubs-Setup.exe`（约 250 MB，推荐） | 安装包，不需要管理员权限，装到 `%LOCALAPPDATA%\AdaptiveSubs\App` |
 | `AdaptiveSubs-Windows.zip`（约 260 MB） | 便携版，解压即用：`程序/AdaptiveSubs.exe` + `浏览器插件/` + `使用说明.txt` |
+| `AdaptiveSubs-macOS-arm64.dmg`（约 227 MB） | Mac 版（Apple 芯片），拖进「应用程序」即可，见下面的 [Mac 版](#mac-版) |
 | `AdaptiveSubs-Extension.zip`（约 80 KB） | 单独的浏览器插件包（安装包和便携版里已经带了） |
 
-**系统要求**：Windows 10 / 11（64 位，需要系统自带的 Edge WebView2，Windows 11 已内置），Chrome 或 Edge 浏览器。macOS / Linux 可以[从源码运行](#从源码运行)。
+**系统要求**：Windows 10 / 11（64 位，需要系统自带的 Edge WebView2，Windows 11 已内置），或 macOS 12 以上的 Apple 芯片（M1 及以后）Mac；浏览器用 Chrome 或 Edge（Mac 上也可以用 Arc、Brave）。Intel 芯片 Mac 和 Linux 可以[从源码运行](#从源码运行)。
+
+### Mac 版
+
+推荐打开「终端」运行下面这行命令，自动下载并装进「应用程序」，装好直接打开，不会被系统拦截；以后升级再运行一次即可：
+
+```bash
+curl -fsSL https://minigwen.online/install-mac.sh | sh
+```
+
+也可以下载 `AdaptiveSubs-macOS-arm64.dmg`，把 AdaptiveSubs 拖进「应用程序」。第一次打开如果提示「无法验证开发者」（没有苹果开发者签名），到「系统设置 → 隐私与安全性」页面底部点「仍要打开」；提示「已损坏」时在终端运行 `xattr -cr /Applications/AdaptiveSubs.app`。
+
+Mac 上的数据在 `~/Library/Application Support/AdaptiveSubs`，下载的视频在「影片/Adaptive Subs」。浏览器插件建议下载 `AdaptiveSubs-Extension.zip` 解压到固定位置再加载。详细步骤见官网 **[使用教程 · Mac](https://minigwen.online/guide.html#mac)**。
 
 ## 快速开始
 
 图文版见官网 **[使用教程](https://minigwen.online/guide.html)**。
 
 1. **打开程序**：运行安装包装好后启动 Adaptive Subs（便携版双击 `程序/AdaptiveSubs.exe`）
-   - Windows 提示"已保护你的电脑"时，点「更多信息」→「仍要运行」（个人开源项目，暂时没有代码签名）
+   - Windows 提示"已保护你的电脑"时，点「更多信息」→「仍要运行」（个人开源项目，暂时没有代码签名）；Mac 的放行方法见上面的 [Mac 版](#mac-版)
 2. **填激活码或 API key**：在控制台点「去设置」，在「注释模型」里二选一
    - **官方服务**：在[爱发电](https://ifdian.net/item/5c54834ceffb11f18064525400c8052f)买 token 包，把收到的激活码（`AS-XXXX-…`）填进去
    - **自己的 key**：选 DeepSeek（国内推荐，[在这里创建](https://platform.deepseek.com/api_keys)）、小米 MiMo 或 OpenAI，填入 key
@@ -121,7 +135,7 @@ Adaptive Subs 提出了一种新方法：**字幕整句都是英文，只在你�
   - **官方服务**：300 万 token ¥4.9（约 180 分钟视频），另有 1000 万 / 3000 万档位，首次使用后 90 天有效。详见[官网 · 官方服务](https://minigwen.online/#pricing)
   - **自己的 key**：直接付给模型服务商，用 DeepSeek 时每 10 分钟视频约 ¥0.1–0.2
 - **语音识别**：本机离线识别免费；换成云端小米 MiMo 时每 10 分钟约 ¥0.08
-- **隐私**：激活码、key、英语画像和生成过的视频都只保存在你的电脑上（`%LOCALAPPDATA%\AdaptiveSubs`）；程序只在本机 `127.0.0.1` 运行；你的 B 站、YouTube 登录信息不会离开浏览器。用自己的 key 时字幕文字直接发给你选的服务商；用官方服务时经过中转服务器 `api.minigwen.online` 转发，只记录 token 用量、不保存字幕内容。详见 **[隐私政策](https://minigwen.online/privacy.html)**
+- **隐私**：激活码、key、英语画像和生成过的视频都只保存在你的电脑上（Windows 在 `%LOCALAPPDATA%\AdaptiveSubs`，Mac 在 `~/Library/Application Support/AdaptiveSubs`）；程序只在本机 `127.0.0.1` 运行；你的 B 站、YouTube 登录信息不会离开浏览器。用自己的 key 时字幕文字直接发给你选的服务商；用官方服务时经过中转服务器 `api.minigwen.online` 转发，只记录 token 用量、不保存字幕内容。详见 **[隐私政策](https://minigwen.online/privacy.html)**
 
 ## 常见问题
 
@@ -137,7 +151,7 @@ Adaptive Subs 提出了一种新方法：**字幕整句都是英文，只在你�
 
 ## 从源码运行
 
-需要 Python 3.12，在命令提示符（cmd）里运行：
+需要 Python 3.12。Windows 在命令提示符（cmd）里运行：
 
 ```bat
 git clone https://github.com/LuoYu2233/adaptive-subs-app.git
@@ -146,6 +160,17 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python -m spacy download en_core_web_sm
 start.bat
+```
+
+macOS（推荐用 [uv](https://docs.astral.sh/uv/) 管理 Python 3.12）：
+
+```bash
+git clone https://github.com/LuoYu2233/adaptive-subs-app.git
+cd adaptive-subs-app
+uv venv --python 3.12 --seed .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python -m spacy download en_core_web_sm
+./start.sh
 ```
 
 本机语音识别模型不在仓库里（`app/models/`），需要的话下载一次（约 330 MB，打包时会再压成 int8）：
@@ -161,7 +186,7 @@ app/          本地程序（Python 服务器 + 程序窗口的网页）
 extension/    浏览器插件（B 站、YouTube）
 website/      官网 minigwen.online（静态页面，部署在 Cloudflare Pages）
 docs/         使用指南、开发说明
-packaging/    打包成 Windows 安装包和便携版
+packaging/    打包成 Windows 安装包、便携版和 Mac 的 .dmg
 tools/        生成词表、题库、推荐片单、图标、在线演示的脚本
 ```
 

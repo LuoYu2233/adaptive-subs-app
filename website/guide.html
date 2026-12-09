@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>安装与使用教程 — Adaptive Subs</title>
-<meta name="description" content="Adaptive Subs 完整配置指南：安装桌面程序、加载 Edge/Chrome 浏览器插件、填写官方服务激活码或 DeepSeek API Key、完成测词与常用快捷键说明。">
+<meta name="description" content="Adaptive Subs 完整配置指南：安装 Windows 或 Mac 桌面程序、加载 Edge/Chrome 浏览器插件、填写官方服务激活码或 DeepSeek API Key、完成测词与常用快捷键说明。">
 <link rel="canonical" href="https://minigwen.online/guide">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
-<link rel="stylesheet" href="assets/site-v11.css">
+<link rel="stylesheet" href="assets/site-v12.css">
 <script src="config.js?v=2"></script>
 </head>
 <body>
@@ -63,14 +63,38 @@
     </div>
 
     <article class="doc-body">
-      <p>初次使用按顺序走完下面 4 步即可。配置完成后，平时看英文视频只需启动 Adaptive Subs 桌面程序并保持它在后台运行（窗口可最小化到任务栏）。</p>
+      <p>初次使用按顺序走完下面 4 步即可。配置完成后，平时看英文视频只需启动 Adaptive Subs 桌面程序并保持它在后台运行（窗口可以最小化）。</p>
 
-      <h2 id="desktop">1. 安装并启动 Windows 桌面程序</h2>
+      <h2 id="desktop">1. 安装并启动桌面程序</h2>
+      <h3 id="win">Windows 10 / 11（64 位）</h3>
       <ol>
         <li>在 <a href="./#download">官网下载区</a> 下载 <strong>AdaptiveSubs-Setup.exe</strong>（推荐）并双击安装，全程无需管理员权限；如果选择绿色便携版 <code class="nowrap">.zip</code>，先完整解压到一个普通文件夹，再双击里面的 <code class="nowrap">AdaptiveSubs.exe</code>。</li>
         <li>首次启动若 Windows 弹出「Windows 已保护你的电脑」提示，点击 <strong>更多信息 → 仍要运行</strong>（个人开源项目暂未申请商业代码签名证书）。</li>
         <li>启动后会打开 Adaptive Subs 桌面控制台，后续观看视频时保持程序运行即可。</li>
       </ol>
+
+      <h3 id="mac">Mac（Apple 芯片，macOS 12 或更新）</h3>
+      <p>支持 M1 及以后的 Apple 芯片 Mac，功能和 Windows 版相同。不确定自己的芯片？点屏幕左上角苹果菜单 → <strong>关于本机</strong>，「芯片」一栏写着 Apple M1、M2 等就可以用。两种装法任选一种：</p>
+      <p><strong>方式 A：终端一行命令（推荐）</strong>，自动下载最新版并装进「应用程序」，装好直接打开，不会被系统拦截：</p>
+      <ol>
+        <li>打开「终端」：按 <code class="nowrap">⌘ 空格</code> 搜索「终端」后回车（也可以在 访达 → 应用程序 → 实用工具 里找到）。</li>
+        <li>复制下面这行命令，粘贴到终端里回车：
+          <div class="cmd-line"><code>curl -fsSL https://minigwen.online/install-mac.sh | sh</code></div>
+        </li>
+        <li>等进度条走完（约 220 MB），看到「安装完成」后程序会自动打开。以后要升级到新版本，再运行一次这行命令即可，你的设置和学习记录不受影响。</li>
+      </ol>
+      <p><strong>方式 B：下载 DMG 安装包</strong></p>
+      <ol>
+        <li>在 <a href="./#mac">官网下载区</a> 下载 <code class="nowrap">AdaptiveSubs-macOS-arm64.dmg</code>，双击打开，把 <strong>AdaptiveSubs</strong> 拖到旁边的 <strong>Applications（应用程序）</strong> 文件夹。</li>
+        <li>在「应用程序」里双击 AdaptiveSubs。第一次打开时，macOS 可能提示「无法验证开发者」（个人开源项目没有苹果开发者签名），先点 <strong>完成</strong> 关掉提示。</li>
+        <li>打开 <strong>系统设置 → 隐私与安全性</strong>，拉到页面最下面，在 AdaptiveSubs 的提示旁点 <strong>仍要打开</strong>，输入开机密码或按指纹确认。之后再打开就不会拦了。</li>
+        <li>如果提示「AdaptiveSubs 已损坏，无法打开」，打开「终端」运行下面这行命令，再双击打开：
+          <div class="cmd-line"><code>xattr -cr /Applications/AdaptiveSubs.app</code></div>
+        </li>
+      </ol>
+      <div class="doc-callout">
+        <strong>Mac 上的数据位置：</strong>设置、激活码、英语画像和单词本在 <code class="nowrap">~/Library/Application Support/AdaptiveSubs</code>；下载的视频在 访达 → 影片 → <code class="nowrap">Adaptive Subs</code>。卸载时把「应用程序」里的 AdaptiveSubs 拖进废纸篓即可，想连学习记录一起清除，再删掉上面的数据文件夹。Intel 芯片 Mac 暂无安装包，可以按 <a href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">GitHub 仓库</a>的说明从源码运行。
+      </div>
 
       <h2 id="extension">2. 安装浏览器插件（Edge / Chrome）</h2>
       <p><strong>方式 A（Microsoft Edge 商店，审核通过后推荐）：</strong>在 Edge 加载项商店点击「获取」即可安装，后续支持自动更新。</p>
@@ -82,6 +106,7 @@
         <li>点击 <strong>加载解压缩的扩展</strong>，选择刚才解压出的文件夹（里面直接包含 <code class="nowrap">manifest.json</code>）。</li>
         <li>建议点击浏览器右上角的拼图图标，将 <strong>Adaptive Subs</strong> 固定到工具栏，方便日常切换注释密度与字幕模式。</li>
       </ol>
+      <p><strong>Mac 用户注意：</strong>建议下载 <code class="nowrap">AdaptiveSubs-Extension.zip</code>，在访达里双击解压，把解压出的文件夹放到「文稿」等固定位置再加载。不要直接选 DMG 里的「浏览器插件」文件夹：DMG 推出后它就不在了，浏览器会找不到插件。也不建议选程序包里的那份，它藏在 <code class="nowrap">AdaptiveSubs.app</code> 里面，在选择窗口里不好找。Safari 不支持，请用 Chrome、Edge、Arc 或 Brave。</p>
 
       <h2 id="apikey">3. 填写官方服务激活码或 API Key</h2>
       <p>在桌面控制台点击 <strong>去设置</strong>（或在插件弹窗右下角点击「程序设置」），在「注释模型」里二选一：</p>
@@ -122,7 +147,7 @@
 
       <h2 id="local">5. 本地视频、下载和推荐片源</h2>
       <p>除了在 B 站、YouTube 网页上看，桌面程序还自带播放器，下面这些视频不用浏览器插件也能带注释看：</p>
-      <p><strong>看电脑里的视频：</strong>在控制台「本地视频 · 下载视频」里点 <strong>打开本地视频</strong>，选择视频文件（MP4、MKV、WebM、MOV 等）。视频旁边有同名英文字幕（例如 <code class="nowrap">电影.en.srt</code> 或 <code class="nowrap">电影.srt</code>）会直接使用；没有的话，会在本机语音识别出英文字幕再配注释。</p>
+      <p><strong>看电脑里的视频：</strong>在控制台「本地视频 · 下载视频」里点 <strong>打开本地视频</strong>，选择视频文件（MP4、MKV、WebM、MOV 等）。视频旁边有同名英文字幕（例如 <code class="nowrap">电影.en.srt</code> 或 <code class="nowrap">电影.srt</code>）会直接使用；没有的话，会在本机语音识别出英文字幕再配注释。播放器在默认浏览器里打开；Mac 上 Safari 播不了 MKV 和 WebM，建议把 Chrome 或 Edge 设为默认浏览器。</p>
       <p><strong>下载 B 站或 YouTube 视频：</strong></p>
       <ol>
         <li>在浏览器里复制视频页面的链接；B 站的分享文字和 BV 号也可以直接用。</li>
@@ -169,7 +194,7 @@
       <div class="footer-col">
         <h4>Product</h4>
         <ul>
-          <li><a href="./#download">Windows 下载</a></li>
+          <li><a href="./#download">下载 Windows / Mac 版</a></li>
           <li><a href="demo/">在线体验 Demo</a></li>
           <li><a href="./#story">工作原理</a></li>
           <li><a id="footReleases" href="https://github.com/LuoYu2233/adaptive-subs-app/releases" target="_blank" rel="noopener">更新日志</a></li>

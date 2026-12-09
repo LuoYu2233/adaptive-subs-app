@@ -11,6 +11,10 @@ window.ASUBS_CONFIG = {
     setupSize: "约 250 MB",
     portableZip: "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.0/AdaptiveSubs-Windows.zip",
     portableSize: "约 259 MB",
+    // Mac 版（Apple 芯片）：DMG 也放 COS；一行命令安装脚本 install-mac.sh 读 latest.json 里的 tar.gz 地址
+    macDmg: "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.0/AdaptiveSubs-macOS-arm64.dmg",
+    macDmgSize: "约 227 MB",
+    macInstallCmd: "curl -fsSL https://minigwen.online/install-mac.sh | sh",
     extensionZip: "downloads/AdaptiveSubs-Extension.zip",
     extensionSize: "约 80 KB",
 
