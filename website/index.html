@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Adaptive Subs — 只给你不认识的词配中文</title>
-<meta name="description" content="Adaptive Subs：在 B 站和 YouTube 看英文视频时，按你的真实词汇量只为生词和常见短语标注中文。支持 3 分钟自适应测词、观看中自动微调，没有英文字幕也能本地离线转写。">
+<meta name="description" content="Adaptive Subs：在 B 站和 YouTube 看英文视频时，按你的真实词汇量只为生词和常见短语标注中文。支持 3 分钟自适应测词，越用越懂你：观看中自动校准，没有英文字幕也能本地离线转写；看完还能把生词收进单词本，按间隔复习。">
 <link rel="canonical" href="https://minigwen.online/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Adaptive Subs — 只给你不认识的词配中文">
-<meta property="og:description" content="按你的真实词汇量只给生词配中文。内置本地免费离线语音识别。软件开源免费，可自带 API Key，也可购买官方服务免配置。">
+<meta property="og:description" content="按你的真实词汇量只给生词配中文，越用越懂你。内置本地免费离线语音识别，看完的生词收进单词本按时复习。软件开源免费，可自带 API Key，也可购买官方服务免配置。">
 <meta property="og:url" content="https://minigwen.online/">
 <meta property="og:image" content="https://minigwen.online/assets/hero-prism.jpg">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
@@ -41,6 +41,7 @@
       <a href="#overview">产品介绍</a>
       <a href="#story">工作原理</a>
       <a href="#desktop">桌面程序</a>
+      <a href="#learn">学习复习</a>
       <a href="#metrics">核心指标</a>
       <a class="nav-buy-link" href="#pricing">官方服务</a>
       <a href="guide.html">使用教程</a>
@@ -66,6 +67,7 @@
   <a href="#overview">产品介绍</a>
   <a href="#story">工作原理 · 四幕演进</a>
   <a href="#desktop">桌面程序 · 本地视频与下载</a>
+  <a href="#learn">学习 · 视频回顾与单词本</a>
   <a href="#metrics">核心指标</a>
   <a class="drawer-buy" href="#pricing">官方服务 · 购买 token</a>
   <a href="guide.html">安装与使用教程</a>
@@ -87,7 +89,7 @@
         <div class="hero-content">
           <div class="eyebrow hero-eyebrow">
             <span class="diamond"></span>
-            <span id="verTag">V0.5.0</span>
+            <span id="verTag">V0.6.0</span>
             <span>·</span>
             <span>BILIBILI &amp; YOUTUBE</span>
             <span>·</span>
@@ -104,7 +106,7 @@
           </p>
 
           <p class="hero-desc">
-            <span class="line-clip"><span style="--d:0.6s">在 B 站和 YouTube 看英文视频时，按你的真实词汇量只为生词与地道短语标注释义。越看越懂你的水平，无英文字幕也能本地离线转写。</span></span>
+            <span class="line-clip"><span style="--d:0.6s">在 B 站和 YouTube 看英文视频时，按你的真实词汇量只为生词与地道短语标注释义。越用越懂你，无英文字幕也能本地离线转写。</span></span>
           </p>
 
           <div class="hero-actions">
@@ -178,12 +180,17 @@
                 <p>不照搬英文母语词频，融合中高考至 GRE 共 40,462 词，你早就会的基础词完全不打扰。</p>
               </div>
               <div class="pillar">
-                <span class="pillar-num">02 / OFFLINE ASR</span>
+                <span class="pillar-num">02 / ADAPTIVE</span>
+                <h3>越用越懂你</h3>
+                <p>3 分钟测词只是起点。看视频时你点开查的词、标的「认识」「不认识」，连一路看下去没点的词，都会用来校准你的词汇量。用得越久，注释越贴合你：会的词慢慢退场，真正不认识的才留下。</p>
+              </div>
+              <div class="pillar">
+                <span class="pillar-num">03 / OFFLINE ASR</span>
                 <h3>无字幕也能本地离线转写</h3>
                 <p>内置轻量化本地语音识别，普通笔记本 CPU 即可离线转写英文视频，无需上传音频、零费用。</p>
               </div>
               <div class="pillar">
-                <span class="pillar-num">03 / LOCAL-FIRST</span>
+                <span class="pillar-num">04 / LOCAL-FIRST</span>
                 <h3>开源免费，两种用法任选</h3>
                 <p>不用注册账号。可以自带 API Key 按量付费，也可以购买官方服务 token 包，填激活码即用；词汇记录始终只存放在你的电脑里。</p>
               </div>
@@ -199,14 +206,14 @@
 
           <div class="screening-wrap js-reveal">
             <div class="screening-player">
-              <video id="inlineVideo" src="assets/AdaptiveSubs-intro.mp4" poster="assets/video-poster.webp" preload="none" playsinline></video>
+              <video id="inlineVideo" src="assets/AdaptiveSubs-intro-v2.mp4" poster="assets/video-poster-v2.webp" preload="none" playsinline></video>
               <div class="screening-cover" id="inlineCover" role="button" tabindex="0" aria-label="播放 Adaptive Subs 视频介绍（1 分 31 秒）">
                 <div class="play-pill">
                   <span class="play-dot" aria-hidden="true">
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px"><polygon points="6 4 20 12 6 20 6 4"/></svg>
                   </span>
                   <span>播放视频介绍</span>
-                  <span class="play-dur">01:31</span>
+                  <span class="play-dur">02:01</span>
                 </div>
               </div>
             </div>
@@ -251,7 +258,7 @@
 
             <article class="story-step" data-act="3" tabindex="0">
               <span class="step-code">ACT 03 / 04</span>
-              <h3>3 分钟测词，越看越懂你</h3>
+              <h3>3 分钟测词，越用越懂你</h3>
               <p>首次花约 3 分钟完成四选一自适应测词，摸清各难度段掌握比例。观看中点击生词查义或点「我认识」，注释随即淡出，系统后台持续微调。</p>
               <div class="step-tags">
                 <span>3 MIN ADAPTIVE TEST</span>
@@ -408,7 +415,7 @@
               <img src="assets/app-discover-v1.webp" width="1200" height="747" alt="「推荐片源」页面：精选大图和带封面的 TED 演讲横排" loading="lazy" decoding="async">
             </div>
             <figcaption>
-              <span class="pillar-num">04 / DISCOVER <span class="desk-new">V0.5 NEW</span></span>
+              <span class="pillar-num">04 / DISCOVER</span>
               <h3>推荐片源：挑一部，马上开看</h3>
               <p>整理好的 B 站英语剧集、电影和 TED 演讲，带封面和选集。可以在 B 站上看（浏览器插件自动配字幕），也可以下载到电脑；遇到画面里自带中文字幕的片子会提前提示，播放时自动打开遮挡板。</p>
             </figcaption>
@@ -420,7 +427,72 @@
     </div>
   </section>
 
-  <!-- 04 / METRICS (Ad Astra Rolling Serif Counters + Slow Orbit + Selective-Color Projector Photo) -->
+  <!-- 04 / LEARN: video review, notebook, phrasebook, spaced review -->
+  <section class="band" id="learn">
+    <div class="wrap">
+      <div class="band-rule">
+        <div class="grid-12 desk-head-row js-reveal">
+          <div class="col-3">
+            <div class="eyebrow"><span class="diamond"></span><span>04 — LEARN</span></div>
+          </div>
+          <div class="col-9">
+            <h2 class="editorial-h2">看过的生词，<em>不再看完就忘</em></h2>
+            <p class="editorial-sub">看完一条视频，打开「视频回顾」：这条视频里你可能不认识的词和短语连同原句都列出来了。想记的收进单词本和短语录，已经会的点「我认识」，之后按间隔复习，直到记牢。你在这里标的每一个词，也会让程序更懂你的水平。</p>
+          </div>
+        </div>
+
+        <div class="desk-grid">
+          <figure class="desk-plate js-reveal">
+            <div class="desk-shot">
+              <img src="assets/app-review-v1.webp" width="1200" height="750" alt="「视频回顾」页面：按现在的水平列出一条 TED 演讲里可能不认识的单词和短语，每条带中文、词典释义、考试词表和原句" loading="lazy" decoding="async">
+            </div>
+            <figcaption>
+              <span class="pillar-num">01 / VIDEO REVIEW <span class="desk-new">V0.6 NEW</span></span>
+              <h3>视频回顾：这条视频的生词，一页看全</h3>
+              <p>按你现在的水平，把一条视频里可能不认识的单词和短语整理出来：这句话里的中文、词典释义、考试词表、出现了几次，还有原句和整句翻译。点「跳到」回到视频里那一句重听。</p>
+            </figcaption>
+          </figure>
+
+          <figure class="desk-plate js-reveal">
+            <div class="desk-shot">
+              <img src="assets/app-known-v1.webp" width="1200" height="750" alt="视频回顾里给一个词点了「我认识」：这个词变灰，提示以后看视频不再注释" loading="lazy" decoding="async">
+            </div>
+            <figcaption>
+              <span class="pillar-num">02 / MARK AS KNOWN</span>
+              <h3>会的点「我认识」，以后不再注释</h3>
+              <p>列表里已经会的词，点「我认识」，以后看视频就不再给它配中文；点错了可以撤销。也可以勾选几个，一次加进单词本或一次标为认识。</p>
+            </figcaption>
+          </figure>
+
+          <figure class="desk-plate js-reveal">
+            <div class="desk-shot">
+              <img src="assets/app-notebook-v1.webp" width="1200" height="750" alt="「我的单词本」：每个词带中文、词典释义、原句和出处视频，右边显示复习进度" loading="lazy" decoding="async">
+            </div>
+            <figcaption>
+              <span class="pillar-num">03 / NOTEBOOK</span>
+              <h3>单词本和短语录，带着原句记</h3>
+              <p>收进来的每个词和短语都记着当时的原句和出处视频，熟词僻义按这句话里的意思记。看视频时点「我不认识」的也会自动收进来。可以搜索，也能导出 CSV。</p>
+            </figcaption>
+          </figure>
+
+          <figure class="desk-plate js-reveal">
+            <div class="desk-shot">
+              <img src="assets/app-spaced-v1.webp" width="1200" height="750" alt="复习卡片：先看单词和原句，再看中文，按认识、模糊、不认识打分" loading="lazy" decoding="async">
+            </div>
+            <figcaption>
+              <span class="pillar-num">04 / SPACED REVIEW</span>
+              <h3>按间隔复习，直到记牢</h3>
+              <p>复习时先看单词和原句，想一想再看中文，按「认识 / 模糊 / 不认识」打分。不认识的明天再复习，认识的隔 1、3、7、15、30 天越来越久，30 天那一档也认识就算掌握。</p>
+            </figcaption>
+          </figure>
+        </div>
+
+        <p class="desk-foot js-reveal">在控制台的「学习」卡片里打开；词表、单词本和复习记录都只存在你的电脑上。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 / METRICS (Ad Astra Rolling Serif Counters + Slow Orbit + Selective-Color Projector Photo) -->
   <section class="band momentum-band" id="metrics">
     <svg class="orbit-svg" viewBox="0 0 800 800" fill="none" aria-hidden="true">
       <circle cx="400" cy="400" r="190" stroke="rgba(242,242,239,0.22)" stroke-width="0.6" stroke-dasharray="1 8"/>
@@ -432,7 +504,7 @@
       <div class="band-rule">
         <div class="grid-12">
           <div class="col-3 js-reveal">
-            <div class="eyebrow"><span class="diamond"></span><span>04 — BY THE NUMBERS</span></div>
+            <div class="eyebrow"><span class="diamond"></span><span>05 — BY THE NUMBERS</span></div>
           </div>
 
           <div class="col-5 js-reveal">
@@ -480,13 +552,13 @@
     </div>
   </section>
 
-  <!-- 04 / OFFICIAL SERVICE (pricing) -->
+  <!-- 06 / OFFICIAL SERVICE (pricing) -->
   <section class="band pricing-band" id="pricing">
     <div class="wrap">
       <div class="band-rule">
         <div class="grid-12" style="margin-bottom:40px">
           <div class="col-3 js-reveal">
-            <div class="eyebrow"><span class="diamond gold"></span><span>05 — OFFICIAL SERVICE</span></div>
+            <div class="eyebrow"><span class="diamond gold"></span><span>06 — OFFICIAL SERVICE</span></div>
           </div>
           <div class="col-9 js-reveal">
             <h2 class="editorial-h2">不想申请 API Key？<em>买一个激活码就能用</em></h2>
@@ -539,13 +611,13 @@
     </div>
   </section>
 
-  <!-- 05 / DOWNLOAD (Ad Astra Hairline Directory — Zero Boxy Cards) -->
+  <!-- 07 / DOWNLOAD (Ad Astra Hairline Directory — Zero Boxy Cards) -->
   <section class="band" id="download">
     <div class="wrap">
       <div class="band-rule">
         <div class="grid-12" style="margin-bottom:44px">
           <div class="col-3 js-reveal">
-            <div class="eyebrow"><span class="diamond"></span><span>06 — DOWNLOAD</span></div>
+            <div class="eyebrow"><span class="diamond"></span><span>07 — DOWNLOAD</span></div>
           </div>
           <div class="col-9 js-reveal">
             <h2 class="editorial-h2">下载桌面程序与<em>浏览器插件</em></h2>
@@ -564,7 +636,7 @@
             <div class="dl-idx">01</div>
             <div class="dl-info">
               <h3>Adaptive Subs 桌面程序</h3>
-              <div class="dl-sub-meta" id="dlDesktopMeta">WINDOWS 10 / 11 (64-BIT) · V0.5.0</div>
+              <div class="dl-sub-meta" id="dlDesktopMeta">WINDOWS 10 / 11 (64-BIT) · V0.6.0</div>
               <p>免管理员权限安装到当前用户目录，内置离线语音识别模型与 4 万词表，卸载或更新不会丢失你的个人学习记录。</p>
               <div class="dl-footnote">
                 个人开源项目暂未申请商业代码签名证书，首次运行若 Windows 提示「已保护你的电脑」，点击 <strong>更多信息 → 仍要运行</strong> 即可；也可前往 <a id="dlReleases" href="https://github.com/LuoYu2233/adaptive-subs-app/releases" target="_blank" rel="noopener">GitHub Releases</a> 核对发布记录。
@@ -620,13 +692,13 @@
     </div>
   </section>
 
-  <!-- 05 / FAQ -->
+  <!-- 08 / FAQ -->
   <section class="band" id="faq">
     <div class="wrap">
       <div class="band-rule">
         <div class="grid-12">
           <div class="col-4 js-reveal">
-            <div class="eyebrow" style="margin-bottom:16px"><span class="diamond"></span><span>07 — FAQ</span></div>
+            <div class="eyebrow" style="margin-bottom:16px"><span class="diamond"></span><span>08 — FAQ</span></div>
             <h2 class="editorial-h2">常见问题</h2>
           </div>
 
@@ -645,7 +717,7 @@
               </details>
               <details class="faq-item">
                 <summary>我的 API Key、词汇记录和观看内容会上传到开发者服务器吗？</summary>
-                <p>本项目不设账号体系或数据统计服务器：API Key 和激活码保存在本机 <code>%LOCALAPPDATA%\AdaptiveSubs\config.env</code>，词汇记录保存在本机 <code>profile.json</code>，从不上传；桌面服务仅监听本机回环地址 <code>127.0.0.1</code>。</p>
+                <p>本项目不设账号体系或数据统计服务器：API Key 和激活码保存在本机 <code>%LOCALAPPDATA%\AdaptiveSubs\config.env</code>，词汇记录保存在本机 <code>profile.json</code>，单词本、短语录和复习记录也都存在本机，从不上传；桌面服务仅监听本机回环地址 <code>127.0.0.1</code>。</p>
                 <p>自带 API Key 时，字幕文字由你的电脑直接发给你选的模型服务商。使用官方服务时，字幕文字会经过我们的中转服务器 <code>api.minigwen.online</code> 转发给 DeepSeek 生成注释；服务器只记录每次调用的 token 数用于扣费，不保存字幕和注释内容。详见 <a href="privacy.html">隐私政策</a>。</p>
               </details>
               <details class="faq-item">
@@ -663,6 +735,11 @@
               <details class="faq-item">
                 <summary>「推荐片源」里的视频是哪来的？</summary>
                 <p>是我们从 B 站上整理的公开英语剧集、电影和 TED 演讲合集，视频本身都在 B 站，由各自的上传者发布，详情页会注明来源。片单会不定期更新，程序启动后自动获取最新版本。部分视频画面里自带中文字幕，我们会标出来，播放下载版时自动打开遮挡板。</p>
+              </details>
+              <details class="faq-item">
+                <summary>看完视频，生词怎么复习？</summary>
+                <p>在桌面程序控制台的「学习」卡片里打开「视频回顾」，选一条看过的视频，就能看到这条视频里你可能不认识的单词和短语，连同原句和整句翻译。想记的加进「单词本」或「短语录」，已经会的点「我认识」，以后看视频就不再注释；看视频时点过「我不认识」的词也会自动收进单词本。</p>
+                <p>点「开始复习」，按「认识 / 模糊 / 不认识」给每个词打分：不认识的明天再复习，认识的隔 1、3、7、15、30 天越来越久，30 天那一档也认识就算掌握。单词本可以导出 CSV。</p>
               </details>
               <details class="faq-item">
                 <summary>不会申请 API Key 怎么办？</summary>
@@ -736,10 +813,10 @@
 <div class="video-modal" id="videoModal" role="dialog" aria-modal="true" aria-label="Adaptive Subs 视频介绍" hidden>
   <div class="video-modal-box">
     <div class="video-modal-bar">
-      <span>ADAPTIVE SUBS · 产品介绍视频 (01:31)</span>
+      <span>ADAPTIVE SUBS · 产品介绍视频 (02:01)</span>
       <button class="video-modal-close" id="closeVideoModal" type="button">ESC · 关闭</button>
     </div>
-    <video id="modalVideo" src="assets/AdaptiveSubs-intro.mp4" poster="assets/video-poster.webp" controls playsinline preload="none"></video>
+    <video id="modalVideo" src="assets/AdaptiveSubs-intro-v2.mp4" poster="assets/video-poster-v2.webp" controls playsinline preload="none"></video>
   </div>
 </div>
 

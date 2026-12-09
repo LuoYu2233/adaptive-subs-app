@@ -1,15 +1,15 @@
 // Adaptive Subs 官网统一配置 —— 买了域名开通 Cloudflare R2 或 Edge 商店过审后，只需改这里！
 window.ASUBS_CONFIG = {
-  version: "0.5.0",
-  releaseDate: "2026-12-08",
+  version: "0.6.0",
+  releaseDate: "2026-12-09",
 
   // 下载地址（全走国内高速直连）：
   // - 250 MB Windows 安装包走腾讯云 COS 上海机房（防盗链白名单 minigwen.online，实测 ~10+ MB/s）
   // - 80 KB 浏览器插件直接托管在 minigwen.online/downloads/（阿里云 ESA 香港节点秒下）
   downloads: {
-    setupExe: "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.5.0/AdaptiveSubs-Setup.exe",
+    setupExe: "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.0/AdaptiveSubs-Setup.exe",
     setupSize: "约 250 MB",
-    portableZip: "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.5.0/AdaptiveSubs-Windows.zip",
+    portableZip: "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.0/AdaptiveSubs-Windows.zip",
     portableSize: "约 259 MB",
     extensionZip: "downloads/AdaptiveSubs-Extension.zip",
     extensionSize: "约 80 KB",
