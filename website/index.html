@@ -988,17 +988,19 @@
     shownUsers = n;
     countEls.forEach((el) => { el.hidden = false; el.classList.toggle("bump", !!bump); });
     cancelAnimationFrame(countAnim);
+    const show = (v) => document.querySelectorAll(".js-user-num").forEach((el) => { el.textContent = v.toLocaleString("zh-CN"); });
+    if (bump) setTimeout(() => countEls.forEach((el) => el.classList.remove("bump")), 2100);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!from || reduce) { show(n); return; }
+    // count up from the old number; the final number is written even if animation frames never run
     const start = performance.now();
-    const dur = from && !reduce ? 900 : 0;
     const step = (t) => {
-      const k = dur ? Math.min(1, (t - start) / dur) : 1;
-      const v = Math.round(from + (n - from) * (1 - Math.pow(1 - k, 3)));
-      document.querySelectorAll(".js-user-num").forEach((el) => { el.textContent = v.toLocaleString("zh-CN"); });
-      if (k < 1) countAnim = requestAnimationFrame(step);
-      else if (bump) setTimeout(() => countEls.forEach((el) => el.classList.remove("bump")), 1200);
+      const k = Math.min(1, (t - start) / 900);
+      show(Math.round(from + (n - from) * (1 - Math.pow(1 - k, 3))));
+      if (k < 1 && shownUsers === n) countAnim = requestAnimationFrame(step);
     };
     countAnim = requestAnimationFrame(step);
+    setTimeout(() => { if (shownUsers === n) { cancelAnimationFrame(countAnim); show(n); } }, 1000);
   }
   async function refreshUsers() {
     if (!STATS || document.hidden) return;
