@@ -37,7 +37,7 @@ ROOT = Path(__file__).parent          # app/: data/ next to the code
 PROJECT = ROOT.parent                 # repository root: .env and the API cache when run from source
 CACHE_DIR = PROJECT / ".cache"
 MIN_RANK = 1500                       # fallback only if word_difficulty.json is absent
-LEVELS = [1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10000, 12000, 15000, 20000]
+LEVELS = [1000, 1500, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000]   # shown vocabulary (70% rank)
 
 # Chinese-learner calibrated 1-5 grade -> IRT difficulty b_p (matches vocab_test_cat.json v2)
 GRADE_B = {1: 6.8, 2: 7.7, 3: 8.6, 4: 9.5, 5: 10.4}
@@ -501,6 +501,23 @@ def assign_difficulty(cues: list[dict]) -> None:
             n["lv"] = int(round(math.exp(b)))
 
 
+def refresh_word_difficulty(data: dict) -> dict:
+    """Re-read b/a of word notes from the current word table (saved results carry the b of the day
+    they were made; the table changes, e.g. when model-ranked words were lowered). In place; returns data."""
+    diff_map, _, _ = load_difficulty()
+    if not diff_map:
+        return data
+    for c in data.get("cues") or []:
+        for n in c.get("notes") or []:
+            if n.get("kind") == "word":
+                hit = diff_map.get(str(n.get("key") or ""))
+                if hit:
+                    n["b"] = round(hit[0], 3)
+                    n["a"] = round(hit[1], 2)
+                    n["lv"] = int(round(math.exp(hit[0])))
+    return data
+
+
 # Keep alias for any external caller
 blend_word_levels = assign_difficulty
 
@@ -535,7 +552,7 @@ def unify_glosses(cues: list[dict]) -> None:
 def visible_notes(cues: list[dict], level: int, max_repeat: int = 2, per_line: int = 3) -> list[list[dict]]:
     """Approximate export helper using IRT probability at theta corresponding to level."""
     import profile_store as PS
-    th = PS.theta_from_vhat(level) - PS.DEFAULT_DELTA
+    th = PS.theta_from_display(level) - PS.DEFAULT_DELTA
     th_p = th + PS.PHRASE_PRIOR_OFFSET
     count: dict[str, int] = {}
     out = []

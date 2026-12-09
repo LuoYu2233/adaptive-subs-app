@@ -1,6 +1,7 @@
 "use strict";
-const LEVELS = [1500, 2000, 2500, 3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000];
-const DEFAULTS = { enabled: true, level: 3000, pref: "concise", mode: "adaptive", gloss: "over", hideNative: true, pos: "bottom", cover: "on", showProper: true };
+const LEVELS = [1000, 1500, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000];   // shown scale (see content.js)
+const K70 = Math.log(7 / 3) / 2;
+const DEFAULTS = { enabled: true, level: 1500, pref: "concise", mode: "adaptive", gloss: "over", hideNative: true, pos: "bottom", cover: "on", showProper: true };
 const normPref = (v) => (v === "detailed" ? "detailed" : "concise");
 const $ = (s) => document.querySelector(s);
 let cfg = { ...DEFAULTS };
@@ -16,8 +17,9 @@ function render() {
   const i = Math.max(0, LEVELS.indexOf(level()));
   $("#level").value = i;
   $("#levelValue").textContent = `≈ ${LEVELS[i].toLocaleString("en-US")} 词`;
-  $("#levelNote").textContent = !prof ? "程序没开时只保存在这个浏览器里" : prof.test
-    ? `3PL 自适应测试（${prof.test.date}）· 拖动可临时微调`
+  $("#levelNote").textContent = !prof ? "程序没开时只保存在这个浏览器里" : prof.test && prof.test.legacy
+    ? "测试方法更新了，建议在程序里重测一次"
+    : prof.test ? `自适应测试（${prof.test.date}）· 拖动可临时微调`
     : prof.setup ? "按考试 / 身份估算起点 · 做一次测试会准很多" : "拖动调整，或建立英语画像自动测准";
   document.querySelectorAll(".seg[data-key]").forEach((seg) => {
     seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(cfg[seg.dataset.key] === b.dataset.v)));
@@ -48,6 +50,12 @@ function save() {
 // below turns it on — so there is no list of UP 主s it was closed for any more.)
 chrome.storage.local.get(["settings"], (r) => {
   cfg = { ...DEFAULTS, ...((r && r.settings) || {}) };
+  if (r && r.settings && r.settings.level && r.settings.levelScale !== 3) {   // saved on an older scale (see content.js)
+    const th = r.settings.levelScale === 2 ? Math.log(cfg.level / Math.atan(2)) : Math.log(cfg.level / 1.55);
+    cfg.level = nearest(Math.exp(th - K70));
+  }
+  cfg.levelScale = 3;
+  if (!LEVELS.includes(cfg.level)) cfg.level = DEFAULTS.level;
   cfg.pref = normPref(cfg.pref);
   render();
 });
@@ -136,6 +144,17 @@ chrome.runtime.sendMessage({ type: "health" }, (r) => {
   if (r && r.setup) {
     btn.hidden = false;
     btn.onclick = () => chrome.tabs.create({ url: r.setup });
+  }
+  if (r && r.learn) {
+    chrome.runtime.sendMessage({ type: "learn" }, (l) => {
+      if (chrome.runtime.lastError || !l || l.error) return;
+      $("#learnText").innerHTML = l.due
+        ? `今天要复习 <b>${l.due}</b> 个 · 单词本 ${l.words} · 短语录 ${l.phrases}`
+        : `单词本 <b>${l.words}</b> 个 · 短语录 <b>${l.phrases}</b> 个${l.words + l.phrases ? " · 今天没有要复习的" : ""}`;
+      $("#openLearn").textContent = l.due ? "去复习 ›" : "视频回顾 ›";
+      $("#openLearn").onclick = () => chrome.tabs.create({ url: r.learn + (l.due ? "?tab=review" : "") });
+      $("#learnBox").hidden = false;
+    });
   }
   if (r && r.profile) {
     $("#openProfile").onclick = () => chrome.tabs.create({ url: r.profile });

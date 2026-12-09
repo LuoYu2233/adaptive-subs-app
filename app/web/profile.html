@@ -88,6 +88,9 @@
   .cat-opt.picked { border-color: var(--accent); background: var(--accent); color: #1b1300; font-weight: 700; }
   .cat-opt .kbd { font-size: 11px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; line-height: 1.5; }
   .cat-opt.picked .kbd { border-color: rgba(27,19,0,.3); color: #1b1300; }
+  .cat-opt.right { border-color: #3fb37f; background: rgba(63,179,127,.16); }
+  .cat-opt.picked:not(.right) { border-color: #e0605a; background: rgba(224,96,90,.18); color: var(--ink); }
+  .cat-opt.picked:not(.right) .kbd { border-color: var(--line); color: var(--ink-2); }
   .cat-skip { margin-top: 12px; font: inherit; font-size: 14px; color: var(--ink-2); background: none; border: 1.5px dashed var(--line);
     border-radius: 10px; padding: 8px 26px; cursor: pointer; transition: border-color .12s, color .12s; }
   .cat-skip:hover { border-color: var(--accent); color: var(--ink); }

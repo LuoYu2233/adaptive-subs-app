@@ -37,3 +37,7 @@ webview/
 
 # raw third-party datasets used to build app/data/* (keep out of git)
 tools/raw_data/
+
+# learning data written when running from source (personal)
+history.json
+notebook.json

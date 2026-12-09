@@ -1,4 +1,4 @@
-/* Profile page: identity, exam scores (prior only), and 3PL-IRT Computerized Adaptive Test (CAT).
+/* Profile page: identity, exam scores (prior only), and the adaptive vocabulary test.
    Saves to the local program (/api/profile), shared by the browser extension and the player. */
 (() => {
   "use strict";
@@ -87,7 +87,7 @@
         <div class="big">≈ ${fmt(P.level)}<small>词</small></div>
         <div class="facts">
           <div>${[ident, P.profile.field].filter(Boolean).map(esc).join("，") || "身份未填"}${exams.length ? "，" + esc(exams.join("、")) : ""}</div>
-          <div>词汇能力：<b>${P.test ? `3PL 自适应测试（${esc(P.test.date)}，单词 ${P.test.n_words || "?"} 题 + 短语 ${P.test.n_phrases || "?"} 题）` : "按考试 / 身份估算起点，建议做一次词汇测试"}</b></div>
+          <div>词汇能力：<b>${P.test ? (P.test.legacy ? `旧版测试（${esc(P.test.date)}），测试方法更新了，建议重测` : `自适应测试（${esc(P.test.date)}，单词 ${P.test.n_words || "?"} 题 + 短语 ${P.test.n_phrases || "?"} 题）`) : "按考试 / 身份估算起点，建议做一次词汇测试"}</b></div>
           <div>短语水平：<b>${esc(irt.phrase_tier || "默认按高考短语起步")}</b></div>
           <div>在线自校准：${calText}</div>
           <div>看视频标记：认识 <b>${P.stats.marked_known}</b> 个，不认识 <b>${P.stats.marked_unknown}</b> 个${tempCount ? `，临时生词 <b>${tempCount}</b> 个` : ""}</div>
@@ -117,12 +117,12 @@
     if (!n) return;
     const chip = (k, extra = "") => `<span class="mk">${formatMarkLabel(k)}${extra}<button type="button" data-clear="${esc(k)}" aria-label="恢复 ${esc(k)}">×</button></span>`;
     $("#marks").innerHTML = `
-      ${m.unknown.length ? `<div class="muted">我不认识（总是注释）</div><div class="marks">${m.unknown.map((k) => chip(k)).join("")}</div>` : ""}
+      ${m.unknown.length ? `<div class="muted">我不认识（总是注释，也收在<a href="/learn?tab=word">单词本 / 短语录</a>里，点 × 会一起删掉）</div><div class="marks">${m.unknown.map((k) => chip(k)).join("")}</div>` : ""}
       ${temps.length ? `<div class="muted" style="margin-top:12px">临时生词（看片查过的词，再看几次不查自动恢复）</div><div class="marks">${temps.map(([k, info]) => chip(k, `<small class="muted"> · 剩${info.rem}次</small>`)).join("")}</div>` : ""}
       ${m.known.length ? `<div class="muted" style="margin-top:12px">我认识（不再注释）</div><div class="marks">${m.known.map((k) => chip(k)).join("")}</div>` : ""}
       <div class="actions">
         ${P.calib ? `<button class="btn" type="button" id="resetCalib">重置在线校准</button>` : ""}
-        ${(m.known.length + m.unknown.length + temps.length) ? `<button class="btn" type="button" id="resetMarks">清空全部标记</button>` : ""}
+        ${(m.known.length + m.unknown.length + temps.length) ? `<button class="btn" type="button" id="resetMarks" title="单词本和短语录里还在学的词不受影响">清空全部标记</button>` : ""}
       </div>`;
   }
 
@@ -138,56 +138,83 @@
     } catch (err) { alert(err.message); }
   });
 
-  // ----------------------------------------------- 3PL-IRT adaptive test ----
-  const GRID_MIN = 3.5, GRID_STEP = 0.02, GRID_N = 426;   // [3.50 .. 12.00]
-  const GRID = Array.from({ length: GRID_N }, (_, i) => GRID_MIN + i * GRID_STEP);
-  const WORD_MIN = 12, WORD_MAX = 35, WORD_SE_STOP = 0.16;
-  const PHRASE_N = 8;
+  // ------------------------------------------------------- adaptive test ----
+  // Same method as the standalone test page (tools/vocab_test_template.html), after TestYourVocab.org's
+  // published method: Bayesian grid over theta; a known word is answered right except 5% slips; an unknown
+  // word is guessed with probability gamma (right 1 in 4) or answered 不认识. gamma comes from this person's
+  // own wrong / right counts only, so 不认识 never raises the estimate and a wrong guess never costs less.
+  // Next item: the unused one that leaves the smallest expected spread of theta (one of the best 3).
+  // Shown vocabulary = rank where P(know) is 70% (same as the program's profile_store.display_level).
+  const GRID = Array.from({ length: 401 }, (_, i) => 4 + i * 0.02);      // [4.00 .. 12.00]
+  const LAM = 0.05, K70 = Math.log(7 / 3) / 2;
+  const WORD_MAX = 40, WORD_MIN_STOP = 20, WORD_MIN_END = 10, STOP_REL = 0.25, PHRASE_N = 8;
+  const WORD_PRIOR = [8.2, 1.2], PHRASE_PRIOR_SD = 0.9;
+  const RECENT_KEY = "asubs-test-recent";
 
   const sig = (x) => (x >= 0 ? 1 / (1 + Math.exp(-x)) : Math.exp(x) / (1 + Math.exp(x)));
-  const p3 = (th, a, b, c) => c + (1 - c) * sig(a * (th - b));
-  const info3 = (th, a, b, c) => {
-    const p = p3(th, a, b, c);
-    return a * a * ((1 - p) / p) * Math.pow((p - c) / (1 - c), 2);
-  };
+  const shownVocab = (th) => Math.max(300, Math.round(Math.min(40000, Math.exp(th - K70)) / 100) * 100);
 
-  function initPosterior(mu0, sd0) {
-    return GRID.map((g) => -0.5 * Math.pow((g - mu0) / sd0, 2));
+  function gammaOf(resps) {
+    let W = 0, C = 0;
+    for (const r of resps) { if (r.ans === "ok") C++; else if (r.ans === "wrong") W++; }
+    const g = (4 / 3 * W + 1) / (W + C + 6);
+    return Math.min(0.95, Math.max(0.1, g / (1 - g)));
+  }
+  function pAns(th, a, b, ans, gam) {
+    const k = (1 - LAM) * sig(a * (th - b));
+    return ans === "ok" ? k + (1 - k) * gam / 4 : ans === "wrong" ? (1 - k) * 0.75 * gam : (1 - k) * (1 - gam);
+  }
+  function posterior(resps, mu, sd, gam) {
+    const lp = GRID.map((g) => -0.5 * ((g - mu) / sd) ** 2);
+    for (const r of resps) for (let i = 0; i < GRID.length; i++) lp[i] += Math.log(pAns(GRID[i], r.a, r.b, r.ans, gam));
+    let mx = -Infinity; for (const x of lp) if (x > mx) mx = x;
+    let z = 0; const w = lp.map((x) => { const e = Math.exp(x - mx); z += e; return e; });
+    return w.map((x) => x / z);
+  }
+  function quant(w, q) {
+    let c = 0;
+    for (let i = 0; i < w.length; i++) { c += w[i]; if (c >= q) return GRID[i] - 0.02 * (c - q) / w[i] + 0.01; }
+    return GRID[GRID.length - 1];
+  }
+  function summarize(w) {
+    let m = 0, m2 = 0; w.forEach((x, i) => { m += x * GRID[i]; m2 += x * GRID[i] * GRID[i]; });
+    return { est: quant(w, 0.5), lo: quant(w, 0.025), hi: quant(w, 0.975), se: Math.sqrt(Math.max(0, m2 - m * m)) };
+  }
+  function loadRecent() { try { return new Set(JSON.parse(localStorage.getItem(RECENT_KEY) || "[]")); } catch { return new Set(); } }
+  function saveRecent(words) {
+    try {
+      const old = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+      localStorage.setItem(RECENT_KEY, JSON.stringify(words.concat(old.filter((x) => !words.includes(x))).slice(0, 120)));
+    } catch { /* storage unavailable */ }
   }
 
-  function eap(logpost) {
-    let mx = -Infinity;
-    for (let i = 0; i < GRID_N; i++) if (logpost[i] > mx) mx = logpost[i];
-    let sum = 0, mean = 0;
-    const w = new Float64Array(GRID_N);
-    for (let i = 0; i < GRID_N; i++) {
-      w[i] = Math.exp(logpost[i] - mx);
-      sum += w[i];
-      mean += w[i] * GRID[i];
+  // pool: bank items; used: Set of indices; w/gam: current posterior; est: its median
+  function pickNextItem(pool, used, w, gam, est, recent, first) {
+    const name = (it) => it.word || it.phrase;
+    if (first) {
+      const easy = [];
+      pool.forEach((it, j) => { if (!used.has(j) && !recent.has(name(it)) && it.b >= 6.3 && it.b <= 6.8) easy.push(j); });
+      if (easy.length) return easy[Math.floor(Math.random() * easy.length)];
     }
-    mean /= sum;
-    let varSum = 0;
-    for (let i = 0; i < GRID_N; i++) varSum += w[i] * Math.pow(GRID[i] - mean, 2);
-    return { est: mean, se: Math.sqrt(varSum / sum) };
-  }
-
-  function updatePosterior(logpost, a, b, c, correct) {
-    for (let i = 0; i < GRID_N; i++) {
-      const p = p3(GRID[i], a, b, c);
-      logpost[i] += Math.log(Math.max(1e-12, correct ? p : 1 - p));
-    }
-  }
-
-  function pickNextItem(pool, used, est, c, topK) {
+    const live = []; w.forEach((x, i) => { if (x > 1e-6) live.push(i); });
     const scored = [];
-    for (let i = 0; i < pool.length; i++) {
-      if (used.has(i)) continue;
-      const it = pool[i];
-      scored.push({ i, inf: info3(est, it.a, it.b, c) });
+    for (const pass of [0, 1]) {
+      pool.forEach((it, j) => {
+        if (used.has(j) || (pass === 0 && recent.has(name(it))) || Math.abs(it.b - est) > 2.5) return;
+        let ev = 0;
+        for (const ans of ["ok", "wrong", "idk"]) {
+          let z = 0, m = 0, m2 = 0;
+          for (const i of live) { const q = w[i] * pAns(GRID[i], it.a, it.b, ans, gam); z += q; m += q * GRID[i]; m2 += q * GRID[i] * GRID[i]; }
+          if (z > 0) ev += m2 - m * m / z;
+        }
+        scored.push([ev, j]);
+      });
+      if (scored.length >= 3) break;
     }
-    scored.sort((x, y) => y.inf - x.inf);
-    const k = Math.min(topK, scored.length);
-    return scored[Math.floor(Math.random() * k)].i;
+    if (!scored.length) pool.forEach((it, j) => { if (!used.has(j)) scored.push([Math.abs(it.b - est), j]); });
+    scored.sort((x, y) => x[0] - y[0]);
+    const top = scored.slice(0, 3);
+    return top[Math.floor(Math.random() * top.length)][1];
   }
 
   let bank = null, T = null, busy = false;
@@ -201,42 +228,37 @@
   }
 
   function newTest() {
-    const mu0 = (P && P.prior_theta) || 7.8;
-    const c = (bank && bank.guessing_c) || 0.10;
     T = {
       stage: "intro",
-      c,
-      wordLogPost: initPosterior(mu0, 0.80),
-      wordUsed: new Set(),
-      wordCount: 0,
-      wordRight: 0,
-      wordEst: mu0,
-      wordSe: 0.80,
-      phrLogPost: null,
-      phrUsed: new Set(),
-      phrCount: 0,
-      phrRight: 0,
-      phrEst: mu0 - 1.0,
-      phrSe: 0.90,
+      recent: loadRecent(),
+      words: [], wordUsed: new Set(), word: { est: WORD_PRIOR[0], lo: 0, hi: 0, se: WORD_PRIOR[1] },
+      phrs: [], phrUsed: new Set(), phrMu: 0, phr: { est: 0, se: PHRASE_PRIOR_SD },
+      gam: 0.2,
       cur: null,         // { item, opts }
       picked: null,
     };
   }
 
+  function wordState() {
+    T.gam = gammaOf(T.words);
+    const w = posterior(T.words, WORD_PRIOR[0], WORD_PRIOR[1], T.gam);
+    T.word = summarize(w);
+    return w;
+  }
+
+  function startPhrases() {
+    const offset = bank.phrase_prior_offset != null ? bank.phrase_prior_offset : -1.0;
+    T.phrMu = Math.max(5.5, Math.min(10.5, T.word.est + offset));
+    T.phr = { est: T.phrMu, se: PHRASE_PRIOR_SD };
+    T.stage = "phrases";
+  }
+
   function nextQuestion() {
     if (T.stage === "words") {
-      const st = eap(T.wordLogPost);
-      T.wordEst = st.est; T.wordSe = st.se;
-      if ((T.wordCount >= WORD_MIN && st.se < WORD_SE_STOP) || T.wordCount >= WORD_MAX) {
-        // Transition to the 8-question phrase CAT (prior starts conservatively lower: theta_word - 1.0)
-        const offset = bank.phrase_prior_offset != null ? bank.phrase_prior_offset : -1.0;
-        const muP = Math.max(5.5, Math.min(10.5, T.wordEst + offset));
-        T.phrLogPost = initPosterior(muP, 0.90);
-        T.phrEst = muP; T.phrSe = 0.90;
-        T.stage = "phrases";
-        return nextQuestion();
-      }
-      const idx = pickNextItem(bank.words, T.wordUsed, st.est, T.c, 5);
+      const w = wordState(), n = T.words.length;
+      const relOk = shownVocab(T.word.hi) / shownVocab(T.word.est) - 1 <= STOP_REL && 1 - shownVocab(T.word.lo) / shownVocab(T.word.est) <= STOP_REL;
+      if (n >= WORD_MAX || (n >= WORD_MIN_STOP && relOk)) { startPhrases(); return nextQuestion(); }
+      const idx = pickNextItem(bank.words, T.wordUsed, w, T.gam, T.word.est, T.recent, n === 0);
       T.wordUsed.add(idx);
       const item = bank.words[idx];
       T.cur = { item, opts: shuffle([item.zh, ...item.distractors]) };
@@ -245,10 +267,11 @@
       return;
     }
     if (T.stage === "phrases") {
-      const st = eap(T.phrLogPost);
-      T.phrEst = st.est; T.phrSe = st.se;
-      if (T.phrCount >= PHRASE_N) return finish();
-      const idx = pickNextItem(bank.phrases, T.phrUsed, st.est, T.c, 4);
+      const gam = gammaOf(T.words.concat(T.phrs));
+      const w = posterior(T.phrs, T.phrMu, PHRASE_PRIOR_SD, gam);
+      T.phr = summarize(w);
+      if (T.phrs.length >= PHRASE_N) return finish();
+      const idx = pickNextItem(bank.phrases, T.phrUsed, w, gam, T.phr.est, T.recent, false);
       T.phrUsed.add(idx);
       const item = bank.phrases[idx];
       T.cur = { item, opts: shuffle([item.zh, ...item.distractors]) };
@@ -263,28 +286,32 @@
     T.picked = choice;
     renderTest();
     const item = T.cur.item;
-    const correct = choice !== "__skip__" && choice === item.zh;
-    if (T.stage === "words") {
-      updatePosterior(T.wordLogPost, item.a, item.b, T.c, correct);
-      T.wordCount++;
-      if (correct) T.wordRight++;
-    } else {
-      updatePosterior(T.phrLogPost, item.a, item.b, T.c, correct);
-      T.phrCount++;
-      if (correct) T.phrRight++;
-    }
-    setTimeout(() => { busy = false; nextQuestion(); }, 130);
+    const ans = choice === "__skip__" ? "idk" : choice === item.zh ? "ok" : "wrong";
+    (T.stage === "words" ? T.words : T.phrs).push({ b: item.b, a: item.a || (T.stage === "words" ? 2.0 : 1.8), ans, key: item.word || item.phrase });
+    setTimeout(() => { busy = false; nextQuestion(); }, ans === "ok" ? 160 : 450);
+  }
+
+  function endWords() {
+    if (busy || !T || T.stage !== "words" || T.words.length < WORD_MIN_END) return;
+    wordState();
+    startPhrases();
+    nextQuestion();
   }
 
   async function finish() {
     T.stage = "saving";
     renderTest();
+    saveRecent(T.words.concat(T.phrs).map((r) => r.key));
+    const right = (rs) => rs.filter((r) => r.ans === "ok").length;
+    T.summary = { nw: T.words.length, nwr: right(T.words), np: T.phrs.length, npr: right(T.phrs),
+                  lo: shownVocab(T.word.lo), hi: shownVocab(T.word.hi) };
     try {
       P = await api("/api/profile", {
         test: {
-          theta: T.wordEst, se: T.wordSe,
-          theta_phr: T.phrEst, se_phr: T.phrSe,
-          n_words: T.wordCount, n_phrases: T.phrCount,
+          method: 2,
+          theta: T.word.est, se: T.word.se,
+          theta_phr: T.phr.est, se_phr: T.phr.se,
+          n_words: T.words.length, n_phrases: T.phrs.length,
         },
       });
       T.stage = "result";
@@ -304,10 +331,13 @@
       return;
     }
     if (T.stage === "intro") {
+      const legacy = P && P.test && P.test.legacy;
       box.innerHTML = `
-        <p class="sub">约 3 分钟，四选一自适应测试：根据你的答题实时调难易，通常 <b>20–30 道单词题 + 8 道短语题</b> 就能测准。<br>
-        遇到不会的直接点<b>「不认识」</b>跳过，不要瞎猜，这样结果最准。支持键盘 <b>1–4</b> 选答案、<b>空格</b>跳过。</p>
-        ${P && P.test ? `<p class="muted" style="font-size:13px">上次测试：≈ ${fmt(P.test.est)} 词（${esc(P.test.date)}）。再测一次会覆盖上次的结果。</p>` : ""}
+        ${legacy ? `<p class="msg">测试方法更新了：现在的出题和计分更准，注释也直接按新测试的结果来。建议重测一次。</p>` : ""}
+        <p class="sub">约 3–4 分钟，四选一自适应测试：每答一题都重新估计你的水平，下一题挑最能测准的。
+        最多 <b>40 道单词题</b>（答满 10 题后可以提前结束单词部分），再加 <b>8 道短语题</b>。<br>
+        不认识就点<b>「不认识」</b>：猜错扣的分不会比「不认识」少，不必硬猜。支持键盘 <b>1–4</b> 选答案、<b>空格</b>跳过。</p>
+        ${P && P.test ? `<p class="muted" style="font-size:13px">上次测试：≈ ${fmt(P.test.est)} 词（${esc(P.test.date)}${legacy ? "，旧版测试" : ""}）。再测一次会覆盖上次的结果。</p>` : ""}
         <div class="actions"><button class="btn primary" type="button" data-act="start">${P && P.test ? "重新测试" : "开始测试"}</button></div>`;
       return;
     }
@@ -316,26 +346,30 @@
       const it = T.cur.item;
       const headWord = isPhr ? it.phrase : it.word;
       const badge = isPhr ? (KIND_NAMES[it.kind] || "短语") : (POS_NAMES[it.pos] || it.pos);
-      const pct = isPhr
-        ? Math.min(100, 75 + (T.phrCount / PHRASE_N) * 25)
-        : Math.min(75, Math.max(T.wordCount / 28, Math.max(0, (0.80 - T.wordSe) / (0.80 - WORD_SE_STOP))) * 75);
-      const counter = isPhr
-        ? `短语第 ${T.phrCount + 1} / ${PHRASE_N} 题`
-        : `单词第 ${T.wordCount + 1} 题（精确定位中）`;
+      const nW = T.words.length;
+      const pct = isPhr ? Math.min(100, 80 + (T.phrs.length / PHRASE_N) * 20) : Math.min(80, (nW / WORD_MAX) * 80);
+      const counter = isPhr ? `短语第 ${T.phrs.length + 1} / ${PHRASE_N} 题` : `单词第 ${nW + 1} 题 / 最多 ${WORD_MAX} 题`;
+      const live = !isPhr && nW >= 3
+        ? `当前估计 ≈ ${fmt(shownVocab(T.word.est))} 词（95% 区间 ${fmt(shownVocab(T.word.lo))}–${fmt(shownVocab(T.word.hi))}）`
+        : isPhr ? `单词部分：≈ ${fmt(shownVocab(T.word.est))} 词` : "答几题后显示估计值";
       box.innerHTML = `
         <div class="test-head">
           <span><span class="cat-phase">${isPhr ? "第二部分 · 短语" : "第一部分 · 单词"}</span>${counter}</span>
           <span>${Math.round(pct)}%</span>
         </div>
         <div class="progress"><span style="width:${pct.toFixed(1)}%"></span></div>
+        <div class="test-head" style="margin-top:8px"><span>${live}</span>
+          ${isPhr ? "" : `<button type="button" class="btn" data-act="endwords" ${nW >= WORD_MIN_END ? "" : "disabled"}>${nW >= WORD_MIN_END ? "结束单词部分" : `答满 ${WORD_MIN_END} 题后可提前结束`}</button>`}</div>
         <div class="cat-card">
           <div class="cat-word">${esc(headWord)}<span class="cat-pos">${esc(badge)}</span></div>
           <div class="cat-ex">${esc(it.example)}</div>
           <div class="cat-grid">
-            ${T.cur.opts.map((o, k) => `
-              <button type="button" class="cat-opt${T.picked === o ? " picked" : ""}" data-act="pick" data-o="${esc(o)}">
+            ${T.cur.opts.map((o, k) => {
+              const st = T.picked == null ? "" : o === it.zh ? " right" : T.picked === o ? " picked" : "";
+              return `
+              <button type="button" class="cat-opt${st}" data-act="pick" data-o="${esc(o)}">
                 <span class="kbd">${k + 1}</span><span>${esc(o)}</span>
-              </button>`).join("")}
+              </button>`; }).join("")}
           </div>
           <button type="button" class="cat-skip${T.picked === "__skip__" ? " picked" : ""}" data-act="skip">不认识（跳过）</button>
           <div class="cat-hint">快捷键：按 1–4 选释义，按空格跳过</div>
@@ -349,16 +383,17 @@
     if (T.stage === "result") {
       const irt = (P && P.irt) || {};
       const bands = (P && P.test && P.test.bands) || irt.bands || [];
+      const sm = T.summary || {};
       box.innerHTML = `
         ${T.saveError ? `<p class="msg bad">保存失败：${esc(T.saveError)}</p>` : ""}
         <div class="big">≈ ${fmt(P ? P.level : 0)}<small>词</small></div>
-        <p class="muted" style="margin:6px 0 0">共完成 <b>${T.wordCount} 道单词题</b>（答对 ${T.wordRight}）与 <b>${T.phrCount} 道短语题</b>（答对 ${T.phrRight}）。结果已保存，字幕现在起按概率模型实时判定。</p>
+        <p class="muted" style="margin:6px 0 0">95% 区间 ${fmt(sm.lo || 0)}–${fmt(sm.hi || 0)} · 共完成 <b>${sm.nw} 道单词题</b>（答对 ${sm.nwr}）与 <b>${sm.np} 道短语题</b>（答对 ${sm.npr}）。结果已保存。</p>
         <div class="bands">${bands.map((x) => `<div class="band" title="${Math.round(x * 100)}%"><div class="band-bar" style="height:${Math.max(2, x * 100)}%"></div></div>`).join("")}</div>
         <div class="band-labels">${BAND_LABELS.map((l) => `<span>${l}</span>`).join("")}</div>
         <div class="note">
-          每根柱子是你在这个词频段预计认识的比例，越往右越难。<br>
+          词汇量是你认识率还有 70% 的那个难度的排名：比它常见的词你认识七成以上。每根柱子是你在这个词频段预计认识的比例，越往右越难。<br>
           <b>短语水平：</b>${esc(irt.phrase_tier || "")}<br>
-          看视频时系统会自动计入一点听看折扣，并按你在插件里选的档位（精简 55% / 详细 30%）决定是否注释。
+          看视频时会再打一点听看折扣（看视频时会自动校准），然后按你选的档位注释：精简是不认识的概率 ≥ 50%，详细是 ≥ 30%。
         </div>
         <div class="actions"><button class="btn" type="button" data-act="again">再测一次</button></div>`;
     }
@@ -371,6 +406,7 @@
     if (act === "start") { T.stage = "words"; nextQuestion(); }
     else if (act === "pick") answer(b.dataset.o);
     else if (act === "skip") answer("__skip__");
+    else if (act === "endwords") endWords();
     else if (act === "again") { newTest(); T.stage = "words"; nextQuestion(); }
   });
 
@@ -386,6 +422,8 @@
       answer("__skip__");
     }
   });
+
+  window.ASUBS_TEST = { state: () => T, answer, endWords, bank: () => bank };     // for automated checks
 
   // ------------------------------------------------------------------ boot ---
   (async () => {

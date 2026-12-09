@@ -6,6 +6,9 @@ Mapping:
   - Aligned UK spelling variants (962) inherit the EXACT same concept_rank & b as their US headword,
     marked with is_uk=1 so profile_store.vhat_from_theta() never double-counts UK/US pairs.
   - basic_floor = all entries with concept_rank <= 1,000 (L1 elementary core).
+  - Words whose rank was never measured on Chinese learners (empirical_source == "model") sit 2-3x
+    further out than measured words of the same COCA frequency, so their b is lowered by MODEL_SHIFT
+    (0.7 = rank / 2). concept_rank keeps the original order; only b moves.
 """
 from __future__ import annotations
 
@@ -37,6 +40,7 @@ STAGE_MAP = {
 }
 DEFAULT_A = 2.0
 BASIC_FLOOR_RANK = 1000
+MODEL_SHIFT = 0.7
 
 
 def main() -> None:
@@ -47,11 +51,14 @@ def main() -> None:
 
     # Pass 1: assign exact 1..N concept_rank to canonical headwords (already sorted easiest -> hardest)
     concept_rank: dict[str, int] = {}
+    model_ranked: set[str] = set()
     rk = 0
     for r in rows:
         if not r["variant_of"]:
             rk += 1
             concept_rank[r["word"]] = rk
+            if r["empirical_source"].strip() == "model":
+                model_ranked.add(r["word"])
     n_concepts = rk
 
     # Pass 2: build words dict: word -> [b, a, concept_rank, stage_idx, diff_100, is_uk]
@@ -67,7 +74,8 @@ def main() -> None:
             continue
         if is_uk:
             n_uk += 1
-        b = round(math.log(crk), 3)
+        head = var_of if is_uk else r["word"]
+        b = round(math.log(crk) - (MODEL_SHIFT if head in model_ranked else 0.0), 3)
         st = STAGE_MAP.get(r["earliest_stage"].strip(), 9)
         diff_100 = round(float(r["difficulty"]), 2)
         words[w] = [b, DEFAULT_A, crk, st, diff_100, is_uk]
@@ -86,7 +94,7 @@ def main() -> None:
             if not f_low or f_low in words or b_low not in words:
                 continue
             # Prefer -ie base over archaic -y base when -ies plural matches both (e.g. cookies -> cookie, not cooky)
-            if f_low.endswith("ies") and f_low[:-1] in words and words[f_low[:-1]][0] < words[b_low][0]:
+            if f_low.endswith("ies") and f_low[:-1] in words and round(math.log(words[f_low[:-1]][2]), 3) < round(math.log(words[b_low][2]), 3):   # unshifted b, as before
                 b_low = f_low[:-1]
             aliases[f_low] = b_low
 
@@ -94,6 +102,8 @@ def main() -> None:
         "version": 2,
         "source": "cn-vocab-difficulty (Wang&Chen 2020 + Debiased KVL-CN + PEP + CET/NETEM + Brysbaert + BGE)",
         "default_a": DEFAULT_A,
+        "model_shift": MODEL_SHIFT,
+        "n_model_shifted": sum(1 for w in words if (words[w][2] and w in model_ranked)),
         "n_concepts": n_concepts,
         "n_uk_variants": n_uk,
         "n_words": len(words),

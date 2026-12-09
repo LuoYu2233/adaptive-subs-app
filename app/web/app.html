@@ -214,6 +214,14 @@
   .shelf .none { grid-column: 1 / -1; font-size: 13px; color: var(--ink-3); padding: 18px 2px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   @container (max-width: 820px) { .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); } .shelf > :nth-child(n+5) { display: none; } }
   @container (max-width: 520px) { .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); } .shelf > :nth-child(n+4) { display: none; } }
+  /* 学习: today's reviews + the notebooks (the whole page is /learn) */
+  .learn-row { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; padding: 2px 18px 12px; }
+  .learn-due { display: flex; align-items: baseline; gap: 8px; min-width: 150px; }
+  .learn-due b { font: 650 34px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .learn-due span { font-size: 13px; color: var(--ink-2); }
+  .learn-stats { flex: 1; min-width: 200px; font-size: 13px; color: var(--ink-2); }
+  .learn-stats strong { color: var(--ink); }
+  .learn-acts { display: flex; flex-wrap: wrap; gap: 8px; }
   .media-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 2px 18px 6px; }
   .dl-form { display: flex; gap: 8px; flex: 1 1 320px; min-width: 0; }
   .dl-form input { flex: 1; min-width: 0; border: 1px solid var(--rule); border-radius: 10px; padding: 7px 12px; font: inherit; font-size: 13.5px;
@@ -367,6 +375,20 @@
     <section class="glass panel spot" style="--i:1">
       <div class="head"><h2>你的词汇量</h2></div>
       <div class="vocab" id="vocab"></div>
+    </section>
+
+    <section class="glass panel spot wide" style="--i:2" aria-labelledby="learnTitle">
+      <div class="head"><h2 id="learnTitle">学习 · 视频回顾、单词本、短语录</h2><p>从看过的视频里挑生词和短语，按时复习</p></div>
+      <div class="learn-row">
+        <div class="learn-due"><b id="learnDue">0</b><span>今天要复习</span></div>
+        <div class="learn-stats" id="learnStats"></div>
+        <div class="learn-acts">
+          <a class="btn primary" href="/learn?app=1&tab=review" id="learnGo">开始复习</a>
+          <a class="btn" href="/learn?app=1">视频回顾</a>
+          <a class="btn quiet" href="/learn?app=1&tab=word">单词本</a>
+          <a class="btn quiet" href="/learn?app=1&tab=phrase">短语录</a>
+        </div>
+      </div>
     </section>
 
     <section class="glass panel spot wide shelf-panel" style="--i:2" aria-labelledby="shelfTitle">
@@ -602,7 +624,7 @@
     status(2, seen != null ? "ok" : "idle", seen == null ? "还没连接过。装好后打开一个 B 站或 YouTube 视频，这里会变成已连接" : `已连接，最近一次联系是${ago(seen)}`);
     const p = s.profile;
     const phrShort = p.irt && p.irt.phrase_tier ? p.irt.phrase_tier.split("（")[0] : "";
-    status(3, p.setup ? "ok" : "idle", p.setup ? `约 ${fmt(p.level)} 词${phrShort ? `，短语：${phrShort}` : ""}${p.test ? "" : "（还没做自适应测试）"}`
+    status(3, p.setup ? "ok" : "idle", p.setup ? `约 ${fmt(p.level)} 词${phrShort ? `，短语：${phrShort}` : ""}${p.test ? (p.test.legacy ? "（测试方法更新了，建议重测）" : "") : "（还没做自适应测试）"}`
       : "还没建立。做个 3 分钟四选一自适应测试，注释会准很多");
     $("#b3").textContent = p.setup ? "打开" : "开始";
     $("#b3").className = p.setup ? "btn" : "btn primary";
@@ -618,14 +640,14 @@
     // vocabulary (number counts up; bars grow when drawn)
     const bands = (p.test && p.test.bands) || (p.irt && p.irt.bands) || [];
     const labels = ["1k", "2k", "3k", "4.5k", "6k", "8k", "11k", "15k", "20k"];
-    const sig = JSON.stringify([p.setup, p.test && p.test.date, bands, p.marked, phrShort]);
+    const sig = JSON.stringify([p.setup, p.test && p.test.date, p.test && p.test.legacy, bands, p.marked, phrShort]);
     if (sig !== lastVocab) {
       const first = !lastVocab;
       lastVocab = sig;
       $("#vocab").innerHTML = `
         <div class="num" id="num"></div>
         <div class="facts">${p.setup
-          ? `<span>${p.test ? `来自 ${esc(p.test.date)} 的 3PL 自适应测试` : "按考试 / 身份估算起点"}</span>
+          ? `<span>${p.test ? (p.test.legacy ? `${esc(p.test.date)} 的旧版测试 · <a href="/profile?app=1">测试方法更新了，建议重测</a>` : `来自 ${esc(p.test.date)} 的自适应测试`) : "按考试 / 身份估算起点"}</span>
              <span>${phrShort ? `短语：<strong>${esc(phrShort)}</strong>，` : ""}看视频时标记过 <strong>${p.marked}</strong> 个</span>`
           : `<span>还没有建立英语画像，现在按默认概率模型注释</span>`}</div>
         ${bands.length ? `<div class="bands" role="img" aria-label="各词频段认识的比例">${bands.map((b, i) =>
@@ -689,6 +711,14 @@
     const lc = $("#libCount");
     lc.hidden = !s.library_count;
     lc.textContent = s.library_count || "";
+    const ln = s.learn || { due: 0, words: 0, phrases: 0, mastered: 0 };
+    $("#learnDue").textContent = ln.due;
+    $("#learnStats").innerHTML = ln.words + ln.phrases + ln.mastered
+      ? `单词本 <strong>${ln.words}</strong> 个 · 短语录 <strong>${ln.phrases}</strong> 个${ln.mastered ? ` · 已掌握 <strong>${ln.mastered}</strong> 个` : ""}`
+      : "还没有收藏：打开「视频回顾」，选一条看过的视频挑生词；看视频时点「我不认识」的词也会自动收进来";
+    const go = $("#learnGo");
+    go.textContent = `开始复习（${ln.due}）`;
+    go.hidden = !ln.due;
 
     const log = $("#log"), atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 20;
     log.innerHTML = s.log.length ? s.log.slice(-40).map(([t, l]) => `<em>${t}</em>  ${esc(l)}`).join("\n") : "暂无日志";

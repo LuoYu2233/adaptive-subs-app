@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>学习 · Adaptive Subs</title>
+<link rel="icon" href="/assets/icon-96.png">
+<style>
+  /* same glass console as the control panel (app.html) and 我下载的视频 (library.html) */
+  :root {
+    --base: #eef3ff; --ink: #121a33; --ink-2: #4c5875; --ink-3: #7f8aa6;
+    --glass: rgba(255, 255, 255, 0.58); --glass-strong: rgba(255, 255, 255, 0.86); --edge: rgba(255, 255, 255, 0.75);
+    --rule: rgba(18, 26, 51, 0.09); --sea: #2e4fb8; --sky: #7db8ff; --ember: #ff9a4a; --gloss: #f6b23c; --gloss-ink: #241602;
+    --ok: #1d9a63; --warn: #d0601a; --link: #2e4fb8; --hl: rgba(246, 178, 60, 0.32);
+    --shadow: 0 10px 40px rgba(28, 47, 122, 0.12), 0 1px 2px rgba(28, 47, 122, 0.08);
+    --display: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+    --text: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --base: #0b1330; --ink: #eaf0ff; --ink-2: #a7b3d1; --ink-3: #7180a6;
+      --glass: rgba(20, 30, 66, 0.5); --glass-strong: rgba(22, 32, 70, 0.94); --edge: rgba(160, 190, 255, 0.16);
+      --rule: rgba(160, 190, 255, 0.1); --sea: #3f63e0; --gloss: #ffc65c; --ok: #4fd393; --warn: #ff9a5c; --link: #7db8ff;
+      --hl: rgba(255, 198, 92, 0.28); --shadow: 0 14px 50px rgba(0, 0, 0, 0.35);
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--base); color: var(--ink); }
+  body { font: 14px/1.55 var(--text); overflow-x: hidden; }
+  button, a, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--gloss); outline-offset: 2px; border-radius: 6px; }
+  [hidden] { display: none !important; }
+
+  .bg { position: fixed; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; }
+  .blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: 0.5; }
+  .b1 { width: 520px; height: 520px; left: -120px; top: -140px; background: var(--sky); }
+  .b2 { width: 460px; height: 460px; right: -140px; top: 120px; background: var(--ember); opacity: 0.32; }
+  .b3 { width: 560px; height: 560px; left: 30%; bottom: -260px; background: var(--sea); opacity: 0.38; }
+  .glass { position: relative; background: var(--glass); border: 1px solid var(--edge); border-radius: 16px; box-shadow: var(--shadow);
+           -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
+  .shell { position: relative; z-index: 2; max-width: 1180px; margin: 0 auto; padding: 16px max(20px, env(safe-area-inset-left)) 28px; display: grid; gap: 14px; }
+
+  .bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px; }
+  .bar img { width: 40px; height: 40px; border-radius: 12px; display: block; box-shadow: 0 0 0 1px var(--edge), 0 4px 14px rgba(46, 79, 184, 0.25); }
+  .brand { flex: 1; min-width: 0; }
+  .brand b { display: block; font: 650 16px/1.2 var(--display); }
+  .brand span { font-size: 12.5px; color: var(--ink-2); }
+
+  .btn { position: relative; border: 1px solid var(--rule); background: rgba(255, 255, 255, 0.35); border-radius: 10px; padding: 6px 13px;
+         cursor: pointer; text-decoration: none; white-space: nowrap; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;
+         transition: transform 0.15s var(--ease), background 0.2s, border-color 0.2s, box-shadow 0.2s; }
+  @media (prefers-color-scheme: dark) { .btn { background: rgba(255, 255, 255, 0.05); } }
+  .btn:hover { border-color: rgba(125, 184, 255, 0.6); box-shadow: 0 4px 14px rgba(46, 79, 184, 0.15); }
+  .btn:active { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.55; cursor: default; transform: none; box-shadow: none; }
+  .btn.primary { background: linear-gradient(180deg, #ffd27a, var(--gloss)); border-color: transparent; color: var(--gloss-ink); font-weight: 650;
+                 box-shadow: 0 4px 16px rgba(246, 178, 60, 0.35); }
+  .btn.quiet { border-color: transparent; background: transparent; color: var(--ink-2); box-shadow: none; }
+  .btn.quiet:hover { color: var(--ink); background: rgba(125, 184, 255, 0.12); }
+  .btn.sm { padding: 3px 9px; font-size: 12.5px; }
+  .btn.done { color: var(--ok); border-color: transparent; background: transparent; cursor: default; box-shadow: none; }
+
+  /* summary strip + tabs */
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 16px 18px; }
+  .top h1 { margin: 0; font: 650 20px/1.25 var(--display); }
+  .due { flex: 1; min-width: 220px; color: var(--ink-2); font-size: 13.5px; }
+  .due b { color: var(--ink); font: 650 18px var(--display); font-variant-numeric: tabular-nums; }
+  .tabs { display: flex; gap: 4px; padding: 5px; border-radius: 14px; width: fit-content; max-width: 100%; overflow-x: auto; }
+  .tab { border: 0; background: transparent; padding: 7px 16px; border-radius: 10px; cursor: pointer; color: var(--ink-2); font-weight: 600; white-space: nowrap; }
+  .tab[aria-selected="true"] { background: var(--glass-strong); color: var(--ink); box-shadow: 0 2px 10px rgba(28, 47, 122, 0.12); }
+  .tab small { font-weight: 500; color: var(--ink-3); margin-left: 4px; font-variant-numeric: tabular-nums; }
+
+  /* video review */
+  .review { display: grid; grid-template-columns: 320px 1fr; gap: 14px; align-items: start; }
+  @media (max-width: 860px) { .review { grid-template-columns: 1fr; } }
+  .hist { padding: 8px; max-height: calc(100vh - 230px); overflow-y: auto; position: sticky; top: 14px; }
+  @media (max-width: 860px) { .hist { position: static; max-height: 300px; } }
+  .hist h2 { margin: 6px 8px 8px; font: 650 14px var(--display); color: var(--ink-2); }
+  .vid { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; width: 100%; text-align: left; border: 1px solid transparent;
+         background: transparent; border-radius: 11px; padding: 8px 10px; cursor: pointer; }
+  .vid:hover { background: rgba(125, 184, 255, 0.1); }
+  .vid[aria-current="true"] { background: var(--glass-strong); border-color: var(--edge); box-shadow: 0 2px 10px rgba(28, 47, 122, 0.1); }
+  .vid .t { font-weight: 600; font-size: 13.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .vid .m { grid-column: 1; font-size: 11.5px; color: var(--ink-3); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .vid .x { grid-row: 1 / span 2; grid-column: 2; align-self: center; opacity: 0; border: 0; background: transparent; color: var(--ink-3);
+            cursor: pointer; font-size: 16px; line-height: 1; padding: 4px 6px; border-radius: 6px; }
+  .vid:hover .x, .vid .x:focus-visible { opacity: 1; }
+  .vid .x:hover { color: var(--warn); background: rgba(208, 96, 26, 0.1); }
+  .site { font-size: 10.5px; font-weight: 700; padding: 0 5px; border-radius: 4px; color: #fff; background: var(--ink-3); }
+  .site.bili { background: #fb7299; } .site.youtube { background: #e62117; } .site.local { background: var(--sea); }
+  .pending { color: var(--warn); }
+
+  .ana { padding: 16px 18px; min-height: 300px; }
+  .ana h2 { margin: 0 0 4px; font: 650 18px/1.35 var(--display); }
+  .ana .sum { color: var(--ink-2); font-size: 13px; }
+  .ana .sum b { color: var(--ink); }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 14px 0 6px; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: rgba(125, 184, 255, 0.12); gap: 2px; }
+  .seg button { border: 0; background: transparent; padding: 4px 12px; border-radius: 8px; cursor: pointer; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+  .seg button[aria-pressed="true"] { background: var(--glass-strong); color: var(--ink); box-shadow: 0 1px 6px rgba(28, 47, 122, 0.12); }
+  .tools label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+  .tools select, .search { border: 1px solid var(--rule); border-radius: 9px; padding: 4px 9px; background: rgba(255, 255, 255, 0.5); font-size: 13px; }
+  @media (prefers-color-scheme: dark) { .tools select, .search { background: rgba(255, 255, 255, 0.06); } }
+  .tools .grow { flex: 1; }
+
+  .row { display: grid; grid-template-columns: 26px 1fr auto; gap: 2px 10px; padding: 10px 6px; border-top: 1px solid var(--rule); align-items: start; }
+  .row:first-of-type { border-top: 0; }
+  .row.known .main { opacity: 0.5; }
+  .row.known .term { text-decoration: line-through; text-decoration-color: var(--ink-3); }
+  .side .acts2 { display: flex; gap: 6px; }
+  .row input[type="checkbox"] { margin: 5px 0 0 4px; width: 16px; height: 16px; accent-color: var(--gloss); }
+  .row .main { min-width: 0; }
+  .term { font: 650 16px/1.3 var(--display); cursor: pointer; }
+  .term:hover { color: var(--link); }
+  .pos { font-size: 12px; color: var(--ink-3); margin-left: 6px; font-style: italic; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 650; padding: 0 6px; border-radius: 5px; margin-left: 6px; vertical-align: 2px;
+           background: rgba(125, 184, 255, 0.18); color: var(--link); }
+  .badge.look { background: rgba(246, 178, 60, 0.22); color: #9a5b00; }
+  @media (prefers-color-scheme: dark) { .badge.look { color: var(--gloss); } }
+  .badge.sense { background: rgba(255, 154, 74, 0.2); color: var(--warn); }
+  .zh { margin-top: 2px; }
+  .dict { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
+  .lists { font-size: 11.5px; color: var(--ink-3); }
+  .occ { margin-top: 8px; display: grid; gap: 8px; }
+  .occ .s { padding: 8px 10px; border-radius: 10px; background: rgba(125, 184, 255, 0.08); border: 1px solid var(--rule); }
+  .occ .en { font-size: 14px; }
+  .occ .cn { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+  .occ .src { font-size: 12px; color: var(--ink-3); margin-top: 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  mark { background: var(--hl); color: inherit; border-radius: 3px; padding: 0 2px; font-weight: 650; }
+  .jump { border: 0; background: transparent; color: var(--link); cursor: pointer; padding: 0; font-size: 12px; font-weight: 600; }
+  .jump:hover { text-decoration: underline; }
+  .side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .side .meta { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .more { border: 0; background: transparent; color: var(--ink-3); cursor: pointer; font-size: 12px; padding: 2px 0; }
+  .more:hover { color: var(--link); }
+
+  .book { padding: 16px 18px; }
+  .book .row { grid-template-columns: 1fr auto; }
+  .step { display: inline-flex; gap: 3px; vertical-align: 1px; margin-right: 6px; }
+  .step i { width: 14px; height: 4px; border-radius: 2px; background: rgba(125, 184, 255, 0.22); }
+  .step i.on { background: var(--gloss); }
+  .today { color: var(--warn); font-weight: 650; }
+  .empty { padding: 44px 20px; text-align: center; color: var(--ink-2); }
+  .empty b { display: block; font: 650 17px/1.4 var(--display); color: var(--ink); margin-bottom: 6px; }
+
+  /* flash cards */
+  dialog { border: 1px solid var(--edge); border-radius: 20px; padding: 0; background: var(--glass-strong); color: var(--ink);
+           box-shadow: 0 30px 80px rgba(8, 14, 36, 0.35); width: min(640px, calc(100% - 28px));
+           -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); }
+  dialog::backdrop { background: rgba(8, 14, 36, 0.45); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+  .card { padding: 20px 24px 22px; display: grid; gap: 14px; }
+  .card-head { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-3); }
+  .card-head .grow { flex: 1; }
+  .prog { height: 4px; border-radius: 3px; background: rgba(125, 184, 255, 0.16); overflow: hidden; }
+  .prog span { display: block; height: 100%; background: linear-gradient(90deg, var(--sky), var(--gloss)); transition: width 0.4s var(--ease); }
+  .front { text-align: center; padding: 18px 0 4px; }
+  .front .w { font: 700 34px/1.2 var(--display); }
+  .front .k { font-size: 12.5px; color: var(--ink-3); margin-top: 4px; }
+  .front .en { margin-top: 16px; font-size: 16px; line-height: 1.6; }
+  .back { border-top: 1px solid var(--rule); padding-top: 14px; display: grid; gap: 6px; }
+  .back .zh { font: 650 20px/1.35 var(--display); }
+  .grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .grade .btn { justify-content: center; padding: 10px; font-size: 14px; font-weight: 650; }
+  .grade .again:hover { color: var(--warn); }
+  .grade .fuzzy:hover { color: #b07a00; }
+  .grade .ok:hover { color: var(--ok); }
+  .kbd { font-size: 11px; color: var(--ink-3); font-weight: 500; }
+  .card-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-3); }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 20;
+           background: rgba(8, 13, 32, 0.92); color: #eef2ff; padding: 9px 16px; border-radius: 12px; font-size: 13.5px;
+           transition: opacity 0.25s, transform 0.25s var(--ease); max-width: calc(100% - 32px); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+
+<div class="shell">
+  <header class="glass bar">
+    <img src="/assets/icon-96.png" alt="">
+    <div class="brand"><b>Adaptive Subs · 学习</b><span>看过的视频里挑生词和短语，收进单词本、短语录，按时复习</span></div>
+    <a class="btn" href="/app" id="backToApp" hidden>← 返回控制台</a>
+  </header>
+
+  <section class="glass top">
+    <h1>学习</h1>
+    <div class="due" id="dueText">正在读取…</div>
+    <button class="btn primary" type="button" id="startReview" disabled>开始复习</button>
+  </section>
+
+  <div class="glass tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="videos" aria-selected="true">视频回顾</button>
+    <button class="tab" role="tab" data-tab="word" aria-selected="false">我的单词本<small id="nWords"></small></button>
+    <button class="tab" role="tab" data-tab="phrase" aria-selected="false">我的短语录<small id="nPhrases"></small></button>
+  </div>
+
+  <div id="pane-videos" class="review">
+    <aside class="glass hist"><h2>最近看过的视频</h2><div id="hist"></div></aside>
+    <section class="glass ana" id="ana"></section>
+  </div>
+  <section id="pane-book" class="glass book" hidden></section>
+</div>
+
+<dialog id="reviewDlg" aria-label="复习"><div class="card" id="card"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s, el = document) => el.querySelector(s);
+  const H = { "X-Adaptive-Subs": "1", "Content-Type": "application/json" };
+  const Q = new URLSearchParams(location.search);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtT = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0");
+                        return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+  const KIND = { word: "单词", phrase: "短语", sense: "熟词僻义" };
+  const SITE = { bili: "B站", youtube: "YouTube", local: "本地" };
+  const GRADE_MSG = { again: "明天再复习", fuzzy: "间隔不变", ok: "进入下一档" };
+  const PASS_P = 0.30;      // 可能不认识: same bar as the 详细 annotation level
+
+  let NB = { items: [], due: 0, words: 0, phrases: 0, mastered: 0, today: "", intervals: [1, 3, 7, 15, 30] };
+  let HIST = [];
+  // justKnown: keys marked 认识 on this page since the video was opened (kept in the list, greyed, with 撤销),
+  // mapped to their notebook status before (learning ones were mastered by it: 撤销 puts them back)
+  const V = { vid: "", data: null, kind: "word", sort: "order", all: false, sel: new Set(), open: new Set(), error: "", justKnown: new Map() };
+  const knownLabel = (kind) => (kind === "word" ? "我认识" : "我懂");
+  const B = { q: "", status: "learning", sort: "added", open: new Set() };
+  let tab = "videos";
+
+  if (Q.has("app")) $("#backToApp").hidden = false;
+
+  async function api(path, body) {
+    const r = await fetch(path, body ? { method: "POST", headers: H, body: JSON.stringify(body) } : { headers: H, cache: "no-store" });
+    const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+    if (!r.ok || j.error) throw new Error(j.error || `HTTP ${r.status}`);
+    return j;
+  }
+  let toastTimer = 0;
+  function toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+  }
+  const hl = (en, s, e) => (e > s ? `${esc(en.slice(0, s))}<mark>${esc(en.slice(s, e))}</mark>${esc(en.slice(e))}` : esc(en));
+  function ago(ts) {
+    const d = new Date(ts * 1000), now = new Date();
+    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const n = Math.round((day(now) - day(d)) / 86400000);
+    const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    return n === 0 ? `今天 ${hm}` : n === 1 ? `昨天 ${hm}` : n < 7 ? `${n} 天前` : `${d.getMonth() + 1}月${d.getDate()}日`;
+  }
+  function dueLabel(due) {
+    if (!due) return "";
+    if (due <= NB.today) return `<span class="today">今天复习</span>`;
+    const dayNum = (s) => { const [y, mo, da] = s.split("-").map(Number); return Date.UTC(y, mo - 1, da) / 86400000; };
+    const [, m, d] = due.split("-").map(Number);
+    const n = dayNum(due) - dayNum(NB.today);
+    return n === 1 ? "明天复习" : `${m}月${d}日复习（${n} 天后）`;
+  }
+  const bookOf = (kind) => (kind === "phrase" ? "phrase" : "word");
+  const bookName = (kind) => (kind === "phrase" ? "短语录" : "单词本");
+
+  // ----------------------------------------------------------- counts ---
+  function renderCounts() {
+    $("#nWords").textContent = NB.words || "";
+    $("#nPhrases").textContent = NB.phrases || "";
+    $("#dueText").innerHTML = NB.due
+      ? `今天要复习 <b>${NB.due}</b> 个 · 单词本 ${NB.words} 个 · 短语录 ${NB.phrases} 个${NB.mastered ? ` · 已掌握 ${NB.mastered} 个` : ""}`
+      : NB.words + NB.phrases
+        ? `今天没有要复习的 · 单词本 <b>${NB.words}</b> 个 · 短语录 <b>${NB.phrases}</b> 个${NB.mastered ? ` · 已掌握 ${NB.mastered} 个` : ""}`
+        : "单词本和短语录还是空的：在左边选一条看过的视频，把生词和短语加进来";
+    $("#startReview").disabled = !NB.due;
+    $("#startReview").textContent = NB.due ? `开始复习（${NB.due}）` : "开始复习";
+  }
+  async function loadNB() {
+    NB = await api("/api/learn/notebook");
+    renderCounts();
+  }
+  const nbIndex = () => new Map(NB.items.map((e) => [e.key, e]));
+
+  // ------------------------------------------------------ video review ---
+  function renderHist() {
+    const box = $("#hist");
+    if (!HIST.length) {
+      box.innerHTML = `<div class="empty" style="padding:24px 10px"><b>还没有看过的视频</b>用插件在 B 站或 YouTube 看英语视频，或在控制台打开本地视频，看过的会出现在这里。</div>`;
+      return;
+    }
+    box.innerHTML = HIST.map((v) => `
+      <div class="vid" role="button" tabindex="0" data-vid="${esc(v.vid)}" aria-current="${v.vid === V.vid}">
+        <div class="t" title="${esc(v.title)}">${esc(v.title)}</div>
+        <button class="x" type="button" data-forget="${esc(v.vid)}" title="从列表里去掉（不删视频和注释）" aria-label="从列表里去掉">×</button>
+        <div class="m"><span class="site ${v.src}">${SITE[v.src]}</span><span>${ago(v.ts)}</span>
+          ${v.done ? (v.looked ? `<span>查过 ${v.looked} 个</span>` : "") : `<span class="pending">还没生成注释</span>`}</div>
+      </div>`).join("");
+  }
+
+  async function selectVideo(vid) {
+    V.vid = vid; V.data = null; V.error = ""; V.sel.clear(); V.open.clear(); V.justKnown.clear();
+    renderHist();
+    $("#ana").innerHTML = `<p class="sum">正在解析…</p>`;
+    const h = HIST.find((x) => x.vid === vid);
+    if (h && !h.done) { V.error = "这条视频还没生成注释，生成好之后才能解析生词和短语。"; return renderAna(); }
+    try { V.data = await api(`/api/learn/video?vid=${encodeURIComponent(vid)}`); }
+    catch (e) { V.error = e.message; }
+    renderAna();
+  }
+
+  function visibleItems() {
+    if (!V.data) return [];
+    const idx = nbIndex();
+    let list = V.data.items.filter((it) => bookOf(it.kind) === V.kind);
+    list.forEach((it) => { const e = idx.get(it.key); it.book = e ? e.status : ""; });
+    if (!V.all) list = list.filter((it) => V.justKnown.has(it.key) || it.looked || it.book === "learning" || (it.mark !== "known" && it.p >= PASS_P));
+    const pin = (it) => (it.looked ? 0 : 1);
+    list.sort(V.sort === "hard" ? (a, b) => pin(a) - pin(b) || b.p - a.p || a.first - b.first
+                                : (a, b) => pin(a) - pin(b) || a.first - b.first);
+    return list;
+  }
+  function counts() {
+    const c = { word: 0, phrase: 0, looked: 0 };
+    for (const it of V.data.items) {
+      if (it.looked) c.looked++;
+      if (it.looked || (it.mark !== "known" && it.p >= PASS_P)) c[bookOf(it.kind)]++;
+    }
+    return c;
+  }
+
+  function itemRow(it) {
+    const opened = V.open.has(it.key);
+    const occ = opened ? it.occ : it.occ.slice(0, 1);
+    const known = it.mark === "known";
+    return `
+      <div class="row${known ? " known" : ""}" data-key="${esc(it.key)}">
+        <input type="checkbox" data-sel="${esc(it.key)}" ${V.sel.has(it.key) && !known ? "checked" : ""} ${known ? "disabled" : ""} aria-label="选择 ${esc(it.term)}">
+        <div class="main">
+          <span class="term" data-toggle="${esc(it.key)}">${esc(it.term)}</span>${it.pos ? `<span class="pos">${esc(it.pos)}</span>` : ""}
+          ${it.kind === "sense" ? `<span class="badge sense">熟词僻义</span>` : ""}${it.looked ? `<span class="badge look">看片时查过</span>` : ""}
+          <div class="zh">${esc(it.zh)}</div>
+          ${it.dict && it.dict !== it.zh ? `<div class="dict">词典：${esc(it.dict)}</div>` : ""}
+          ${it.lists && it.lists.length ? `<div class="lists">${esc(it.lists.join(" · "))}</div>` : ""}
+          <div class="occ">${occ.map((o) => `
+            <div class="s"><div class="en">${hl(o.en, o.s, o.e)}</div>${o.zh ? `<div class="cn">${esc(o.zh)}</div>` : ""}
+              <div class="src"><button class="jump" type="button" data-jump="${o.t}" data-vid="${esc(V.vid)}">▶ 跳到 ${fmtT(o.t)}</button></div></div>`).join("")}</div>
+          ${it.occ.length > 1 ? `<button class="more" type="button" data-toggle="${esc(it.key)}">${opened ? "收起" : `还有 ${it.occ.length - 1} 处出现 ▾`}</button>` : ""}
+        </div>
+        <div class="side">
+          ${known
+            ? `<span class="acts2"><span class="btn sm done">✓ 已标${it.kind === "word" ? "认识" : "懂了"}</span>
+               <button class="btn sm quiet" type="button" data-undo="${esc(it.key)}">${V.justKnown.has(it.key) ? "撤销" : "恢复"}</button></span>`
+            : `<span class="acts2">${it.book === "learning" ? `<span class="btn sm done">✓ 已在${bookName(it.kind)}</span>`
+                : `<button class="btn sm" type="button" data-add="${esc(it.key)}">${it.book === "mastered" ? "重新加入" : "＋ 加入"}</button>`}
+               <button class="btn sm quiet" type="button" data-known="${esc(it.key)}"
+                 title="${it.book === "learning" ? "等于「已掌握」：以后看视频不再注释" : "以后看视频不再注释"}${it.kind === "sense" ? "（只影响这个意思）" : ""}">${knownLabel(it.kind)}</button></span>`}
+          <span class="meta">出现 ${it.count} 次 · ${Math.round(it.p * 100)}%</span>
+        </div>
+      </div>`;
+  }
+
+  function renderAna() {
+    const box = $("#ana");
+    if (V.error) { box.innerHTML = `<div class="empty"><b>没法解析</b>${esc(V.error)}</div>`; return; }
+    if (!V.data) { box.innerHTML = `<div class="empty"><b>选一条视频</b>左边是你最近看过的视频，选一条看看里面的生词和短语。</div>`; return; }
+    const c = counts();
+    const list = visibleItems();
+    const open = list.filter((it) => it.mark !== "known");
+    const selOpen = open.filter((it) => V.sel.has(it.key));
+    const nSel = selOpen.length, nAdd = selOpen.filter((it) => it.book !== "learning").length;
+    box.innerHTML = `
+      <h2>${esc(V.data.title)}</h2>
+      <div class="sum">按你现在的水平，可能不认识 <b>${c.word}</b> 个词、<b>${c.phrase}</b> 个短语${c.looked ? `，看片时查过 <b>${c.looked}</b> 个` : ""}</div>
+      <div class="tools">
+        <div class="seg" role="group" aria-label="单词或短语">
+          <button type="button" data-kind="word" aria-pressed="${V.kind === "word"}">单词（${c.word}）</button>
+          <button type="button" data-kind="phrase" aria-pressed="${V.kind === "phrase"}">短语（${c.phrase}）</button>
+        </div>
+        <select id="sortSel" aria-label="排序">
+          <option value="order" ${V.sort === "order" ? "selected" : ""}>按出现先后</option>
+          <option value="hard" ${V.sort === "hard" ? "selected" : ""}>按难度</option>
+        </select>
+        <label><input type="checkbox" id="allChk" ${V.all ? "checked" : ""}> 显示全部注释过的</label>
+        <span class="grow"></span>
+        ${open.length ? `<label><input type="checkbox" id="selAll" ${nSel && nSel === open.length ? "checked" : ""}> 全选</label>
+          <button class="btn primary sm" type="button" id="addSel" ${nAdd ? "" : "disabled"}>加入选中的${nAdd ? `（${nAdd}）` : ""}</button>
+          <button class="btn sm" type="button" id="knownSel" ${nSel ? "" : "disabled"}>选中的标为${V.kind === "word" ? "认识" : "懂了"}${nSel ? `（${nSel}）` : ""}</button>` : ""}
+      </div>
+      ${list.length ? list.map(itemRow).join("")
+        : `<div class="empty"><b>${V.all ? "这条视频没有注释过的" + (V.kind === "phrase" ? "短语" : "单词") : "没有你可能不认识的" + (V.kind === "phrase" ? "短语" : "单词")}</b>${V.all ? "" : "勾选「显示全部注释过的」可以看所有注释过的。"}</div>`}`;
+  }
+
+  async function addKeys(keys) {
+    keys = keys.filter((k) => { const it = V.data.items.find((x) => x.key === k); return it && it.book !== "learning" && it.mark !== "known"; });
+    if (!keys.length) return;
+    const items = keys.map((k) => { const it = V.data.items.find((x) => x.key === k); return { vid: V.vid, key: k, t: it ? it.occ[0].t : undefined }; });
+    try {
+      await api("/api/learn", { op: "add", items });
+      await loadNB();
+      keys.forEach((k) => V.sel.delete(k));
+      const first = V.data.items.find((x) => x.key === keys[0]);
+      toast(keys.length === 1 ? `已加入${bookName(first && first.kind)}：${first ? first.term : keys[0]}（以后看视频会一直注释它）`
+                              : `已加入 ${keys.length} 个，以后看视频会一直注释它们`);
+      renderAna();
+    } catch (e) { toast(`没加进去：${e.message}`); }
+  }
+
+  // 我认识 / 我懂: never glossed again, and (at half weight) evidence for the online calibration;
+  // a word still in the notebook becomes 已掌握
+  let marking = false;
+  async function markKnown(keys) {
+    if (marking || !keys.length) return;
+    marking = true;
+    const idx = nbIndex();
+    let n = 0;
+    for (const k of keys) {
+      const it = V.data.items.find((x) => x.key === k);
+      if (!it || it.mark === "known") continue;
+      try {
+        await api("/api/mark", { key: k, state: "known", kind: it.kind, shown: true, review: true,
+                                 ...(it.b != null ? { b: it.b, a: it.a != null ? it.a : (it.kind === "word" ? 2.0 : 1.8) } : {}) });
+      } catch (e) { toast(`没标上：${e.message}`); break; }
+      V.justKnown.set(k, (idx.get(k) || {}).status || "");
+      it.mark = "known";
+      V.sel.delete(k);
+      n++;
+    }
+    marking = false;
+    if (!n) return;
+    await loadNB();
+    const first = V.data.items.find((x) => x.key === keys[0]);
+    toast(n === 1 ? `已标${first.kind === "word" ? "认识" : "懂了"}：${first.term}，以后看视频不再注释` : `已标 ${n} 个，以后看视频不再注释它们`);
+    renderAna();
+  }
+  async function undoKnown(k) {
+    const it = V.data.items.find((x) => x.key === k);
+    if (!it) return;
+    const prev = V.justKnown.get(k);
+    try {
+      await api("/api/mark", { key: k, state: "clear" });
+      if (prev === "learning") await api("/api/learn", { op: "unmaster", key: k });   // back in the notebook, 不认识
+    } catch (e) { return toast(e.message); }
+    it.mark = prev === "learning" ? "unknown" : "";
+    V.justKnown.delete(k);
+    await loadNB();
+    toast(prev === "learning" ? `已撤销：${it.term} 回到${bookName(it.kind)}` : `已恢复：${it.term}，按你的水平判断要不要注释`);
+    renderAna();
+  }
+
+  async function jump(vid, t) {
+    try {
+      await api("/api/learn", { op: "jump", vid, t });
+      toast(vid.startsWith("local_") ? "已在播放器里打开，跳到这一句" : "已在浏览器里打开原视频，跳到这一句");
+    } catch (e) { toast(e.message); }
+  }
+
+  $("#hist").addEventListener("click", async (e) => {
+    const f = e.target.closest("[data-forget]");
+    if (f) {
+      e.stopPropagation();
+      try { await api("/api/learn", { op: "forget", vid: f.dataset.forget }); } catch (err) { return toast(err.message); }
+      HIST = HIST.filter((v) => v.vid !== f.dataset.forget);
+      if (V.vid === f.dataset.forget) { V.vid = ""; V.data = null; V.error = ""; renderAna(); }
+      return renderHist();
+    }
+    const v = e.target.closest("[data-vid]");
+    if (v) selectVideo(v.dataset.vid);
+  });
+  $("#hist").addEventListener("keydown", (e) => {
+    const v = e.target.closest(".vid");
+    if (v && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); selectVideo(v.dataset.vid); }
+  });
+  $("#ana").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-kind],[data-toggle],[data-add],[data-known],[data-undo],[data-jump],#addSel,#knownSel");
+    if (!t) return;
+    if (t.dataset.kind) { V.kind = t.dataset.kind; V.sel.clear(); renderAna(); }
+    else if (t.dataset.toggle) { V.open.has(t.dataset.toggle) ? V.open.delete(t.dataset.toggle) : V.open.add(t.dataset.toggle); renderAna(); }
+    else if (t.dataset.add) addKeys([t.dataset.add]);
+    else if (t.dataset.known) markKnown([t.dataset.known]);
+    else if (t.dataset.undo) undoKnown(t.dataset.undo);
+    else if (t.id === "knownSel") markKnown(visibleItems().filter((it) => V.sel.has(it.key)).map((it) => it.key));
+    else if (t.dataset.jump != null) jump(t.dataset.vid, +t.dataset.jump);
+    else if (t.id === "addSel") addKeys([...V.sel]);
+  });
+  $("#ana").addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.id === "sortSel") { V.sort = t.value; renderAna(); }
+    else if (t.id === "allChk") { V.all = t.checked; V.sel.clear(); renderAna(); }
+    else if (t.id === "selAll") {
+      V.sel.clear();
+      if (t.checked) visibleItems().filter((it) => it.mark !== "known").forEach((it) => V.sel.add(it.key));
+      renderAna();
+    } else if (t.dataset.sel) { t.checked ? V.sel.add(t.dataset.sel) : V.sel.delete(t.dataset.sel); renderAna(); }
+  });
+
+  // --------------------------------------------------------- notebooks ---
+  function bookItems(kind) {
+    const q = B.q.trim().toLowerCase();
+    let list = NB.items.filter((e) => bookOf(e.kind) === kind && e.status === B.status);
+    if (q) list = list.filter((e) => e.term.toLowerCase().includes(q) || e.key.includes(q) || (e.zh || "").includes(q));
+    const by = { added: (a, b) => b.added - a.added, due: (a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0), az: (a, b) => a.term.localeCompare(b.term) };
+    return list.sort(by[B.sort] || by.added);
+  }
+  function stepBar(e) {
+    return `<span class="step" title="第 ${e.step + 1} / ${NB.intervals.length} 档">${NB.intervals.map((_, i) => `<i class="${i <= e.step ? "on" : ""}"></i>`).join("")}</span>`;
+  }
+  function bookRow(e) {
+    const opened = B.open.has(e.key);
+    const srcs = opened ? e.sources : e.sources.slice(0, 1);
+    return `
+      <div class="row" data-key="${esc(e.key)}">
+        <div class="main">
+          <span class="term">${esc(e.term)}</span>${e.pos ? `<span class="pos">${esc(e.pos)}</span>` : ""}${e.kind === "sense" ? `<span class="badge sense">熟词僻义</span>` : ""}
+          <div class="zh">${esc(e.zh || "（没有记下含义）")}</div>
+          ${e.dict && e.dict !== e.zh ? `<div class="dict">词典：${esc(e.dict)}</div>` : ""}
+          <div class="occ">${srcs.map((o) => `
+            <div class="s"><div class="en">${hl(o.en, o.s, o.e)}</div>${o.zh ? `<div class="cn">${esc(o.zh)}</div>` : ""}
+              <div class="src"><span>${esc(o.title)}</span><button class="jump" type="button" data-jump="${o.t}" data-vid="${esc(o.vid)}">▶ 跳到 ${fmtT(o.t)}</button></div></div>`).join("")}</div>
+          ${e.sources.length > 1 ? `<button class="more" type="button" data-toggle="${esc(e.key)}">${opened ? "收起" : `还有 ${e.sources.length - 1} 个出处 ▾`}</button>` : ""}
+        </div>
+        <div class="side">
+          ${e.status === "learning"
+            ? `<span class="meta">${stepBar(e)}${dueLabel(e.due)}</span>
+               <span><button class="btn sm" type="button" data-master="${esc(e.key)}">已掌握</button>
+               <button class="btn sm quiet" type="button" data-remove="${esc(e.key)}">删除</button></span>`
+            : `<span class="meta">${e.mastered_at ? `${ago(e.mastered_at)}掌握` : "已掌握"}</span>
+               <span><button class="btn sm" type="button" data-unmaster="${esc(e.key)}">重新学习</button>
+               <button class="btn sm quiet" type="button" data-remove="${esc(e.key)}">删除</button></span>`}
+        </div>
+      </div>`;
+  }
+  function renderBook() {
+    const kind = tab, box = $("#pane-book");
+    const all = NB.items.filter((e) => bookOf(e.kind) === kind);
+    const nL = all.filter((e) => e.status === "learning").length, nM = all.length - nL;
+    const list = bookItems(kind);
+    const name = kind === "phrase" ? "短语" : "单词";
+    box.innerHTML = `
+      <div class="tools" style="margin-top:0">
+        <div class="seg" role="group" aria-label="学习中或已掌握">
+          <button type="button" data-status="learning" aria-pressed="${B.status === "learning"}">学习中（${nL}）</button>
+          <button type="button" data-status="mastered" aria-pressed="${B.status === "mastered"}">已掌握（${nM}）</button>
+        </div>
+        <input class="search" id="bookQ" type="search" placeholder="搜索${name}或中文" value="${esc(B.q)}" aria-label="搜索">
+        <select id="bookSort" aria-label="排序">
+          <option value="added" ${B.sort === "added" ? "selected" : ""}>最近加入</option>
+          <option value="due" ${B.sort === "due" ? "selected" : ""}>复习时间</option>
+          <option value="az" ${B.sort === "az" ? "selected" : ""}>字母顺序</option>
+        </select>
+        <span class="grow"></span>
+        <button class="btn sm" type="button" id="exportCsv" ${all.length ? "" : "disabled"}>导出 CSV</button>
+      </div>
+      ${list.length ? list.map(bookRow).join("")
+        : `<div class="empty"><b>${B.q ? "没有搜到" : B.status === "mastered" ? `还没有掌握的${name}` : `${kind === "phrase" ? "短语录" : "单词本"}还是空的`}</b>${
+          B.q || B.status === "mastered" ? "" : `在「视频回顾」里选一条看过的视频，把生${name}加进来；看视频时点「我不认识」的${name}也会自动进来。`}</div>`}`;
+    const q = $("#bookQ");
+    if (document.activeElement && document.activeElement.id === "bookQ") { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  }
+
+  function exportCsv() {
+    const kind = tab;
+    const rows = [["词条", "类型", "词性", "语境含义", "词典释义", "原句", "译文", "出处", "时间", "加入日期", "状态"]];
+    for (const e of NB.items.filter((x) => bookOf(x.kind) === kind)) {
+      const s = e.sources[0] || {};
+      const d = new Date(e.added * 1000);
+      rows.push([e.term, KIND[e.kind] || e.kind, e.pos || "", e.zh || "", e.dict || "", s.en || "", s.zh || "", s.title || "",
+                 s.en ? fmtT(s.t) : "", `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
+                 e.status === "mastered" ? "已掌握" : "学习中"]);
+    }
+    const q = (s) => `"${String(s ?? "").replace(/"/g, '""')}"`;
+    const blob = new Blob(["﻿" + rows.map((r) => r.map(q).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = kind === "phrase" ? "我的短语录.csv" : "我的单词本.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  async function bookOp(op, key, msg) {
+    try {
+      await api("/api/learn", { op, key });
+      await loadNB();
+      toast(msg);
+      renderBook();
+    } catch (e) { toast(e.message); }
+  }
+  $("#pane-book").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-status],[data-toggle],[data-jump],[data-master],[data-unmaster],[data-remove],#exportCsv");
+    if (!t) return;
+    const term = (k) => (NB.items.find((x) => x.key === k) || { term: k }).term;
+    if (t.dataset.status) { B.status = t.dataset.status; renderBook(); }
+    else if (t.dataset.toggle) { B.open.has(t.dataset.toggle) ? B.open.delete(t.dataset.toggle) : B.open.add(t.dataset.toggle); renderBook(); }
+    else if (t.dataset.jump != null) jump(t.dataset.vid, +t.dataset.jump);
+    else if (t.dataset.master) bookOp("master", t.dataset.master, `已掌握：${term(t.dataset.master)}，以后看视频不再注释它`);
+    else if (t.dataset.unmaster) bookOp("unmaster", t.dataset.unmaster, `重新学习：${term(t.dataset.unmaster)}，明天复习`);
+    else if (t.dataset.remove) bookOp("remove", t.dataset.remove, `已删除：${term(t.dataset.remove)}（看视频时恢复按水平判断是否注释）`);
+    else if (t.id === "exportCsv") exportCsv();
+  });
+  $("#pane-book").addEventListener("input", (e) => { if (e.target.id === "bookQ") { B.q = e.target.value; renderBook(); } });
+  $("#pane-book").addEventListener("change", (e) => { if (e.target.id === "bookSort") { B.sort = e.target.value; renderBook(); } });
+
+  // ------------------------------------------------------------- tabs ---
+  function setTab(t) {
+    tab = t;
+    document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+    $("#pane-videos").hidden = t !== "videos";
+    $("#pane-book").hidden = t === "videos";
+    if (t !== "videos") { B.open.clear(); renderBook(); }
+  }
+  document.querySelector(".tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) setTab(b.dataset.tab); });
+
+  // ------------------------------------------------------- flash cards ---
+  const R = { queue: [], i: 0, flipped: false, filter: "all", done: { ok: 0, fuzzy: 0, again: 0, mastered: 0 }, busy: false };
+  function dueItems() {
+    return NB.items.filter((e) => e.status === "learning" && e.due <= NB.today && (R.filter === "all" || bookOf(e.kind) === R.filter))
+      .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : a.added - b.added));
+  }
+  function startReview() {
+    R.filter = "all";
+    R.queue = dueItems(); R.i = 0; R.flipped = false; R.done = { ok: 0, fuzzy: 0, again: 0, mastered: 0 };
+    renderCard();
+    const d = $("#reviewDlg");
+    if (!d.open) d.showModal();
+  }
+  function renderCard() {
+    const box = $("#card");
+    const total = R.queue.length;
+    if (R.i >= total) {
+      const d = R.done;
+      box.innerHTML = `
+        <div class="front"><div class="w">${total ? "今天复习完了" : "现在没有要复习的"}</div>
+          ${total ? `<div class="en" style="color:var(--ink-2)">认识 ${d.ok} 个 · 模糊 ${d.fuzzy} 个 · 不认识 ${d.again} 个${d.mastered ? ` · 新掌握 ${d.mastered} 个` : ""}</div>` : ""}</div>
+        <div class="card-foot"><span>不认识的明天再复习，认识的会隔得越来越久，30 天那一档也认识就算掌握。</span>
+          <button class="btn primary" type="button" data-close>完成</button></div>`;
+      return;
+    }
+    const e = R.queue[R.i], s = e.sources[0];
+    const nW = R.queue.filter((x) => bookOf(x.kind) === "word").length, nP = total - nW;
+    box.innerHTML = `
+      <div class="card-head"><span>${R.i + 1} / ${total}</span>
+        ${R.i === 0 && nW && nP ? `<div class="seg" role="group" aria-label="复习范围">
+          ${[["all", "全部"], ["word", `单词 ${nW}`], ["phrase", `短语 ${nP}`]].map(([k, l]) => `<button type="button" data-filter="${k}" aria-pressed="${R.filter === k}">${l}</button>`).join("")}</div>` : ""}
+        <span class="grow"></span><button class="btn quiet sm" type="button" data-close aria-label="结束复习">结束 ×</button></div>
+      <div class="prog"><span style="width:${(R.i / total) * 100}%"></span></div>
+      <div class="front">
+        <div class="w">${esc(e.term)}</div>
+        <div class="k">${KIND[e.kind]}${e.pos ? ` · ${esc(e.pos)}` : ""} · 第 ${e.step + 1} / ${NB.intervals.length} 档</div>
+        ${s ? `<div class="en">${hl(s.en, s.s, s.e)}</div>` : ""}
+      </div>
+      ${R.flipped ? `
+        <div class="back">
+          <div class="zh">${esc(e.zh || "（没有记下含义）")}</div>
+          ${e.dict && e.dict !== e.zh ? `<div class="dict">词典：${esc(e.dict)}</div>` : ""}
+          ${s && s.zh ? `<div class="cn" style="color:var(--ink-2)">${esc(s.zh)}</div>` : ""}
+          ${s ? `<div class="dict">${esc(s.title)} · <button class="jump" type="button" data-jump="${s.t}" data-vid="${esc(s.vid)}">▶ 回到 ${fmtT(s.t)} 重听</button></div>` : ""}
+        </div>
+        <div class="grade">
+          <button class="btn again" type="button" data-grade="again">不认识 <span class="kbd">1</span></button>
+          <button class="btn fuzzy" type="button" data-grade="fuzzy">模糊 <span class="kbd">2</span></button>
+          <button class="btn ok" type="button" data-grade="ok">认识 <span class="kbd">3</span></button>
+        </div>`
+      : `<button class="btn primary" type="button" data-flip style="justify-content:center;padding:10px">显示答案 <span class="kbd" style="color:inherit;opacity:.7">空格</span></button>`}
+      <div class="card-foot"><span>${R.flipped ? "" : "先想一想它在这句话里是什么意思"}</span>
+        <button class="btn quiet sm" type="button" data-mastered>已经掌握了，不用再复习</button></div>`;
+  }
+  async function grade(g) {
+    if (R.busy) return;
+    const e = R.queue[R.i];
+    R.busy = true;
+    try {
+      const r = await api("/api/learn", g === "master" ? { op: "master", key: e.key } : { op: "review", key: e.key, grade: g });
+      if (g === "master" || (r.entry && r.entry.status === "mastered")) { R.done.mastered++; if (g !== "master") R.done.ok++; toast(`已掌握：${e.term}`); }
+      else R.done[g]++;
+      R.i++; R.flipped = false;
+      renderCard();
+      loadNB();
+    } catch (err) { toast(err.message); }
+    R.busy = false;
+  }
+  $("#card").addEventListener("click", (ev) => {
+    const t = ev.target.closest("[data-close],[data-flip],[data-grade],[data-mastered],[data-jump],[data-filter]");
+    if (!t) return;
+    if (t.hasAttribute("data-close")) { $("#reviewDlg").close(); }
+    else if (t.hasAttribute("data-flip")) { R.flipped = true; renderCard(); }
+    else if (t.dataset.grade) grade(t.dataset.grade);
+    else if (t.hasAttribute("data-mastered")) grade("master");
+    else if (t.dataset.jump != null) jump(t.dataset.vid, +t.dataset.jump);
+    else if (t.dataset.filter) { R.filter = t.dataset.filter; R.queue = dueItems(); R.i = 0; R.flipped = false; renderCard(); }
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (!$("#reviewDlg").open || R.i >= R.queue.length || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (!R.flipped && (ev.code === "Space" || ev.key === "Enter")) { ev.preventDefault(); R.flipped = true; renderCard(); }
+    else if (R.flipped && ["1", "2", "3"].includes(ev.key)) { ev.preventDefault(); grade({ 1: "again", 2: "fuzzy", 3: "ok" }[ev.key]); }
+  });
+  $("#reviewDlg").addEventListener("close", () => { if (tab !== "videos") renderBook(); else renderAna(); });
+  $("#startReview").addEventListener("click", startReview);
+
+  // -------------------------------------------------------------- boot ---
+  (async () => {
+    try {
+      const [h] = await Promise.all([api("/api/learn/history"), loadNB()]);
+      HIST = h.videos || [];
+    } catch (e) {
+      $("#dueText").textContent = "连不上本地程序：请确认 Adaptive Subs 的窗口还开着，然后刷新本页";
+      return;
+    }
+    renderHist();
+    const want = Q.get("tab");
+    if (want === "word" || want === "phrase") setTab(want);
+    const first = HIST.find((v) => v.done);
+    if (first) selectVideo(first.vid); else renderAna();
+    if (want === "review" && NB.due) startReview();
+  })();
+  window.ASUBS_LEARN = { state: () => ({ NB, HIST, V, B, R, tab }) };     // for automated checks
+})();
+</script>
+</body>
+</html>

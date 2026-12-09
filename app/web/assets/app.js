@@ -5,11 +5,17 @@
 (() => {
   "use strict";
 
-  const LEVELS = [1500, 2000, 2500, 3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000];
+  // Shown vocabulary = word rank where P(know) is 70%, so theta = ln(level) + K70.
+  // Saved levels from before levelScale 3: no levelScale = old expected count (theta ~ ln(L / 1.55)),
+  // levelScale 2 = interim count scale (theta = ln(L / atan 2)).
+  const LEVELS = [1000, 1500, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000];
+  const K70 = Math.log(7 / 3) / 2;
+  const nearestLv = (x) => LEVELS.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+  const migrateLevel = (lv, scale) => nearestLv(Math.exp((scale === 2 ? Math.log(lv / Math.atan(2)) : Math.log(lv / 1.55)) - K70));
   const GAP_GRACE = 0.6;  // seconds a line stays visible after it ends, then the screen goes blank
-  // How eagerly to gloss. Default "concise" (55%): clean everyday watching; "detailed" (30%): catch borderline words.
+  // How eagerly to gloss. Default "concise" (50%): clean everyday watching; "detailed" (30%): catch borderline words.
   const PREFS = {
-    concise: { tau: 0.55, perLine: 2, repeat: 2 },
+    concise: { tau: 0.50, perLine: 2, repeat: 2 },
     detailed: { tau: 0.30, perLine: 4, repeat: 3 },
   };
   const normPref = (v) => (v === "detailed" ? "detailed" : "concise");
@@ -25,10 +31,10 @@
   const S = {
     video: null,
     cues: [],
-    level: LEVELS.includes(saved.level) ? saved.level : 5000,
+    level: saved.level && saved.levelScale !== 3 ? migrateLevel(saved.level, saved.levelScale) : LEVELS.includes(saved.level) ? saved.level : 3000,
     mode: saved.mode || "adaptive",          // adaptive | plain | bilingual
     gloss: saved.gloss || "over",            // over | paren
-    pref: normPref(saved.pref),              // concise (55%) | detailed (30%)
+    pref: normPref(saved.pref),              // concise (50%) | detailed (30%)
     subPos: saved.subPos || "inside",        // inside (over the video) | below
     autoPause: !!saved.autoPause,
     showProper: saved.showProper !== false,  // first mention of names gets a gloss (same as the extension's setting)
@@ -54,7 +60,7 @@
   function probUnknown(n) {
     const b = n.b != null ? Number(n.b) : Math.log(Math.max(100, Number(n.lv) || 5000));
     const a = n.a != null ? Number(n.a) : (n.kind === "word" ? 2.0 : 1.8);
-    const th = (shared && shared.irt && shared.irt.theta) ? Number(shared.irt.theta) : Math.log(Math.max(500, S.level / 1.55));
+    const th = (shared && shared.irt && shared.irt.theta) ? Number(shared.irt.theta) : Math.log(Math.max(300, S.level)) + K70;
     const thP = (shared && shared.irt && shared.irt.theta_phr) ? Number(shared.irt.theta_phr) : (th - 1.0);
     const delta = (shared && shared.irt && shared.irt.delta != null) ? Number(shared.irt.delta) : 0.50;
     const eff = (n.kind === "phrase" ? thP : th) - delta;
@@ -77,7 +83,7 @@
   function save() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
-        level: S.level, pref: S.pref, mode: S.mode, gloss: S.gloss, subPos: S.subPos, autoPause: S.autoPause,
+        level: S.level, levelScale: 3, pref: S.pref, mode: S.mode, gloss: S.gloss, subPos: S.subPos, autoPause: S.autoPause,
         showProper: S.showProper, cover: S.cover, defs: S.defs,
         known: [...S.known], unknown: [...S.unknown], book: S.book,
         introSeen: S.introSeen, test: S.test, tab: S.tab,
@@ -89,7 +95,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmtTime = (t) => { t = Math.max(0, Math.floor(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
   const fmtNum = (n) => n.toLocaleString("en-US");
-  const nearestLevel = (x) => LEVELS.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+  const nearestLevel = nearestLv;
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const sample = (a, n) => shuffle(a).slice(0, n);
 
@@ -436,8 +442,31 @@
       S.known = new Set(p.known);
       S.unknown = new Set(p.unknown);
       S.tempUnknown = new Map(Object.entries(p.temp_unknown || {}));
+      await loadBook();
       if (S.cues.length) renderAll(); else renderControls();
     } catch { /* old program version: keep this browser's own marks */ }
+  }
+  // With the program: the 生词本 tab shows the program's 单词本 + 短语录 (still being learned), shared with
+  // the 学习 page and the extension. A word list kept in this browser before is moved there once.
+  let serverBook = false;
+  async function loadBook() {
+    try {
+      if (!localStorage.getItem("asubs.bookMoved") && S.book.length && !serverBook) {
+        const items = S.book.filter((b) => b.vid && b.hasNote !== false)
+          .map((b) => ({ vid: b.vid, key: b.mk || b.key, t: b.t, zh: b.zh, en: b.sentence, term: b.term }));
+        const r0 = await fetch("api/learn", { method: "POST", headers: API_H, body: JSON.stringify({ op: "add", items }) });
+        if (r0.ok) localStorage.setItem("asubs.bookMoved", "1");
+      }
+      const r = await fetch("api/learn/notebook", { headers: API_H, cache: "no-store" });
+      if (!r.ok) return;
+      const nb = await r.json();
+      serverBook = true;
+      S.book = nb.items.filter((e) => e.status === "learning").reverse().map((e) => {
+        const src = e.sources[0] || {};
+        return { key: e.key, mk: e.key, term: e.term, zh: e.zh, kind: e.kind, sentence: src.en || "", t: src.t || 0, vid: src.vid || "", hasNote: true };
+      });
+      bookKeys = new Set(S.book.flatMap((b) => (b.kind === "phrase" ? [b.key, b.key.replace(/^phrase:/, "")] : [b.key])));
+    } catch { /* old program version */ }
   }
   function noteMetaForKey(key) {
     for (let ci = 0; ci < S.cues.length; ci++) {
@@ -456,6 +485,8 @@
     try {
       const meta = (state === "known" || state === "unknown") ? noteMetaForKey(key) : {};
       if (zh) meta.zh = zh;
+      const cue = S.cues[S.cur];
+      if (S.video && cue) Object.assign(meta, { vid: S.video.id, t: cue.s });    // the sentence, for the notebook
       const r = await fetch("api/mark", { method: "POST", headers: API_H, body: JSON.stringify({ key, state, ...meta }) });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       loadShared();
@@ -469,8 +500,20 @@
       .then(() => loadShared()).catch(() => {}), 400);
   }
 
-  function addToBook(entry) {
-    if (bookKeys.has(entry.key)) return;
+  async function addToBook(entry) {
+    if (bookKeys.has(entry.mk || entry.key)) return;
+    if (serverBook && S.video) {
+      const mk = entry.mk || entry.key;
+      try {
+        const r = await fetch("api/learn", { method: "POST", headers: API_H, body: JSON.stringify({ op: "add",
+          items: [{ vid: S.video.id, key: mk, t: entry.t, zh: entry.zh, en: entry.sentence, term: entry.term }] }) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      } catch { toast("没能加入单词本：请确认 Adaptive Subs 程序还开着"); return; }
+      S.unknown.add(mk); S.known.delete(mk);
+      await loadShared();
+      toast(`已加入${entry.kind === "phrase" ? "短语录" : "单词本"}：${entry.term}（以后看视频会一直注释，到「学习」页复习）`);
+      return;
+    }
     S.book.push({ ...entry, vid: S.video.id, added: Date.now() });
     bookKeys = new Set(S.book.map((b) => b.key));
     if (entry.hasNote) { const mk = entry.mk || entry.key; S.unknown.add(mk); S.known.delete(mk); pushMark(mk, "unknown"); }
@@ -1140,9 +1183,9 @@
       }
       return { lo: b.lo, hi: b.hi, r };
     });
-    const est = bands.reduce((a, b) => a + (b.hi - b.lo + 1) * b.r, 0);
+    const est = Math.exp(Math.log(bands.reduce((a, b) => a + (b.hi - b.lo + 1) * b.r, 0) / 1.55) - K70);   // expected count -> shown scale
     return {
-      est: Math.max(500, Math.round(est / 100) * 100), bands,
+      est: Math.max(300, Math.round(est / 100) * 100), bands,
       nonYes: non.filter((x) => x.ans === 2).length, nonTotal: non.length,
       checkOk, checkTotal: T.checks.length,
     };
@@ -1210,6 +1253,12 @@
         addToBook(bookEntryFromCue(ci, ni >= 0 ? ni : null, key));
       }
       closeCard(true);
+    }
+    else if (act === "unbook" && serverBook) {
+      const removed = S.book[+b.dataset.i];
+      fetch("api/learn", { method: "POST", headers: API_H, body: JSON.stringify({ op: "remove", key: removed.key }) })
+        .then(() => loadShared()).catch(() => toast("没能删除：请确认 Adaptive Subs 程序还开着"));
+      toast(`已从${removed.kind === "phrase" ? "短语录" : "单词本"}删除：${removed.term}`);
     }
     else if (act === "unbook") {
       const [removed] = S.book.splice(+b.dataset.i, 1);
@@ -1557,7 +1606,14 @@
     setInterval(tick, 100);
     const want = params.get("v");
     if (live) {
-      if (want && /^local_/.test(want)) await openVideo(want);
+      if (want && /^local_/.test(want)) {
+        await openVideo(want);
+        const wantT = Math.max(0, Number(params.get("t")) || 0);   // from the 学习 page: back to a sentence
+        if (wantT && vidEl) {
+          const go = () => { vidEl.currentTime = wantT; };
+          if (vidEl.readyState >= 1) go(); else vidEl.addEventListener("loadedmetadata", go, { once: true });
+        }
+      }
       else if (locals.length) await openVideo(locals[0].id);
       else { S.statusMsg = "还没有本地视频，选一个电脑上的英语视频开始看"; S.emptyPick = true; renderStage(); }
     } else if (want && index.some((v) => v.id === want)) await openVideo(want);

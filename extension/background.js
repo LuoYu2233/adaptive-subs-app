@@ -58,7 +58,7 @@ async function handle(msg) {
   if (msg.type === "health") {
     return { ok: true, base: s.base, ext: !!s.h.ext, key: !!s.h.key, asr: !!s.h.asr, asr_mode: s.h.asr_mode || "",
              model: s.h.model, provider: s.h.provider_name || "", setup: s.h.setup ? s.base + s.h.setup : "",
-             profile: s.h.profile ? s.base + s.h.profile : "" };
+             profile: s.h.profile ? s.base + s.h.profile : "", learn: s.base + "/learn" };
   }
   if (!s.h.ext) return { error: "oldserver" };
   // YouTube videos need a program that fetches YouTube subtitles for the extension (v0.3+, ext >= 2)
@@ -80,6 +80,10 @@ async function handle(msg) {
         body: JSON.stringify(msg.payload),
       });
       return await json(r);
+    }
+    if (msg.type === "learn") {         // 单词本 / 短语录: how many are due for review today
+      const r = await fetch(`${s.base}/api/learn/summary`, { headers: HEADERS, cache: "no-store" });
+      return r.ok ? await json(r) : { error: "oldserver" };
     }
     if (msg.type === "define") {
       const r = await fetch(`${s.base}/api/define?w=${encodeURIComponent(msg.word)}`, { headers: HEADERS, cache: "no-store" });

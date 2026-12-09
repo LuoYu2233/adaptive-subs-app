@@ -6,7 +6,8 @@ Profile (saved as profile.json next to the program's config):
   theta / theta_se            IRT word ability and standard error (on the ln-rank scale of word_difficulty.json)
   theta_phr / theta_phr_se    IRT phrase & uncommon-sense ability and standard error (default prior: theta - 1.0)
   delta                       watching vs reading/test discount (default 0.35)
-  level                       expected vocabulary size V_hat(theta) for display & slider compatibility
+  level                       shown vocabulary = rank where P(know) is 70% (level_scale 3); profiles
+                              without theta and without level_scale hold the old V_hat(theta) instead
   test                        latest 3PL-CAT test summary (date, theta, se, theta_phr, se_phr, bands, counts)
   known / unknown             explicit exception marks made while watching (always overrides the model)
 
@@ -40,9 +41,12 @@ EXAMS = {   # id: (name, min, max)
 }
 IDENTITIES = {"high": "高中生", "undergrad": "大学生", "grad": "研究生", "work": "已工作", "other": "其他"}
 KEY_RE = re.compile(r"[a-z0-9][a-z0-9' .:/_-]{0,99}")
-LEVELS = [1500, 2000, 2500, 3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000]
+LEVELS = [1000, 1500, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000]   # slider stops (shown scale)
+LEVEL_SCALE = 3               # profile["level"] holds display_level(theta), not the old V_hat
+TEST_METHOD = 2               # adaptive test with per-person guessing (vocab test v2); older tests -> retest prompt
 
 DEFAULT_A = 2.0
+REVIEW_WEIGHT = 0.5          # marks made on the 学习 page (meaning already in view) count half
 DEFAULT_DELTA = 0.50          # watching cognitive load / audio-visual discount
 PHRASE_PRIOR_OFFSET = -1.0    # Chinese learners' phrase ability starts ~1 logit below single-word ability
 BAND_EDGES = [(1, 1000), (1001, 2000), (2001, 3000), (3001, 4500),
@@ -71,11 +75,12 @@ def _word_diff_map() -> dict[str, tuple[float, float]]:
 
 @lru_cache(maxsize=1)
 def _b_values() -> tuple[list[float], float]:
-    """Sorted b_w array of canonical concepts in word_difficulty.json and default discrimination a."""
+    """Sorted ln(rank) of canonical concepts (the b scale before model-ranked words were lowered) and a.
+    Only the old V_hat scale (legacy profiles, exam priors) uses it."""
     if DIFF_FILE.exists():
         d = json.loads(DIFF_FILE.read_text(encoding="utf-8"))
         # Skip aligned UK duplicate variants (v[5] == 1) so expected vocab V_hat counts unique concepts once
-        bs = sorted(float(v[0]) for v in d.get("words", {}).values() if not (len(v) >= 6 and v[5] == 1))
+        bs = sorted(math.log(v[2]) for v in d.get("words", {}).values() if not (len(v) >= 6 and v[5] == 1))
         if bs:
             return bs, float(d.get("default_a", DEFAULT_A))
     # Fallback synthetic ln(1..30000) scale if word_difficulty.json is absent
@@ -91,7 +96,10 @@ def _sig(x: float) -> float:
 
 
 def vhat_from_theta(theta: float) -> float:
-    """Expected vocabulary size V_hat = sum_{w in L} sigma(a * (theta - b_w))."""
+    """Old expected vocabulary size V_hat = sum_{w in L} sigma(a * (theta - b_w)).
+
+    No longer shown (it counts every rare word's small chance and reads high); kept to read legacy
+    profiles and the exam/identity priors, which are on this scale."""
     bs, a = _b_values()
     # Subsample every 5th sorted b value for fast exact-enough integration (~0.3 ms)
     step = 5
@@ -110,6 +118,30 @@ def theta_from_vhat(target_v: float) -> float:
         else:
             hi = mid
     return round(0.5 * (lo + hi), 3)
+
+
+# Shown vocabulary = the word rank where P(know) is 70%: "you know 70%+ of the words more common than this".
+# Same rule as the standalone test page (tools/vocab_test_template.html).
+K70 = math.log(0.70 / 0.30) / DEFAULT_A
+
+
+def display_from_theta(theta: float) -> float:
+    return min(40000.0, math.exp(theta - K70))
+
+
+def theta_from_display(v: float) -> float:
+    return round(math.log(max(300.0, min(40000.0, float(v)))) + K70, 3)
+
+
+def display_level(theta: float) -> int:
+    """Shown vocabulary rounded to 100 for the UI."""
+    return max(300, int(round(display_from_theta(theta) / 100.0) * 100))
+
+
+def theta_from_stored_level(p: dict) -> float:
+    """theta for a profile that has no theta, from its stored level (old V_hat unless level_scale is 3)."""
+    lv = float(p["level"])
+    return theta_from_display(lv) if p.get("level_scale") == LEVEL_SCALE else theta_from_vhat(lv)
 
 
 def bands_from_theta(theta: float) -> list[float]:
@@ -139,7 +171,7 @@ def phrase_tier_label(theta_phr: float, delta: float = DEFAULT_DELTA) -> str:
 # ------------------------------------------------------- exams -> prior ---
 
 def _exam_prior(exam: str, score: float) -> int:
-    """Rough prior expected vocabulary size from one exam score (used ONLY as CAT prior)."""
+    """Rough prior from one exam score on the old V_hat scale (used ONLY as CAT prior via theta_from_vhat)."""
     if exam == "gaokao":
         if score >= 135: return 4500
         if score >= 120: return 3500
@@ -295,7 +327,7 @@ def _resolve_anchor(p: dict) -> tuple[float, float, float, float, float, int]:
     if p.get("theta") is not None:
         th0 = float(p["theta"])
     elif p.get("level"):
-        th0 = theta_from_vhat(float(p["level"]))
+        th0 = theta_from_stored_level(p)
     else:
         th0 = theta_from_vhat(prior_vocab(p))
     th_p0 = float(p["theta_phr"]) if p.get("theta_phr") is not None else (th0 + PHRASE_PRIOR_OFFSET)
@@ -311,6 +343,12 @@ def _run_online_map(p: dict, now: float | None = None) -> dict | None:
     """
     now = time.time() if now is None else float(now)
     th0, se_th, th_p0, se_p, dl0, anchor_ts = _resolve_anchor(p)
+    test = p.get("test") if isinstance(p.get("test"), dict) else {}
+    if p.get("anchor_theta") is None and test.get("theta") is None:
+        # No test theta / slider anchor (old word-list tests, exam priors): pin the starting point now. Otherwise
+        # the next run would start from this run's result (p["theta"]) and every mark would push it further.
+        p["anchor_theta"], p["anchor_se"], p["anchor_theta_phr"] = round(th0, 3), se_th, round(th_p0, 3)
+        p["anchor_ts"] = anchor_ts
     se_dl = 0.22
     eff0 = th0 - dl0
     var_eff = se_th * se_th + se_dl * se_dl
@@ -327,10 +365,14 @@ def _run_online_map(p: dict, now: float | None = None) -> dict | None:
             continue     # sense & proper NEVER pollute global word/phrase MAP
         b = float(e["b"])
         a = float(e.get("a", DEFAULT_A if kind == "word" else 1.8))
+        if kind == "word":    # events saved before a word-table update carry the old b
+            hit = _word_diff_map().get(str(e.get("key") or ""))
+            if hit:
+                b, a = hit
         shown = 1 if e.get("shown") else 0
         act = str(e.get("act") or "")
         age = max(0.0, now - float(e.get("ts") or now))
-        wt = (0.5 ** (age / HALF_LIFE_SECS)) * (0.85 if act == "lookup" else 1.0)
+        wt = (0.5 ** (age / HALF_LIFE_SECS)) * (0.85 if act == "lookup" else 1.0) * float(e.get("w", 1.0))
         if kind == "word":
             # Robust outlier down-weighting: prevent an unmarked polysemous basic word (P_know > 95%) from pulling theta
             if act in ("unknown", "lookup") and _sig(a * (eff0 - b)) > 0.95:
@@ -435,11 +477,11 @@ def _run_online_map(p: dict, now: float | None = None) -> dict | None:
         eff_p_hat = _golden_max(phr_log_post, max(4.0, eff_p0 - 1.4), min(11.5, eff_p0 + 1.4))
         new_th_p = max(4.5, min(12.0, eff_p_hat + new_dl))
 
-    vhat = max(500, min(25000, int(round(vhat_from_theta(new_th) / 100.0) * 100)))
     p["theta"] = round(new_th, 3)
     p["delta"] = round(new_dl, 3)
     p["theta_phr"] = round(new_th_p, 3)
-    p["level"] = vhat
+    p["level"] = display_level(new_th)
+    p["level_scale"] = LEVEL_SCALE
     calib = {
         "n_videos": len(exp_list),
         "n_events": len(ev_list),
@@ -490,7 +532,7 @@ class Store:
             if p.get("theta") is not None:
                 theta = float(p["theta"])
             elif p.get("level"):
-                theta = theta_from_vhat(float(p["level"]))
+                theta = theta_from_stored_level(p)
             else:
                 theta = prior_th
             theta_se = float(p.get("theta_se") or 0.80)
@@ -498,11 +540,8 @@ class Store:
             theta_phr_se = float(p.get("theta_phr_se") or 0.90)
             delta = float(p.get("delta") if p.get("delta") is not None else DEFAULT_DELTA)
 
-            vhat = int(round(vhat_from_theta(theta) / 100.0) * 100)
-            vhat = max(500, min(25000, vhat))
-            level = int(p.get("level") or vhat)
-            if p.get("theta") is not None:
-                level = vhat
+            vhat = max(500, min(25000, int(round(vhat_from_theta(theta) / 100.0) * 100)))   # old scale, not shown
+            level = display_level(theta)
 
             m_known = sorted({str(x).lower() for x in (p.get("known") or []) if KEY_RE.fullmatch(str(x).lower())})
             m_unknown = sorted({str(x).lower() for x in (p.get("unknown") or []) if KEY_RE.fullmatch(str(x).lower())})
@@ -520,9 +559,16 @@ class Store:
             test = p.get("test") or None
             test_out = None
             if isinstance(test, dict) and test.get("date"):
+                legacy_test = test.get("method") != TEST_METHOD
+                if test.get("theta") is not None:
+                    test_est = display_level(float(test["theta"]))
+                elif test.get("est") and test.get("level_scale") != LEVEL_SCALE:
+                    test_est = display_level(theta_from_vhat(float(test["est"])))   # legacy word-list test
+                else:
+                    test_est = int(test.get("est") or level)
                 test_out = {
                     "date": test.get("date"),
-                    "est": int(test.get("est") or vhat),
+                    "est": test_est,
                     "theta": round(float(test.get("theta", theta)), 3),
                     "se": round(float(test.get("se", theta_se)), 3),
                     "theta_phr": round(float(test.get("theta_phr", theta_phr)), 3),
@@ -530,6 +576,7 @@ class Store:
                     "n_words": int(test.get("n_words") or 0),
                     "n_phrases": int(test.get("n_phrases") or 0),
                     "bands": test.get("bands") or bands_from_theta(theta),
+                    "legacy": legacy_test,
                 }
 
             calib = p.get("calib") if isinstance(p.get("calib"), dict) else None
@@ -539,7 +586,7 @@ class Store:
                 "setup": bool(p.get("identity") or p.get("exams") or test_out),
                 "profile": {k: p.get(k) for k in ("identity", "field", "exams")},
                 "level": level,
-                "prior": prior,
+                "prior": display_level(prior_th),
                 "prior_theta": prior_th,
                 "irt": {
                     "theta": round(theta, 3),
@@ -548,6 +595,7 @@ class Store:
                     "se_phr": round(theta_phr_se, 3),
                     "delta": round(delta, 3),
                     "vhat": vhat,
+                    "level": level,
                     "phrase_tier": phrase_tier_label(theta_phr, delta),
                     "bands": bands_from_theta(theta),
                 },
@@ -581,7 +629,8 @@ class Store:
                 p["theta_phr"] = round(th_p0, 3)
                 p["theta_phr_se"] = round(se_p, 3)
                 p["delta"] = round(dl0, 3)
-                p["level"] = max(500, min(25000, int(round(vhat_from_theta(th0) / 100.0) * 100)))
+                p["level"] = display_level(th0)
+                p["level_scale"] = LEVEL_SCALE
                 p["anchor_ts"] = now_ts
                 p.pop("calib", None)
             if "identity" in body:
@@ -612,15 +661,16 @@ class Store:
                 except (TypeError, ValueError):
                     return "观看折扣不是数字"
             if "level" in body:
-                # Popup slider adjustment: invert V_hat -> theta, shift theta_phr in sync & set fresh anchor
+                # Popup slider adjustment (shown scale): invert -> theta, shift theta_phr in sync & set fresh anchor
                 try:
-                    lv = max(500, min(25000, int(body["level"])))
+                    lv = max(300, min(30000, int(body["level"])))
                 except (TypeError, ValueError):
                     return "词汇量不是数字"
                 old_th = float(p["theta"]) if p.get("theta") is not None else theta_from_vhat(prior_vocab(p))
-                new_th = theta_from_vhat(lv)
+                new_th = theta_from_display(lv)
                 p["theta"] = new_th
                 p["level"] = lv
+                p["level_scale"] = LEVEL_SCALE
                 if p.get("theta_phr") is not None:
                     p["theta_phr"] = round(float(p["theta_phr"]) + (new_th - old_th), 3)
                 else:
@@ -637,6 +687,7 @@ class Store:
                 p.pop("theta", None)
                 p.pop("theta_phr", None)
                 p.pop("level", None)
+                p.pop("level_scale", None)
             if isinstance(body.get("test"), dict):
                 t = body["test"]
                 try:
@@ -644,11 +695,12 @@ class Store:
                     se = float(t.get("se", 0.16))
                     th_p = float(t.get("theta_phr", th + PHRASE_PRIOR_OFFSET))
                     se_p = float(t.get("se_phr", 0.45))
+                    method = int(t.get("method") or 1)
                 except (KeyError, TypeError, ValueError):
                     return "测试结果不完整"
                 th = max(3.5, min(12.0, round(th, 3)))
                 th_p = max(4.5, min(12.0, round(th_p, 3)))
-                vhat = max(500, min(25000, int(round(vhat_from_theta(th) / 100.0) * 100)))
+                vhat = display_level(th)
                 bands = bands_from_theta(th)
                 p["theta"] = th
                 p["theta_se"] = max(0.05, min(1.5, round(se, 3)))
@@ -656,6 +708,7 @@ class Store:
                 p["theta_phr_se"] = max(0.05, min(1.5, round(se_p, 3)))
                 p["delta"] = DEFAULT_DELTA
                 p["level"] = vhat
+                p["level_scale"] = LEVEL_SCALE
                 p["anchor_theta"] = th
                 p["anchor_se"] = p["theta_se"]
                 p["anchor_theta_phr"] = th_p
@@ -667,6 +720,8 @@ class Store:
                     "date": time.strftime("%Y-%m-%d"),
                     "ts": now_ts,
                     "est": vhat,
+                    "level_scale": LEVEL_SCALE,
+                    "method": method,
                     "theta": th,
                     "se": p["theta_se"],
                     "theta_phr": th_p,
@@ -698,6 +753,12 @@ class Store:
                 zh = str((meta or {}).get("zh") or "")[:20]
                 temp_u[key] = {"rem": TEMP_UNKNOWN_INIT, "ts": now_ts, "zh": zh}
             p["known"], p["unknown"], p["temp_unknown"] = sorted(known), sorted(unknown), temp_u
+            if state == "clear":   # undone right after (a mis-click, 撤销): that mark is not evidence either
+                ev = list(p.get("evidence") or [])
+                kept = [x for x in ev if not (x.get("key") == key and now_ts - int(x.get("ts") or 0) < 300)]
+                if len(kept) != len(ev):
+                    p["evidence"] = kept
+                    _run_online_map(p, now=now_ts)
 
             # Log global online-calibration evidence for explicit marks (excluding proper nouns & OOV non-words)
             if state in ("known", "unknown", "temp_unknown") and isinstance(meta, dict):
@@ -713,6 +774,7 @@ class Store:
                         "ts": now_ts, "key": key, "kind": kind,
                         "b": round(b_val, 3), "a": round(a_val, 2),
                         "shown": 1 if meta.get("shown") else 0, "act": act,
+                        **({"w": REVIEW_WEIGHT} if meta.get("review") else {}),
                     })
                     p["evidence"] = ev[-MAX_EV_ITEMS:]
                     _run_online_map(p, now=now_ts)

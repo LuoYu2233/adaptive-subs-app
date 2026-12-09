@@ -12,14 +12,20 @@
   if (window.__adaptiveSubs) return;
   window.__adaptiveSubs = true;
 
-  const LEVELS = [1500, 2000, 2500, 3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000];
+  // Shown vocabulary = word rank where P(know) is 70%, so theta = ln(level) + K70.
+  // Saved levels from before levelScale 3: no levelScale = old expected count (theta ~ ln(L / 1.55)),
+  // levelScale 2 = interim count scale (theta = ln(L / atan 2)).
+  const LEVELS = [1000, 1500, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000];
+  const K70 = Math.log(7 / 3) / 2;
+  const nearestLevel = (x) => LEVELS.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+  const migrateLevel = (lv, scale) => nearestLevel(Math.exp((scale === 2 ? Math.log(lv / Math.atan(2)) : Math.log(lv / 1.55)) - K70));
   const PREFS = {
-    concise: { tau: 0.55, perLine: 2, repeat: 2 },
+    concise: { tau: 0.50, perLine: 2, repeat: 2 },
     detailed: { tau: 0.30, perLine: 4, repeat: 3 },
   };
   const normPref = (v) => (v === "detailed" ? "detailed" : "concise");
   const curPref = () => PREFS[normPref(cfg.pref)];
-  const DEFAULTS = { enabled: true, level: 3000, pref: "concise", mode: "adaptive", gloss: "over", hideNative: true, pos: "bottom", cover: "on", showProper: true };
+  const DEFAULTS = { enabled: true, level: 1500, pref: "concise", mode: "adaptive", gloss: "over", hideNative: true, pos: "bottom", cover: "on", showProper: true };
   const GAP_GRACE = 0.5;     // a line stays this long after it ends, then the box disappears
   // Bilibili request signature ("WBI"): fixed shuffle of the two keys published by /nav
   const MIXIN = [46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35, 27, 43, 5, 49, 33, 9, 42, 19, 29, 28,
@@ -83,7 +89,7 @@
   function probUnknown(n) {
     const b = n.b != null ? Number(n.b) : Math.log(Math.max(100, Number(n.lv) || 5000));
     const a = n.a != null ? Number(n.a) : (n.kind === "word" ? 2.0 : 1.8);
-    const th = PF.ok && PF.theta ? PF.theta : Math.log(Math.max(500, effLevel() / 1.55));
+    const th = PF.ok && PF.theta ? PF.theta : Math.log(Math.max(300, effLevel())) + K70;
     const thP = PF.ok && PF.thetaPhr ? PF.thetaPhr : (th - 1.0);
     const delta = PF.ok && PF.delta != null ? PF.delta : 0.50;
     const eff = (n.kind === "phrase" ? thP : th) - delta;
@@ -637,7 +643,7 @@
         PF.theta = Number(r.irt.theta) || PF.theta;
         PF.thetaPhr = Number(r.irt.theta_phr) || PF.thetaPhr;
         if (r.irt.delta != null) PF.delta = Number(r.irt.delta);
-        if (r.irt.vhat) PF.level = Number(r.irt.vhat);
+        if (r.irt.level) PF.level = Number(r.irt.level);
       }
       if (r.rev) PF.rev = r.rev;
       if (r.temp_unknown) applyTempMap(r.temp_unknown);
@@ -1055,10 +1061,12 @@
     // gloss shown later for a word marked 不认识: its meaning in the line where it was met, else the dictionary's
     const short = (CARD.ctx && CARD.ctx.zh) || (CARD.dict && CARD.dict.short) || CARD.short;
     const n = CARD.note;
+    const cue = S.cues[CARD.ci];
     const meta = {
       kind: n ? n.kind : "word",
       shown: !!CARD.shown,
       ...(n && n.b != null ? { b: n.b, a: n.a } : {}),
+      ...(S.id && cue ? { vid: S.id, t: cue.s } : {}),     // where it was met: the sentence for the notebook
     };
     mark(CARD.key, st, CARD.word, short, meta);
     closeCard();
@@ -1318,6 +1326,8 @@
     POS = (r && r.asubsPos) || {};
     COVER = (r && r.asubsCover) || {};
     cfg = { ...DEFAULTS, ...((r && r.settings) || {}) };
+    if (r && r.settings && r.settings.level && r.settings.levelScale !== 3) cfg.level = migrateLevel(cfg.level, r.settings.levelScale);
+    cfg.levelScale = 3;
     if (!LEVELS.includes(cfg.level)) cfg.level = DEFAULTS.level;
     defs = (r && r.asubsDefs) || {};
     computeVisible();

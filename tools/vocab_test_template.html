@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英语词汇量测试</title>
+<meta name="claude:search" content="一个自适应的英语词汇量测试：每题一个英文单词和四个中文意思，选对的那个或点不认识，下一题根据你到目前为止的回答挑选，答题时实时显示估计值和区间，最多 40 题。白底黑字，顶部有一条从易到难的难度刻度尺，结果页画出认识率曲线和各词频段的认识比例。类似背单词软件里的词汇量测试。">
+<style>
+/* VOICE everyday study tool: calm, exact, a little like a printed dictionary
+   IDEA a dictionary headword card climbing a ruler of word ranks
+   PICTURE the rank ruler (500 → 40,000, log scale) with the current word's marker, every past answer as a dot and the live estimate band; at the end, the knowledge curve over that ruler
+   COLOUR white ground, near-black ink, seal red accent, pale grey panels; night: charcoal, warm white, coral red
+   TYPE Georgia for the English headword and big figures, system Chinese sans for everything else
+   LAYOUT one centred column (max 720px): live estimate, ruler band, then the card; phone stacks the same, options full width */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121416);--ink:light-dark(#15171a,#ecebe7);--mute:light-dark(#5f6670,#a3a8ae);--line:light-dark(#e3e5e8,#2a2e33);--panel:light-dark(#f3f4f6,#1b1e22);--red:light-dark(#d93a2b,#ff6b58);--redbg:light-dark(#fdecea,#3a1d1a);--ok:light-dark(#1f7a4d,#5fd39a);--okbg:light-dark(#e6f4ec,#173327)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",sans-serif;overflow-x:clip}
+.wrap{max-width:720px;margin:0 auto;padding:clamp(20px,4vw,48px) max(16px,4vw) 48px}
+h1{font:700 clamp(30px,5vw,44px)/1.1 Georgia,"Songti SC",serif;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:0 0 12px}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.5}
+.btn{min-height:48px;padding:10px 22px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600}
+.btn:hover:not(:disabled){border-color:var(--mute)}
+.btn:focus-visible,.opt:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn.main{background:var(--red);border-color:var(--red);color:#fff}
+.btn.main:hover{filter:brightness(1.06)}
+.btn.slim{min-height:40px;padding:6px 14px;font-size:14px}
+.steps{margin:20px 0 28px;padding:0;list-style:none;display:grid;gap:10px}
+.steps li{padding:12px 14px;border-left:3px solid var(--red);background:var(--panel);border-radius:0 8px 8px 0}
+.live{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.live .num{font:400 clamp(30px,6vw,40px)/1.1 Georgia,serif;letter-spacing:-.02em;white-space:nowrap}
+.live .num small{font:15px/1 inherit;color:var(--mute);margin-left:4px}
+.live .rng{font-size:14px;color:var(--mute)}
+.ruler{position:relative;height:74px;margin:6px 0 14px}
+.ruler svg{position:absolute;inset:0;width:100%;height:100%}
+.ruler text{font-size:12px;fill:var(--mute)}
+.card{border:1px solid var(--line);border-radius:14px;padding:clamp(18px,4vw,32px);background:var(--bg)}
+.meta{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.word{font:400 clamp(40px,9vw,60px)/1.1 Georgia,serif;margin:22px 0 4px;overflow-wrap:anywhere}
+.pos{color:var(--mute);font:italic 17px Georgia,serif;margin-bottom:22px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.opt{min-height:56px;text-align:left;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:17px;display:flex;gap:10px;align-items:center}
+.opt:hover{border-color:var(--mute)}
+.opt kbd{font:600 12px ui-monospace,Consolas,monospace;color:var(--mute);border:1px solid var(--line);border-radius:5px;padding:1px 6px;flex:none}
+.opt.ok{background:var(--okbg);border-color:var(--ok)}
+.opt.bad{background:var(--redbg);border-color:var(--red)}
+.idk{margin-top:12px;width:100%}
+.hint{margin-top:14px;font-size:13px;color:var(--mute);text-align:center}
+.big{font:400 clamp(56px,13vw,88px)/1 Georgia,serif;letter-spacing:-.03em;white-space:nowrap}
+.big small{font-size:.32em;margin-left:6px;color:var(--mute)}
+.fig{position:relative;height:260px;margin:18px 0 6px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig text{font-size:12px;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.bands{display:grid;gap:6px}
+.band-row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:14px}
+.band-row .bar{height:14px;background:var(--panel);border-radius:4px;overflow:hidden}
+.band-row .bar i{display:block;height:100%;background:var(--ink)}
+.band-row .bar i.past{background:var(--line)}
+.band-row b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.missed{display:grid;grid-template-columns:repeat(auto-fill,minmax(12em,1fr));gap:6px 16px;padding:0;list-style:none;font-size:15px}
+.missed span{color:var(--mute)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+textarea{width:100%;min-height:120px;margin-top:12px;font:14px/1.5 ui-monospace,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.note{margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+.note a{color:inherit}
+[hidden]{display:none!important}
+@media(max-width:520px){.opts{grid-template-columns:minmax(0,1fr)}.band-row{grid-template-columns:7em minmax(0,1fr) 3em}}
+@media(hover:none){.hint{display:none}}
+@media(prefers-reduced-motion:no-preference){.marker{transition:transform .35s ease}}
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<section id="intro">
+  <h1>英语词汇量测试</h1>
+  <p>3 分钟左右。每题一个英文单词，从四个中文意思里选对的那个。</p>
+  <ul class="steps">
+    <li>下一题根据你到目前为止的回答挑选，难度始终贴着你的水平。最多 40 题，误差够小会提前结束。</li>
+    <li>答题时一直显示当前的估计值和区间。答满 10 题后可以随时结束。</li>
+    <li><b>不认识就点「不认识」。</b>猜错扣的分不会比「不认识」少，所以不必硬猜。</li>
+  </ul>
+  <button class="btn main" id="startBtn" type="button">开始测试</button>
+  <p class="note">题库 800 个单词，按中国学习者的常见程度排序（从第 300 名左右到第 4 万名左右）。结果在你自己的浏览器里算出，不会上传。</p>
+</section>
+
+<section id="quiz" hidden>
+  <div class="live">
+    <div>
+      <div class="num" id="lNum">—</div>
+      <div class="rng" id="lRng">答几题后显示估计值</div>
+    </div>
+    <button class="btn slim" id="endBtn" type="button" disabled>答满 10 题后可结束</button>
+  </div>
+  <div class="ruler" aria-hidden="true"><svg id="ruler"></svg></div>
+  <div class="card">
+    <div class="meta"><span id="qNum">第 1 题</span><span id="qLevel"></span></div>
+    <div class="word" id="qWord" lang="en"></div>
+    <div class="pos" id="qPos" lang="en"></div>
+    <div class="opts" id="opts"></div>
+    <button class="btn idk" id="idkBtn" type="button">不认识</button>
+    <div class="hint">键盘：1–4 选择，空格 = 不认识</div>
+  </div>
+</section>
+
+<section id="result" hidden>
+  <p class="mute">你的英语词汇量大约是</p>
+  <div class="big" id="rBig"></div>
+  <p id="rRange" class="mute"></p>
+  <p id="rLine"></p>
+  <div class="fig" aria-label="认识率曲线"><svg id="curve"></svg></div>
+  <p class="small mute">横轴是单词按常见程度的排名（越往右越难），曲线是你认识这个难度的词的概率。圆点是你的作答：上面一排答对，下面一排答错或不认识。灰色竖线是认识率 70% 的位置，它对应的排名就是显示的词汇量。</p>
+  <h2>各词频段认识的比例</h2>
+  <div class="bands" id="bands"></div>
+  <h2 id="missedTitle">没答对的词</h2>
+  <ul class="missed" id="missed"></ul>
+  <div class="row">
+    <button class="btn main" id="copyBtn" type="button">复制结果</button>
+    <button class="btn" id="againBtn" type="button">重新测试</button>
+  </div>
+  <textarea id="copyBox" readonly hidden aria-label="测试结果文本"></textarea>
+  <p class="note">计算方法：每答一题，按贝叶斯法则更新对你水平的估计，并考虑偶尔失误（5%）和你自己的猜测倾向（从答错的次数估计，「不认识」不影响它）。词汇量是你认识率还有 70% 的那个难度在 4 万词表里的排名：比它常见的词你认识七成以上。区间是 95% 区间。词表里没有中国学习者实测数据、由模型推算排名的词，推算的排名普遍偏难，这些题的难度统一下调一档（排名按一半算）。出题和计分方法参考 <a href="https://testyourvocab.org/zh/science">TestYourVocab.org 公开的原理说明</a>，题目和词表是我们自己的。</p>
+</section>
+
+</main>
+<script>
+/*DATA*/
+{
+const A = 2, LAM = 0.05, K70 = Math.log(7 / 3) / A;   // shown vocabulary = rank where P(know) = 70%
+const TH = []; for (let t = 4; t <= 12.0001; t += 0.02) TH.push(t);
+const PRIOR = TH.map((t) => -((t - 8.2) ** 2) / (2 * 1.2 * 1.2));
+const MAX_Q = 40, MIN_STOP = 20, MIN_END = 10, STOP_REL = 0.25;
+const RECENT_KEY = "vt-recent-words";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const sig = (x) => 1 / (1 + Math.exp(-x));
+const fmt = (n) => Math.round(n).toLocaleString("en-US");
+const roundTo = (n, s) => Math.round(n / s) * s;
+const POS = {n: "n. 名词", v: "v. 动词", adj: "adj. 形容词", adv: "adv. 副词"};
+
+let S = null;   // test state (plain JSON)
+
+// ---- model ----
+// Known word: right answer except 5% slips. Unknown word: guess with prob γ (right 1 in 4), else 不认识.
+function gammaOf(resp) {
+  let W = 0, C = 0;
+  for (const r of resp) { if (r.ans === "ok") C++; else if (r.ans === "wrong") W++; }
+  const g = (4 / 3 * W + 1) / (W + C + 6);
+  return Math.min(0.95, Math.max(0.1, g / (1 - g)));
+}
+function pAns(th, b, ans, gam) {
+  const k = (1 - LAM) * sig(A * (th - b));
+  return ans === "ok" ? k + (1 - k) * gam / 4 : ans === "wrong" ? (1 - k) * 0.75 * gam : (1 - k) * (1 - gam);
+}
+function posterior(resp) {
+  const gam = gammaOf(resp), lp = PRIOR.slice();
+  for (const r of resp) for (let i = 0; i < TH.length; i++) lp[i] += Math.log(pAns(TH[i], r.b, r.ans, gam));
+  let m = -Infinity; for (const x of lp) if (x > m) m = x;
+  let z = 0; const w = lp.map((x) => { const e = Math.exp(x - m); z += e; return e; });
+  return {w: w.map((x) => x / z), gam};
+}
+function quant(w, p) {
+  let c = 0;
+  for (let i = 0; i < w.length; i++) { c += w[i]; if (c >= p) return TH[i] - 0.02 * (c - p) / w[i] + 0.01; }
+  return TH[TH.length - 1];
+}
+function estimate(resp) {
+  const {w, gam} = posterior(resp);
+  let m = 0, m2 = 0; w.forEach((x, i) => { m += x * TH[i]; m2 += x * TH[i] * TH[i]; });
+  return {theta: quant(w, 0.5), lo: quant(w, 0.025), hi: quant(w, 0.975), se: Math.sqrt(Math.max(0, m2 - m * m)), gam, w};
+}
+function vocab(th) {            // rank in the word table where P(know) = 70%
+  return Math.min(40000, Math.exp(th - K70));
+}
+
+// ---- item selection: the unused word that leaves the smallest expected spread of θ ----
+function loadRecent() { try { return new Set(JSON.parse(localStorage.getItem(RECENT_KEY) || "[]")); } catch (e) { return new Set(); } }
+function saveRecent() {
+  try {
+    const old = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+    const now = S.used.map((i) => ITEMS[i][0]);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(now.concat(old.filter((x) => !now.includes(x))).slice(0, 120)));
+  } catch (e) { /* storage unavailable */ }
+}
+const RECENT = loadRecent();
+
+function pick(est) {
+  const used = new Set(S.used);
+  const ok = (it, j) => !used.has(j) && !RECENT.has(it[0]);
+  if (!S.resp.length) {                       // first word: a common one most people know
+    const easy = []; ITEMS.forEach((it, j) => { if (ok(it, j) && it[4] >= 6.3 && it[4] <= 6.8) easy.push(j); });
+    if (easy.length) return easy[Math.floor(Math.random() * easy.length)];
+  }
+  const {w, gam, theta} = est, live = [];
+  w.forEach((x, i) => { if (x > 1e-6) live.push(i); });
+  const scored = [];
+  for (const pass of [0, 1]) {
+    ITEMS.forEach((it, j) => {
+      if (used.has(j) || (pass === 0 && RECENT.has(it[0])) || Math.abs(it[4] - theta) > 2.5) return;
+      let ev = 0;
+      for (const ans of ["ok", "wrong", "idk"]) {
+        let z = 0, m = 0, m2 = 0;
+        for (const i of live) { const p = w[i] * pAns(TH[i], it[4], ans, gam); z += p; m += p * TH[i]; m2 += p * TH[i] * TH[i]; }
+        if (z > 0) ev += m2 - m * m / z;
+      }
+      scored.push([ev, j]);
+    });
+    if (scored.length >= 3) break;
+  }
+  scored.sort((a, b) => a[0] - b[0]);
+  const top = scored.slice(0, 3);
+  return top[Math.floor(Math.random() * top.length)][1];
+}
+
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function fresh() { return {used: [], resp: [], cur: null, opts: [], t0: Date.now(), done: false, est: null}; }
+
+function ask() {
+  const est = estimate(S.resp);
+  const i = pick(est);
+  S.cur = i; S.used.push(i);
+  const it = ITEMS[i];
+  S.opts = shuffle([it[2], ...it[3]]);
+  S.shownAt = Date.now();
+  render(est);
+}
+
+function bounds(est) { return {v: vocab(est.theta), lo: vocab(est.lo), hi: vocab(est.hi)}; }
+
+function render(est) {
+  const it = ITEMS[S.cur], n = S.resp.length;
+  est = est || estimate(S.resp);
+  $("qNum").textContent = `第 ${n + 1} 题 / 最多 ${MAX_Q} 题`;
+  $("qLevel").textContent = `常见程度：约第 ${fmt(roundTo(Math.exp(it[4]), 100))} 名`;
+  $("qWord").textContent = it[0];
+  $("qPos").textContent = POS[it[1]] || it[1];
+  $("opts").innerHTML = S.opts.map((o, k) => `<button class="opt" type="button" data-k="${k}"><kbd>${k + 1}</kbd><span>${esc(o)}</span></button>`).join("");
+  if (n >= 3) {
+    const b = bounds(est);
+    $("lNum").innerHTML = `${fmt(roundTo(b.v, 100))}<small>词</small>`;
+    $("lRng").textContent = `当前估计，95% 区间 ${fmt(roundTo(b.lo, 100))} – ${fmt(roundTo(b.hi, 100))}`;
+  } else { $("lNum").textContent = "—"; $("lRng").textContent = "答几题后显示估计值"; }
+  const canEnd = n >= MIN_END;
+  $("endBtn").disabled = !canEnd;
+  $("endBtn").textContent = canEnd ? "结束测试，看结果" : `答满 ${MIN_END} 题后可结束`;
+  drawRuler(est);
+}
+
+let locked = false;
+function answer(k) {          // k = option index, or -1 for 不认识
+  if (locked || !S || S.done) return;
+  locked = true;
+  const it = ITEMS[S.cur];
+  const ok = k >= 0 && S.opts[k] === it[2];
+  const ans = ok ? "ok" : (k < 0 ? "idk" : "wrong");
+  S.resp.push({i: S.cur, b: it[4], ans, ms: Date.now() - S.shownAt});
+  $("opts").querySelectorAll(".opt").forEach((b, j) => { if (S.opts[j] === it[2]) b.classList.add("ok"); else if (j === k) b.classList.add("bad"); });
+  setTimeout(() => { locked = false; next(); }, ok ? 260 : 700);
+}
+
+function next() {
+  const n = S.resp.length;
+  if (n >= MAX_Q) return finish();
+  if (n >= MIN_STOP) {
+    const b = bounds(estimate(S.resp));
+    if (b.hi / b.v - 1 <= STOP_REL && 1 - b.lo / b.v <= STOP_REL) return finish();
+  }
+  ask();
+}
+
+const BANDS = [[1, 1000], [1001, 2000], [2001, 3000], [3001, 4500], [4501, 6000], [6001, 8000], [8001, 11000], [11001, 15000], [15001, 20000], [20001, 40000]];
+
+function finish() {
+  if (S.cur != null && S.used[S.used.length - 1] === S.cur && S.resp.length < S.used.length) S.used.pop();   // unanswered word
+  S.done = true;
+  const e = estimate(S.resp);
+  S.est = {theta: e.theta, lo: e.lo, hi: e.hi, se: e.se, gam: e.gam};
+  saveRecent();
+  showResult();
+}
+
+function showResult() {
+  const {theta, lo, hi} = S.est;
+  const v = roundTo(vocab(theta), 100), vlo = roundTo(vocab(lo), 100), vhi = roundTo(vocab(hi), 100);
+  const half = Math.exp(theta);
+  const last = S.resp[S.resp.length - 1];
+  const secs = last ? Math.round((Date.now() - S.t0) / 1000) : 0;
+  S.summary = S.summary || {v, lo: vlo, hi: vhi, secs};
+  $("quiz").hidden = true; $("intro").hidden = true; $("result").hidden = false;
+  $("rBig").innerHTML = `${fmt(v)}<small>词</small>`;
+  const s = S.summary.secs;
+  $("rRange").textContent = `95% 区间 ${fmt(vlo)} – ${fmt(vhi)} · 答了 ${S.resp.length} 题，用时 ${Math.floor(s / 60)} 分 ${s % 60} 秒`;
+  $("rLine").textContent = `排名前 ${fmt(v)} 的词你认识七成以上；到第 ${fmt(roundTo(half, 100))} 名左右只认识一半，再往后越来越生。`;
+  $("bands").innerHTML = BANDS.map(([a, b]) => {
+    const p = sig(A * (theta - Math.log(Math.sqrt(a * b))));
+    const past = Math.log(a) > theta - K70;
+    return `<div class="band-row"><span>${fmt(a)}–${fmt(b)}</span><span class="bar"><i class="${past ? "past" : ""}" style="width:${(p * 100).toFixed(1)}%"></i></span><b>${Math.round(p * 100)}%</b></div>`;
+  }).join("");
+  const miss = S.resp.filter((r) => r.ans !== "ok").sort((a, b) => a.b - b.b);
+  $("missedTitle").hidden = $("missed").hidden = !miss.length;
+  $("missed").innerHTML = miss.map((r) => `<li><b lang="en">${esc(ITEMS[r.i][0])}</b> <span>${esc(ITEMS[r.i][2])}</span></li>`).join("");
+  $("copyBox").hidden = true;
+  drawCurve();
+  window.scrollTo(0, 0);
+}
+
+const RX0 = Math.log(300), RX1 = Math.log(40000);
+const TICKS = [500, 1000, 2000, 5000, 10000, 20000, 40000];
+const tickName = (t) => (t >= 1000 ? t / 1000 + "k" : String(t));
+
+function drawRuler(est) {
+  const s = $("ruler"), W = s.clientWidth;
+  if (!W || !S || S.cur == null) return;
+  est = est || estimate(S.resp);
+  const x = (b) => 8 + (Math.min(RX1, Math.max(RX0, b)) - RX0) / (RX1 - RX0) * (W - 16);
+  const base = 40;
+  let g = `<line x1="8" x2="${W - 8}" y1="${base}" y2="${base}" stroke="var(--line)" stroke-width="6" stroke-linecap="round"/>`;
+  if (S.resp.length >= 3) g += `<rect x="${x(est.lo)}" width="${Math.max(2, x(est.hi) - x(est.lo))}" y="${base - 3}" height="6" rx="3" fill="var(--red)" opacity=".45"/>`;
+  TICKS.forEach((t, i) => { if (W < 420 && i % 2) return; const tx = x(Math.log(t)); g += `<line x1="${tx}" x2="${tx}" y1="${base + 5}" y2="${base + 11}" stroke="var(--mute)"/><text x="${tx}" y="${base + 26}" text-anchor="middle">${tickName(t)}</text>`; });
+  S.resp.forEach((r) => { g += `<circle cx="${x(r.b)}" cy="${r.ans === "ok" ? base - 14 : base}" r="4" fill="${r.ans === "ok" ? "var(--ok)" : "var(--red)"}" opacity=".75"/>`; });
+  const cx = x(ITEMS[S.cur][4]);
+  g += `<g class="marker" style="transform:translateX(${cx}px)"><path d="M0 ${base - 20} l-7 -12 h14 z" fill="var(--ink)"/><line x1="0" x2="0" y1="${base - 20}" y2="${base + 4}" stroke="var(--ink)" stroke-width="2"/></g>`;
+  s.innerHTML = g;
+}
+
+function drawCurve() {
+  const s = $("curve"), W = s.clientWidth, H = s.clientHeight;
+  if (!W || !S || !S.est) return;
+  const {theta} = S.est, L = 34, R = 10, T = 14, B = 30;
+  const x = (b) => L + (Math.min(RX1, Math.max(RX0, b)) - RX0) / (RX1 - RX0) * (W - L - R);
+  const y = (p) => T + (1 - p) * (H - T - B);
+  const stop = theta - K70;
+  let line = "", area = `M${x(RX0)} ${y(0)}`;
+  for (let b = RX0; b <= RX1 + 1e-9; b += (RX1 - RX0) / 120) {
+    const p = sig(A * (theta - b)), px = x(b), py = y(p);
+    line += (line ? "L" : "M") + px.toFixed(1) + " " + py.toFixed(1);
+    if (b <= stop) area += `L${px.toFixed(1)} ${py.toFixed(1)}`;
+  }
+  area += `L${x(Math.min(stop, RX1))} ${y(0)}Z`;
+  let g = "";
+  [0, 0.5, 1].forEach((p) => { g += `<line x1="${L}" x2="${W - R}" y1="${y(p)}" y2="${y(p)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(p) + 4}" text-anchor="end">${p * 100}%</text>`; });
+  TICKS.forEach((t, i) => { if (W < 420 && i % 2) return; g += `<text x="${x(Math.log(t))}" y="${H - 8}" text-anchor="middle">${tickName(t)}</text>`; });
+  g += `<path d="${area}" fill="var(--red)" opacity=".14"/><path d="${line}" fill="none" stroke="var(--red)" stroke-width="3"/>`;
+  const sx = x(Math.min(stop, RX1));
+  g += `<line x1="${sx}" x2="${sx}" y1="${T}" y2="${y(0)}" stroke="var(--mute)" stroke-dasharray="4 4"/>`;
+  g += `<text x="${sx + (sx > W - 120 ? -6 : 6)}" y="${y(0.72)}" text-anchor="${sx > W - 120 ? "end" : "start"}">认识 70%：约第 ${fmt(roundTo(Math.exp(stop), 100))} 名</text>`;
+  S.resp.forEach((r) => { g += `<circle cx="${x(r.b)}" cy="${r.ans === "ok" ? y(1) : y(0)}" r="4" fill="${r.ans === "ok" ? "var(--ok)" : "var(--ink)"}" opacity=".6"/>`; });
+  s.innerHTML = g;
+}
+
+const rulerObs = new ResizeObserver(() => drawRuler()); rulerObs.observe($("ruler"));
+const curveObs = new ResizeObserver(() => drawCurve()); curveObs.observe($("curve"));
+
+function start() {
+  S = fresh();
+  $("intro").hidden = true; $("result").hidden = true; $("quiz").hidden = false;
+  ask();
+}
+
+function resultText() {
+  const {v, lo, hi, secs} = S.summary, {theta, se, gam} = S.est;
+  const miss = S.resp.filter((r) => r.ans !== "ok").map((r) => ITEMS[r.i][0]);
+  const seq = S.resp.map((r) => `${ITEMS[r.i][0]}${r.ans === "ok" ? "+" : r.ans === "idk" ? "?" : "-"}`).join(" ");
+  return `英语词汇量测试结果：约 ${fmt(v)} 词（95% 区间 ${fmt(lo)}–${fmt(hi)}）\n答了 ${S.resp.length} 题，用时 ${Math.floor(secs / 60)} 分 ${secs % 60} 秒；θ = ${theta.toFixed(2)} ± ${se.toFixed(2)}，猜测倾向 γ = ${gam.toFixed(2)}\n没答对：${miss.join(", ") || "无"}\n作答（+ 对，- 错，? 不认识）：${seq}`;
+}
+
+$("startBtn").addEventListener("click", start);
+$("againBtn").addEventListener("click", start);
+$("endBtn").addEventListener("click", () => { if (S && !S.done && S.resp.length >= MIN_END && !locked) finish(); });
+$("idkBtn").addEventListener("click", () => answer(-1));
+$("opts").addEventListener("click", (e) => { const b = e.target.closest(".opt"); if (b) answer(Number(b.dataset.k)); });
+$("copyBtn").addEventListener("click", async () => {
+  const text = resultText(), box = $("copyBox");
+  box.value = text;
+  try { await navigator.clipboard.writeText(text); $("copyBtn").textContent = "已复制"; box.hidden = true; }
+  catch (e) { box.hidden = false; box.focus(); box.select(); $("copyBtn").textContent = "请手动复制下面的文字"; }
+  setTimeout(() => { $("copyBtn").textContent = "复制结果"; }, 2500);
+});
+document.addEventListener("keydown", (e) => {
+  if ($("quiz").hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key >= "1" && e.key <= "4") { e.preventDefault(); answer(Number(e.key) - 1); }
+  else if (e.key === " " || e.key === "0") { e.preventDefault(); answer(-1); }
+});
+
+window.claude?.hot?.snapshot?.(() => S);
+function boot(data) {
+  if (data && data.resp && data.cur != null) {
+    S = data;
+    if (S.done && S.est) showResult();
+    else { $("intro").hidden = true; $("quiz").hidden = false; render(); }
+  }
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+window.VT = {state: () => S, answer, items: ITEMS, estimate, vocab, finish};     // for automated checks
+}
+</script>
+</body>
+</html>

@@ -39,6 +39,7 @@ import applog
 import asr as ASR
 import local_asr as LOCAL_ASR
 import media as M
+import learn as LN
 import profile_store as PS
 import providers as P
 
@@ -862,6 +863,60 @@ def finalize(job: Job):
 EXT_DATA = DATA / "extension"      # results for extension videos (not listed in the player)
 EXT_HEADER = "X-Adaptive-Subs"
 EXT_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,80}")
+NOT_RESULTS = {"index", "recommend"}
+
+
+def result_path(vid: str) -> Path | None:
+    """The saved subtitles + glosses of a video (local video, extension video or YouTube), if made."""
+    if not EXT_ID_RE.fullmatch(vid or "") or vid in NOT_RESULTS or vid.startswith("."):
+        return None
+    for d in (LOCAL_DATA, EXT_DATA, DATA):
+        f = d / f"{vid}.json"
+        if f.is_file():
+            return f
+    return None
+
+
+def result_files() -> list[Path]:
+    out = []
+    for d in (DATA, EXT_DATA, LOCAL_DATA):
+        if d.is_dir():
+            out += [f for f in d.glob("*.json") if f.stem not in NOT_RESULTS and EXT_ID_RE.fullmatch(f.stem)]
+    return out
+
+
+LEARN = LN.Learn(HOME, PROFILE, result_path, result_files, A.refresh_word_difficulty)   # 视频回顾 / 单词本 / 短语录
+BILI_PAGES: dict[str, int] = {}     # "<bvid>_<cid>" -> page number (for jumping back to a sentence)
+
+
+def bili_page(bvid: str, cid: str) -> int:
+    """Which part (?p=) of a Bilibili video a subtitle track (cid) belongs to, from Bilibili's public video info."""
+    k = f"{bvid}_{cid}"
+    if k not in BILI_PAGES:
+        import urllib.request
+        page = 1
+        try:
+            req = urllib.request.Request(f"https://api.bilibili.com/x/web-interface/view?bvid={bvid}",
+                                         headers={"User-Agent": "Mozilla/5.0", "Referer": "https://www.bilibili.com/"})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                pages = (json.loads(r.read().decode("utf-8")).get("data") or {}).get("pages") or []
+            page = next((int(x["page"]) for x in pages if str(x.get("cid")) == cid), 1)
+        except Exception:
+            pass
+        BILI_PAGES[k] = page
+    return BILI_PAGES[k]
+
+
+def video_page_url(vid: str, t: float) -> str | None:
+    """The web page of an extension video at time t (built from its id only, never from a page's URL)."""
+    t = max(0, int(t))
+    m = re.fullmatch(r"bili_(BV[0-9A-Za-z]{10})_(\d+)_.*", vid)
+    if m:
+        page = bili_page(m.group(1), m.group(2))
+        return f"https://www.bilibili.com/video/{m.group(1)}/?p={page}&t={t}"
+    m = re.fullmatch(r"yt_([A-Za-z0-9_-]{11})_asr", vid)
+    yt = m.group(1) if m else vid if YT_ID_RE.fullmatch(vid) else None
+    return f"https://www.youtube.com/watch?v={yt}&t={t}s" if yt else None
 MAX_CUES = 6000
 
 
@@ -908,7 +963,8 @@ If the word is a name or not English, give its usual Chinese rendering (or a tra
 STATIC_PAGES = {"/": "player.html", "/player.html": "player.html", "/setup": "setup.html", "/setup.html": "setup.html",
                 "/profile": "profile.html", "/profile.html": "profile.html", "/app": "app.html", "/app.html": "app.html",
                 "/library": "library.html", "/library.html": "library.html",
-                "/discover": "discover.html", "/discover.html": "discover.html"}
+                "/discover": "discover.html", "/discover.html": "discover.html",
+                "/learn": "learn.html", "/learn.html": "learn.html"}
 LAST_EXT = 0.0            # when the browser extension last talked to us (shown in the control panel)
 STARTED = time.time()
 LOCAL_HOST_RE = re.compile(r"(127\.0\.0\.1|localhost|\[::1\])(:\d+)?")
@@ -1009,7 +1065,7 @@ def app_status(port: int) -> dict:
         "jobs": running, "recent": recent_videos(),
         "downloads": [{**{k: v for k, v in d.items() if k != "cancel"}, "ann": job_progress(d.get("local_id"))}
                       for d in M.list_downloads()],
-        "downloads_dir": str(M.downloads_dir()), "library_count": M.library_count(),
+        "downloads_dir": str(M.downloads_dir()), "library_count": M.library_count(), "learn": LEARN.summary(),
         "log": applog.tail(60), "home": str(HOME), "extension_dir": str(extension_dir()),
     }
 
@@ -1158,6 +1214,13 @@ class Handler(SimpleHTTPRequestHandler):
             body = f.read_bytes()
         except (OSError, ValueError):
             return self.send_error(404)
+        if path.startswith("/data/") and base == DATA:      # saved subtitles: word difficulty from today's table
+            try:
+                d = json.loads(body)
+                if isinstance(d, dict) and isinstance(d.get("cues"), list):
+                    body = json.dumps(A.refresh_word_difficulty(d), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            except ValueError:
+                pass
         ctype = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
                  ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
                  ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
@@ -1274,6 +1337,20 @@ class Handler(SimpleHTTPRequestHandler):
             if not self.ext_ok():
                 return
             return self.send_json({"videos": local_videos()})
+        if u.path.startswith("/api/learn/"):
+            if not self.ext_ok():
+                return
+            what = u.path[len("/api/learn/"):]
+            if what == "history":
+                return self.send_json({"videos": LEARN.history()})
+            if what == "video":
+                r = LEARN.video(q.get("vid", "")[:80])
+                return self.send_json(r, 404 if r.get("error") else 200)
+            if what == "notebook":
+                return self.send_json(LEARN.notebook())
+            if what == "summary":
+                return self.send_json(LEARN.summary())
+            return self.send_json({"error": "not found"}, 404)
         if u.path == "/api/recommend":
             if not self.ext_ok():
                 return
@@ -1315,7 +1392,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path not in ("/api/ext/open", "/api/settings", "/api/settings/test", "/api/profile", "/api/mark", "/api/watch", "/api/explain",
                         "/api/open-folder", "/api/quit", "/api/local/pick", "/api/local/open", "/api/local/play",
                         "/api/local/reveal", "/api/local/annotate", "/api/local/delete",
-                        "/api/download", "/api/download/cancel", "/api/open-page"):
+                        "/api/download", "/api/download/cancel", "/api/open-page", "/api/learn"):
             return self.send_json({"error": "not found"}, 404)
         if not self.ext_ok():
             return
@@ -1325,6 +1402,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/profile":
             if body.get("reset_marks"):
                 PROFILE.reset_marks()
+                for k in LEARN.learning_keys():      # words still in the notebook stay 不认识 (always glossed)
+                    PROFILE.mark(k, "unknown")
             err = PROFILE.update(body)
             return self.send_json({"error": err}, 400) if err else self.send_json(PROFILE.payload())
         if path == "/api/explain":
@@ -1346,16 +1425,18 @@ class Handler(SimpleHTTPRequestHandler):
             threading.Timer(0.3, lambda: os._exit(0)).start()
             return self.send_json({"ok": True})
         if path == "/api/mark":
-            meta = {k: body[k] for k in ("kind", "b", "a", "shown", "zh") if k in body}
+            meta = {k: body[k] for k in ("kind", "b", "a", "shown", "zh", "review") if k in body}
             err = PROFILE.mark(body.get("key"), body.get("state"), meta=meta or None)
             if err:
                 return self.send_json({"error": err}, 400)
+            LEARN.on_mark(body.get("key"), body.get("state"), body)     # 不认识 <-> notebook
             pl = PROFILE.payload()
             return self.send_json({"ok": True, "rev": pl["rev"], "irt": pl["irt"], "calib": pl["calib"]})
         if path == "/api/watch":
             err = PROFILE.record_watch(body)
             if err:
                 return self.send_json({"error": err}, 400)
+            LEARN.touch(str(body.get("vid") or ""), looked=[x.get("key") for x in (body.get("lookups") or [])[:100] if isinstance(x, dict)])
             pl = PROFILE.payload()
             return self.send_json({"ok": True, "rev": pl["rev"], "irt": pl["irt"], "calib": pl["calib"], "temp_unknown": pl["temp_unknown"]})
         if path == "/api/open-page":
@@ -1368,6 +1449,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"ok": True})
         if path.startswith("/api/local/") or path.startswith("/api/download"):
             return self.local_api(path, body)
+        if path == "/api/learn":
+            return self.learn_api(body)
         if path == "/api/settings":
             return self.save_settings(body)
         if path == "/api/settings/test":
@@ -1427,7 +1510,8 @@ class Handler(SimpleHTTPRequestHandler):
                 for i in refusal_lines(data):
                     data["cues"][i].update(text="", notes=[], zh="")
                 threading.Thread(target=repair_saved, args=(vid, saved), daemon=True).start()
-            return self.send_json({"id": vid, "cached": True, "data": data})
+            LEARN.touch(vid, title=str(body.get("title") or ""))
+            return self.send_json({"id": vid, "cached": True, "data": A.refresh_word_difficulty(data)})
         if youtube and body.get("subs_only"):
             # the extension shows the plain English first; glosses are generated only after a click
             # (then the subtitles fetched here are used, not fetched again). No API key needed for this.
@@ -1454,6 +1538,7 @@ class Handler(SimpleHTTPRequestHandler):
             with YT_SUBS_LOCK:
                 sub = YT_SUBS.pop(vid, None)
             get_job(vid, start=True, sub=sub)
+            LEARN.touch(vid, title=title)
             return self.send_json({"id": vid, "cached": False})
         if body.get("source") == "asr":
             # no subtitles: recognise the speech. The server builds the URL itself, from a Bilibili BV id or a
@@ -1475,6 +1560,7 @@ class Handler(SimpleHTTPRequestHandler):
             print(f"[{vid}] starting ASR ({eff_asr}: {LOCAL_ASR.model_name() if eff_asr == 'local' else os.environ.get('ASR_MODEL', 'mimo-v2.5-asr')})")
             get_job(vid, start=True, sub={"title": title, "duration": duration, "source": "asr", "cues": []},
                     save_dir=EXT_DATA, asr_url=url)
+            LEARN.touch(vid, title=title)
             return self.send_json({"id": vid, "cached": False})
         cues = clean_ext_cues(body.get("cues"))
         if not cues:
@@ -1482,14 +1568,60 @@ class Handler(SimpleHTTPRequestHandler):
         sub = {"title": title, "duration": duration,
                "source": "auto" if body.get("source") == "auto" else "manual", "cues": cues}
         get_job(vid, start=True, sub=sub, save_dir=EXT_DATA)
+        LEARN.touch(vid, title=title)
         return self.send_json({"id": vid, "cached": False})
+
+    # --------------------------------------------- 视频回顾 / 单词本 / 短语录 ---
+
+    def learn_api(self, body: dict):
+        op, key = str(body.get("op") or ""), str(body.get("key") or "").lower().strip()
+        if op == "add":
+            items = body.get("items") if isinstance(body.get("items"), list) else []
+            r = LEARN.add(items)
+        elif op == "remove":
+            LEARN.remove(key)
+            r = {}
+        elif op == "master":
+            LEARN.master(key)
+            r = {}
+        elif op == "unmaster":
+            LEARN.unmaster(key)
+            r = {}
+        elif op == "review":
+            e = LEARN.review(key, str(body.get("grade") or ""))
+            if e is None:
+                return self.send_json({"error": "这个词不在复习队列里"}, 400)
+            r = {"entry": e}
+        elif op == "forget":
+            LEARN.forget(str(body.get("vid") or ""))
+            r = {}
+        elif op == "jump":
+            vid = str(body.get("vid") or "")[:80]
+            try:
+                t = max(0.0, float(body.get("t") or 0))
+            except (TypeError, ValueError):
+                t = 0.0
+            if re.fullmatch(r"local_[0-9a-f]{16}", vid):
+                if not M.get(vid):
+                    return self.send_json({"error": "找不到这个视频文件，可能被移动或删除了"}, 404)
+                self.open_player(vid, t)
+                return self.send_json({"ok": True})
+            url = video_page_url(vid, t)
+            if not url:
+                return self.send_json({"error": "这条视频没法跳转"}, 400)
+            import webbrowser
+            webbrowser.open(url)
+            return self.send_json({"ok": True, "url": url})
+        else:
+            return self.send_json({"error": "bad op"}, 400)
+        return self.send_json({"ok": True, **r, **LEARN.summary()})
 
     # ---------------------------------------------- local videos + downloads ---
 
-    def open_player(self, vid: str):
+    def open_player(self, vid: str, t: float = 0):
         """Show a local video in the browser (the program's window keeps the control panel)."""
         import webbrowser
-        webbrowser.open(f"http://127.0.0.1:{self.server.server_address[1]}/player.html?v={vid}")
+        webbrowser.open(f"http://127.0.0.1:{self.server.server_address[1]}/player.html?v={vid}" + (f"&t={int(t)}" if t else ""))
 
     def local_api(self, path: str, body: dict):
         if path == "/api/local/pick":
@@ -1570,6 +1702,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not entry:
             return self.send_json({"error": "找不到这个视频文件（可能被移动、改名或删除了），请重新选择"}, 404)
         vid, path = entry["id"], entry["path"]
+        LEARN.touch(vid, title=entry["title"])
         info = M.probe(path)
         video = {"id": vid, "title": entry["title"], "duration": round(info["duration"], 2), "local": True,
                  "src": f"/media/{vid}", "playable": info["playable"], "vcodec": info["vcodec"], "hardsub": bool(entry.get("hardsub"))}
@@ -1605,7 +1738,7 @@ class Handler(SimpleHTTPRequestHandler):
                     data["cues"][i].update(text="", notes=[], zh="")
                 data["cues"] = [c for c in data["cues"] if c.get("text")]
                 data["video"] = {**data.get("video", {}), **video}
-                return self.send_json({"id": vid, "cached": True, "data": data, "video": video})
+                return self.send_json({"id": vid, "cached": True, "data": A.refresh_word_difficulty(data), "video": video})
         job = get_job(vid, start=False)
         if job and job.state == "running":
             return self.send_json({"id": vid, "cached": False, "running": True, "asr": bool(job.asr_url), "video": video})
