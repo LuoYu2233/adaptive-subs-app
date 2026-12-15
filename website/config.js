@@ -19,7 +19,7 @@ window.ASUBS_CONFIG = {
     extensionSize: "约 80 KB",
 
     // Edge 加载项商店过审后填入商店链接，官网按钮会自动切换为「一键安装」
-    edgeStoreUrl: "",
+    edgeStoreUrl: "https://microsoftedge.microsoft.com/addons/detail/adaptive-subs/gbmohbgfmkoikgahaambppcboafhkgoc",
 
     // 可选：国内网盘备用链接（如 123云盘 / 夸克网盘），留空则自动隐藏
     mirrorUrl: "",

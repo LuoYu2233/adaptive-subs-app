@@ -11,7 +11,7 @@
 [![官网](https://img.shields.io/badge/%E5%AE%98%E7%BD%91-minigwen.online-efc268)](https://minigwen.online/)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)](#下载安装)
 [![macOS](https://img.shields.io/badge/macOS-Apple%20%E8%8A%AF%E7%89%87-555555)](#mac-版)
-[![Chrome / Edge](https://img.shields.io/badge/Chrome%20%2F%20Edge-%E6%8F%92%E4%BB%B6-4285F4)](#下载安装)
+[![Edge 加载项商店](https://img.shields.io/badge/Edge%20%E5%8A%A0%E8%BD%BD%E9%A1%B9-%E5%95%86%E5%BA%97-0078D7)](https://microsoftedge.microsoft.com/addons/detail/adaptive-subs/gbmohbgfmkoikgahaambppcboafhkgoc)
 [![B 站 · YouTube](https://img.shields.io/badge/B%20%E7%AB%99%20%C2%B7%20YouTube-%E6%94%AF%E6%8C%81-FB7299)](#快速开始)
 [![License: MIT](https://img.shields.io/github/license/LuoYu2233/adaptive-subs-app)](LICENSE)
 
@@ -117,7 +117,7 @@ Mac 上的数据在 `~/Library/Application Support/AdaptiveSubs`，下载的视�
    - **官方服务**：在[爱发电](https://ifdian.net/item/5c54834ceffb11f18064525400c8052f)买 token 包，把收到的激活码（`AS-XXXX-…`）填进去
    - **自己的 key**：选 DeepSeek（国内推荐，[在这里创建](https://platform.deepseek.com/api_keys)）、小米 MiMo 或 OpenAI，填入 key
    - 点「保存并测试」。语音识别默认用本机模型，不用填 key
-3. **装插件**：浏览器打开 `chrome://extensions`（Edge 是 `edge://extensions`），打开「开发者模式」，点「加载已解压的扩展程序」，选 `浏览器插件` 文件夹（控制台「浏览器插件 → 安装方法 → 打开插件文件夹」可以直达）
+3. **装插件**：用 Edge 的话，直接到 [Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/adaptive-subs/gbmohbgfmkoikgahaambppcboafhkgoc) 点「获取」，之后自动更新；Chrome 等其他浏览器打开 `chrome://extensions`（Edge 是 `edge://extensions`），打开「开发者模式」，点「加载已解压的扩展程序」，选 `浏览器插件` 文件夹（控制台「浏览器插件 → 安装方法 → 打开插件文件夹」可以直达）
 4. **建立英语画像**：在控制台「英语画像」点「开始」，填考试成绩、做词汇测试（约 3 分钟，可以跳过，之后再做）
 5. **看视频**：
    - **B 站**：先登录（B 站只把字幕给登录用户）。有英文字幕的马上显示纯英文，点视频左上角的「生成注释」开始注释（边看边生成）
