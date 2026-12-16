@@ -246,6 +246,13 @@
 
   footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-3); padding: 0 4px; }
   footer .grow { flex: 1; }
+  footer .links { display: flex; flex-wrap: wrap; gap: 4px 14px; width: 100%; padding-top: 2px; }
+  footer .links a { color: var(--ink-2); text-decoration: none; }
+  footer .links a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  #extDlg .store { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0 6px; padding: 12px 14px; border-radius: 12px;
+                   border: 1px solid var(--rule); background: rgba(125, 184, 255, 0.08); }
+  #extDlg .store p { flex: 1; min-width: 180px; margin: 0; font-size: 12.5px; }
+  #extDlg h4 { margin: 14px 0 0; font-size: 13px; font-weight: 650; }
 
   /* entrance after the intro: cards rise in one after another */
   .enter > * { animation: rise 0.7s var(--ease) both; animation-delay: calc(var(--i, 0) * 80ms + 60ms); }
@@ -330,6 +337,7 @@
     .st .draw { stroke-dashoffset: 0; }       /* the tick is drawn by an animation: show it drawn */
   }
 </style>
+<script src="/assets/links.js"></script>
 </head>
 <body>
 <div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
@@ -433,14 +441,25 @@
   <footer style="--i:3">
     <span class="grow">看视频时让程序保持运行，可以最小化窗口</span>
     <button class="btn" type="button" id="quit">退出程序</button>
+    <nav class="links" aria-label="相关链接">
+      <a href="https://minigwen.online/" target="_blank" rel="noopener">官网 ↗</a>
+      <a href="https://minigwen.online/#download" target="_blank" rel="noopener">官网下载页（Windows / Mac / 插件）↗</a>
+      <a href="https://microsoftedge.microsoft.com/addons/detail/adaptive-subs/gbmohbgfmkoikgahaambppcboafhkgoc" target="_blank" rel="noopener" data-browser="edge">Edge 加载项商店：安装插件 ↗</a>
+      <a href="https://minigwen.online/guide.html" target="_blank" rel="noopener">使用教程 ↗</a>
+    </nav>
   </footer>
 </div>
 
 <dialog id="extDlg">
   <h3>安装浏览器插件</h3>
-  <p>Chrome 或 Edge 都可以，只需要装一次。</p>
+  <p>Edge 或 Chrome 都可以，只需要装一次。</p>
+  <div class="store">
+    <p><b>Edge（推荐）</b>：从 Edge 加载项商店一键安装，以后自动更新。</p>
+    <a class="btn primary" href="https://microsoftedge.microsoft.com/addons/detail/adaptive-subs/gbmohbgfmkoikgahaambppcboafhkgoc" target="_blank" rel="noopener" data-browser="edge">打开 Edge 加载项商店 ↗</a>
+  </div>
+  <h4>Chrome：手动加载插件文件夹</h4>
   <ol>
-    <li>在浏览器地址栏打开 <code>chrome://extensions</code>（Edge 是 <code>edge://extensions</code>）</li>
+    <li>在 Chrome 地址栏打开 <code>chrome://extensions</code></li>
     <li>打开右上角的「开发者模式」</li>
     <li>点「加载已解压的扩展程序」，选择下面这个文件夹</li>
     <li>点工具栏的拼图图标，把 Adaptive Subs 固定出来</li>
@@ -449,7 +468,7 @@
   <div class="dlg-actions">
     <button class="btn" type="button" id="copyUrl">复制 chrome://extensions</button>
     <button class="btn" type="button" data-folder="extension">打开插件文件夹</button>
-    <button class="btn primary" type="button" data-close>好的</button>
+    <button class="btn" type="button" data-close>好的</button>
   </div>
 </dialog>
 
@@ -621,7 +640,11 @@
       !s.key ? (s.cloud ? "还没填激活码，没有它就不能生成注释" : "还没填 API key，没有它就不能生成注释")
         : s.account ? `官方服务 · ${s.account.text}` : `${s.provider}，模型 ${s.model}`);
     const seen = s.ext_seen;
-    status(2, seen != null ? "ok" : "idle", seen == null ? "还没连接过。装好后打开一个 B 站或 YouTube 视频，这里会变成已连接" : `已连接，最近一次联系是${ago(seen)}`);
+    const where = { edge: "Edge", chrome: "Chrome" }[s.ext_browser] || "";
+    status(2, seen != null ? "ok" : "idle", seen == null ? "还没连接过。装好后打开一个 B 站或 YouTube 视频，这里会变成已连接"
+      : `已连接${where ? `（${where}，视频和网页会在 ${where} 里打开）` : ""}，最近一次联系是${ago(seen)}`);
+    $("#extHelp").textContent = seen == null ? "安装插件" : "安装方法";
+    $("#extHelp").className = seen == null ? "btn primary" : "btn";
     const p = s.profile;
     const phrShort = p.irt && p.irt.phrase_tier ? p.irt.phrase_tier.split("（")[0] : "";
     status(3, p.setup ? "ok" : "idle", p.setup ? `约 ${fmt(p.level)} 词${phrShort ? `，短语：${phrShort}` : ""}${p.test ? (p.test.legacy ? "（测试方法更新了，建议重测）" : "") : "（还没做自适应测试）"}`

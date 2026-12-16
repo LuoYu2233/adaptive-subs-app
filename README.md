@@ -132,8 +132,8 @@ Mac 上的数据在 `~/Library/Application Support/AdaptiveSubs`，下载的视�
 ## 费用与隐私
 
 - **软件免费开源**，生成注释要调用大模型，两种方式：
-  - **官方服务**：300 万 token ¥4.9（约 180 分钟视频），另有 1000 万 / 3000 万档位，首次使用后 90 天有效。详见[官网 · 官方服务](https://minigwen.online/#pricing)
-  - **自己的 key**：直接付给模型服务商，用 DeepSeek 时每 10 分钟视频约 ¥0.1–0.2
+  - **官方服务**：300 万 token ¥4.9，另有 1000 万 / 3000 万档位，首次使用后 90 天有效；用量取决于视频的字幕量，程序里随时能看剩余 token。详见[官网 · 官方服务](https://minigwen.online/#pricing)
+  - **自己的 key**：按用量直接付给模型服务商
 - **语音识别**：本机离线识别免费；换成云端小米 MiMo 时每 10 分钟约 ¥0.08
 - **隐私**：激活码、key、英语画像和生成过的视频都只保存在你的电脑上（Windows 在 `%LOCALAPPDATA%\AdaptiveSubs`，Mac 在 `~/Library/Application Support/AdaptiveSubs`）；程序只在本机 `127.0.0.1` 运行；你的 B 站、YouTube 登录信息不会离开浏览器。用自己的 key 时字幕文字直接发给你选的服务商；用官方服务时经过中转服务器 `api.minigwen.online` 转发，只记录 token 用量、不保存字幕内容。详见 **[隐私政策](https://minigwen.online/privacy.html)**
 

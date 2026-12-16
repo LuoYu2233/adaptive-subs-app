@@ -89,6 +89,12 @@
   footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 14px 10px; color: var(--ink-3); font-size: 11px; }
   .link { border: 0; background: none; color: var(--ink-2); cursor: pointer; padding: 0; font-size: 12px; white-space: nowrap; }
   .link:hover { color: var(--accent); }
+  .site { margin-left: 4px; vertical-align: 1px; color: var(--ink-2); font-size: 11px; font-weight: 500; text-decoration: none; padding: 1px 7px; border-radius: 7px; border: 1px solid var(--line); }
+  .site:hover { color: var(--accent); border-color: var(--accent); }
+  #getApp:not([hidden]) { display: grid; gap: 6px; }
+  #getApp .note { font-size: 12px; color: var(--ink-2); margin: 0; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); justify-self: start; }
+  .btn.primary:hover { filter: brightness(1.06); }
   img.mark { background: none; box-shadow: 0 2px 8px rgba(46, 79, 184, 0.25); object-fit: cover; display: block; }
 </style>
 </head>
@@ -96,7 +102,7 @@
 <header>
   <img class="mark" src="icons/icon48.png" alt="">
   <div class="brand">
-    <h1>Adaptive Subs</h1>
+    <h1>Adaptive Subs <a class="site" id="siteLink" href="https://minigwen.online/" target="_blank" rel="noopener" title="打开 Adaptive Subs 官网">官网 ↗</a></h1>
     <div class="tagline">B 站 / YouTube · 只注释你不认识的词</div>
   </div>
   <label class="switch" title="开 / 关">
@@ -107,6 +113,12 @@
 
 <main>
   <div class="chip" id="status" role="status"><i></i><span>正在连接本地程序…</span></div>
+
+  <div class="card" id="getApp" hidden>
+    <div class="k">还没装 Adaptive Subs 桌面程序？</div>
+    <p class="note">注释由电脑上的 Adaptive Subs 程序生成，程序免费，有 Windows 和 Mac 版。已经装了的话，打开它再刷新视频页。</p>
+    <a class="btn primary" id="getAppBtn" href="https://minigwen.online/#download" target="_blank" rel="noopener">下载桌面程序 ›</a>
+  </div>
 
   <div class="card">
     <div class="level-head"><label class="k" for="level">你的词汇量</label><span class="big" id="levelValue"></span></div>

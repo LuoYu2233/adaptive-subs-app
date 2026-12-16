@@ -133,6 +133,15 @@ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
   });
 });
 
+// Program not running (or not installed): offer the download section of the website for this computer
+function showGetApp() {
+  const p = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "").toLowerCase();
+  const os = p.includes("mac") ? "mac" : p.includes("win") ? "win" : "download";
+  $("#getAppBtn").href = `https://minigwen.online/#${os}`;
+  $("#getAppBtn").textContent = os === "mac" ? "下载 Mac 版程序 ›" : os === "win" ? "下载 Windows 版程序 ›" : "下载桌面程序 ›";
+  $("#getApp").hidden = false;
+}
+
 function status(kind, text) {
   const el = $("#status");
   el.className = `chip ${kind}`;
@@ -166,7 +175,8 @@ chrome.runtime.sendMessage({ type: "health" }, (r) => {
     });
   }
   if (chrome.runtime.lastError || !r || r.error === "noserver") {
-    status("bad", "Adaptive Subs 程序没开：打开 Adaptive Subs 程序后刷新视频页。现在只能看纯英文字幕");
+    status("bad", "没连上 Adaptive Subs 程序，现在只能看纯英文字幕");
+    showGetApp();
   } else if (!r.ext) {
     status("bad", "程序是旧版本：关掉它的窗口重新打开");
   } else if (!r.key) {

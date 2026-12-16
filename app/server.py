@@ -966,6 +966,23 @@ STATIC_PAGES = {"/": "player.html", "/player.html": "player.html", "/setup": "se
                 "/discover": "discover.html", "/discover.html": "discover.html",
                 "/learn": "learn.html", "/learn.html": "learn.html"}
 LAST_EXT = 0.0            # when the browser extension last talked to us (shown in the control panel)
+BROWSER_FILE = DATA / "browser.txt"   # which browser ('edge' / 'chrome') the extension last talked from
+
+
+def _load_browser() -> str | None:
+    try:
+        b = BROWSER_FILE.read_text(encoding="utf-8").strip()
+        return b if b in PU.BROWSERS else None
+    except OSError:
+        return None
+
+
+EXT_BROWSER = _load_browser()
+
+
+def open_in_browser(url: str, prefer: str | None = None) -> str:
+    """Open a page in the browser the extension lives in (else Edge, Chrome, the default browser)."""
+    return PU.open_url(url, prefer or EXT_BROWSER)
 STARTED = time.time()
 LOCAL_HOST_RE = re.compile(r"(127\.0\.0\.1|localhost|\[::1\])(:\d+)?")
 CONFIG_KEYS = ("ANNOTATION_PROVIDER", "ASR_MODE", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "MIMO_API_KEY", "ADAPTIVE_SUBS_CODE")
@@ -1053,7 +1070,7 @@ def app_status(port: int) -> dict:
         "cloud": P.current() == P.CLOUD, "account": account_status(),
         "asr": asr_ok, "asr_cloud": ASR.configured(), "asr_mode": eff_asr, "asr_pref": asr_mode(),
         "local_asr": LOCAL_ASR.available(), "local_asr_model": LOCAL_ASR.model_name(),
-        "ext_seen": int(time.time() - LAST_EXT) if LAST_EXT else None,
+        "ext_seen": int(time.time() - LAST_EXT) if LAST_EXT else None, "ext_browser": EXT_BROWSER,
         "profile": {k: prof[k] for k in ("setup", "level", "test", "lists", "irt")} | {"known": prof["stats"]["known"],
                     "marked": prof["stats"]["marked_known"] + prof["stats"]["marked_unknown"]},
         "jobs": running, "recent": recent_videos(),
@@ -1361,9 +1378,17 @@ class Handler(SimpleHTTPRequestHandler):
         return self.serve_static(u.path)
 
     def note_extension(self):
-        global LAST_EXT
+        global LAST_EXT, EXT_BROWSER
         if (self.headers.get("Origin") or "").startswith("chrome-extension://"):
             LAST_EXT = time.time()
+            b = PU.browser_from_user_agent(self.headers.get("User-Agent", ""))
+            if b and b != EXT_BROWSER:
+                EXT_BROWSER = b
+                try:
+                    BROWSER_FILE.parent.mkdir(parents=True, exist_ok=True)
+                    BROWSER_FILE.write_text(b, encoding="utf-8")
+                except OSError:
+                    pass
 
     def ext_ok(self) -> bool:
         if self.headers.get(EXT_HEADER) == "1":
@@ -1387,7 +1412,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path not in ("/api/ext/open", "/api/settings", "/api/settings/test", "/api/profile", "/api/mark", "/api/watch", "/api/explain",
                         "/api/open-folder", "/api/quit", "/api/local/pick", "/api/local/open", "/api/local/play",
                         "/api/local/reveal", "/api/local/annotate", "/api/local/delete",
-                        "/api/download", "/api/download/cancel", "/api/open-page", "/api/learn"):
+                        "/api/download", "/api/download/cancel", "/api/open-page", "/api/open-url", "/api/learn"):
             return self.send_json({"error": "not found"}, 404)
         if not self.ext_ok():
             return
@@ -1439,9 +1464,15 @@ class Handler(SimpleHTTPRequestHandler):
             url = str(body.get("url", ""))
             if not BILI_PAGE_RE.fullmatch(url):
                 return self.send_json({"error": "只能打开 B 站视频页面"}, 400)
-            import webbrowser
-            webbrowser.open(url)
+            open_in_browser(url)
             return self.send_json({"ok": True})
+        if path == "/api/open-url":
+            # a link in the program's window that leaves the program (website, store, 爱发电, dictionary ...)
+            url = str(body.get("url", ""))
+            if len(url) > 2000 or not re.fullmatch(r"https?://[^\s\\]+", url):
+                return self.send_json({"error": "只能打开网页链接"}, 400)
+            prefer = body.get("browser") if body.get("browser") in PU.BROWSERS else None
+            return self.send_json({"ok": True, "browser": open_in_browser(url, prefer)})
         if path.startswith("/api/local/") or path.startswith("/api/download"):
             return self.local_api(path, body)
         if path == "/api/learn":
@@ -1604,8 +1635,7 @@ class Handler(SimpleHTTPRequestHandler):
             url = video_page_url(vid, t)
             if not url:
                 return self.send_json({"error": "这条视频没法跳转"}, 400)
-            import webbrowser
-            webbrowser.open(url)
+            open_in_browser(url)
             return self.send_json({"ok": True, "url": url})
         else:
             return self.send_json({"error": "bad op"}, 400)
@@ -1615,8 +1645,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def open_player(self, vid: str, t: float = 0):
         """Show a local video in the browser (the program's window keeps the control panel)."""
-        import webbrowser
-        webbrowser.open(f"http://127.0.0.1:{self.server.server_address[1]}/player.html?v={vid}" + (f"&t={int(t)}" if t else ""))
+        open_in_browser(f"http://127.0.0.1:{self.server.server_address[1]}/player.html?v={vid}" + (f"&t={int(t)}" if t else ""))
 
     def local_api(self, path: str, body: dict):
         if path == "/api/local/pick":
@@ -1947,8 +1976,7 @@ def main():
             return
         page = "player.html" if args.open else ("setup" if not P.has_key() else None)   # speech recognition is optional
         if page:
-            import webbrowser
-            threading.Timer(1.0, webbrowser.open, [f"http://{args.host}:{port}/{page}"]).start()
+            threading.Timer(1.0, open_in_browser, [f"http://{args.host}:{port}/{page}"]).start()
 
     # Port busy? If it's this server already running, just open it; if it's something else
     # (e.g. an old plain file server, which has no live features), move to the next free port.
@@ -2027,8 +2055,7 @@ def run_window(url: str, httpd):
     except Exception as e:
         WINDOW = None
         print(f"  could not open the window ({short_err(e)}); opening the control panel in the browser")
-        import webbrowser
-        webbrowser.open(url.replace("setup?app=1", "setup").replace("/app", "/app?browser=1"))
+        open_in_browser(url.replace("setup?app=1", "setup").replace("/app", "/app?browser=1"))
         if httpd is None:
             return
         while True:                     # keep serving; "退出程序" in the panel stops it

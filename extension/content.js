@@ -211,7 +211,7 @@
   // done (or started) before just loads.
   function offerGloss(gen, payload, label) {
     S.regenPayload = payload;
-    pill(`${label} · 生词注释按你的 key 计费（10 分钟约 ¥0.1–0.3）`, {
+    pill(`${label} · 需要中文注释时点「生成注释」`, {
       sticky: true,
       action: { label: "生成注释", fn: () => startGloss(gen, payload, label) },
     });

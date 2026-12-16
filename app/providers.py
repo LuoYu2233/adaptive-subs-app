@@ -122,7 +122,7 @@ _account_cache: dict = {}
 
 def cloud_account(max_age: float = 0) -> dict:
     """Remaining credit of the activation code, from the relay's /v1/account:
-    {"remaining_ratio", "estimated_hours_left", "activated_at", "expires_at"}.
+    {"remaining_ratio", "remaining_tokens", "activated_at", "expires_at", "valid_days"}.
     Raises AccountError (bad / expired code) or another exception (network)."""
     code = os.environ.get(PROVIDERS[CLOUD]["key"], "")
     if not code:
@@ -156,13 +156,12 @@ def fmt_tokens(n: float) -> str:
 
 
 def account_text(acc: dict) -> str:
-    """'剩余 432 万 token（约 3.7 小时）· 2027-01-03 到期' for the settings page and the control panel."""
+    """'剩余 432 万 token · 2027-01-03 到期' for the settings page and the control panel. Only token amounts
+    are shown, never a viewing-time estimate (even if an older relay still sends estimated_hours_left)."""
     if (acc.get("remaining_ratio") or 0) <= 0:
         return "token 已用完，请续费"
-    hours, tokens = acc.get("estimated_hours_left"), acc.get("remaining_tokens")
-    about = f"（约 {hours:g} 小时）" if hours is not None else ""
-    parts = [f"剩余 {fmt_tokens(tokens)} token{about}" if tokens is not None else
-             f"剩余约 {hours:g} 小时" if hours is not None else f"剩余 {round(100 * acc['remaining_ratio'])}%"]
+    tokens = acc.get("remaining_tokens")
+    parts = [f"剩余 {fmt_tokens(tokens)} token" if tokens is not None else f"剩余 {round(100 * acc['remaining_ratio'])}%"]
     if acc.get("expires_at"):
         parts.append(time.strftime("%Y-%m-%d", time.localtime(acc["expires_at"])) + " 到期")
     elif acc.get("valid_days"):

@@ -45,11 +45,14 @@ GUIDE = """Adaptive Subs（测试版）使用说明
    - 语音识别：已内置免费离线的全本地英语识别模型（distil-small.en），开箱即用；
      也可在设置里切换为云端小米 MiMo（10 分钟约 ¥0.08，专名与重口音更准）。只有在视频没有英文字幕时才用得到。
    - 点「保存并测试」，看到"连接正常"就好了。
-4. 安装浏览器插件（Chrome 或 Edge）：
-   - 地址栏打开 chrome://extensions （Edge 是 edge://extensions）
-   - 打开右上角「开发者模式」
-   - 点「加载已解压的扩展程序」，选择「浏览器插件」文件夹
-   - 建议点工具栏的拼图图标，把 Adaptive Subs 固定出来
+4. 安装浏览器插件（Edge 或 Chrome）：
+   - Edge（推荐）：从 Edge 加载项商店一键安装，以后自动更新：
+       https://microsoftedge.microsoft.com/addons/detail/adaptive-subs/gbmohbgfmkoikgahaambppcboafhkgoc
+     程序窗口「准备情况 → 浏览器插件」点「安装插件」也能直接打开商店页。
+   - Chrome：地址栏打开 chrome://extensions，打开右上角「开发者模式」，
+     点「加载已解压的扩展程序」，选择「浏览器插件」文件夹。
+   - 建议点工具栏的拼图图标，把 Adaptive Subs 固定出来。
+   - 程序打开视频和网页时，会用插件所在的浏览器（插件还没连过时依次用 Edge、Chrome、系统默认浏览器）。
 
 二、日常使用
 1. 先双击 AdaptiveSubs.exe，看视频时保持 Adaptive Subs 窗口开着（可以最小化，关掉窗口就停止）。
@@ -71,8 +74,8 @@ GUIDE = """Adaptive Subs（测试版）使用说明
    - 「推荐片源」：B 站上的英语剧集、电影和 TED 演讲，点封面选集，在线看或下载。
 
 三、费用
-  - 官方服务：按 token 包购买，300 万 token 约可看 3 小时视频（按实测平均用量估算），首次使用后 90 天有效。
-  - 自备 API key：按服务商的用量付费，注释每 10 分钟视频约 ¥0.1–0.3（看选的模型）。
+  - 官方服务：按 token 包购买，有 300 万 / 1000 万 / 3000 万 token 三档，首次使用后 90 天有效。用量取决于视频的字幕量，控制台随时能看剩余 token。
+  - 自备 API key：按用量直接付给模型服务商。
   - 语音识别：默认全本地模型免费离线；若切换为云端小米 MiMo，每 10 分钟约 ¥0.08（只有点了「语音识别」才会用）
 生成过的视频会保存下来，再看不花钱。
 
@@ -90,6 +93,7 @@ GUIDE = """Adaptive Subs（测试版）使用说明
   - 提示"token 已用完"或"激活码已过期"：在爱发电再买一个 token 包，在设置里换上新的激活码。
   - 8765 端口被占用：程序会自动换一个端口，插件会自己找到，不用管。
   - 提示"这个视频说的主要是中文"：语音识别只支持英语视频。
+  - 官网和下载页：https://minigwen.online/
   - 更多说明：https://github.com/LuoYu2233/adaptive-subs-app/blob/main/docs/使用指南.md
   - 新版本：https://github.com/LuoYu2233/adaptive-subs-app/releases
 

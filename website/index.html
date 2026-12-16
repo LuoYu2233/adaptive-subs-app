@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://minigwen.online/assets/hero-prism.jpg">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
 <link rel="preload" as="image" href="assets/hero-prism.webp" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="assets/site-v14.css">
+<link rel="stylesheet" href="assets/site-v15.css">
 <script src="config.js?v=2"></script>
 </head>
 <body>
@@ -110,15 +110,21 @@
           </p>
 
           <div class="hero-actions">
-            <a class="cta-pill" id="heroSetup" href="#download">
-              <span id="heroSetupLabel">免费下载桌面程序</span>
+            <a class="cta-pill" id="heroApp" href="#download">
+              <span id="heroAppLabel">下载桌面程序</span>
               <span aria-hidden="true">↓</span>
             </a>
-            <button class="cta-ghost" id="openVideoModal" type="button">
-              <span aria-hidden="true">▶</span>
+            <a class="cta-ghost" id="heroExt" href="#ext">
+              <span>下载浏览器插件</span>
+              <span aria-hidden="true">↓</span>
+            </a>
+          </div>
+          <div class="hero-more">
+            <button class="hero-more-link" id="openVideoModal" type="button">
+              <span class="play-ico" aria-hidden="true">▶</span>
               <span>观看视频介绍</span>
             </button>
-            <a class="cta-ghost" href="demo/">
+            <a class="hero-more-link" href="demo/">
               <span>在线体验 Demo</span>
               <span aria-hidden="true">↗</span>
             </a>
@@ -539,10 +545,10 @@
                 </div>
               </div>
               <div class="metric-row">
-                <div class="metric-num" data-count="0.1" data-format="dec" data-prefix="¥">¥0.1</div>
+                <div class="metric-num" data-count="0" data-format="int" data-prefix="¥">¥0</div>
                 <div class="metric-desc">
-                  <strong>BYOK · ZERO SUBSCRIPTION</strong>
-                  <span>自带 DeepSeek API Key，10 分钟视频注释约 ¥0.1–0.2；不想申请 Key 可买官方服务 token 包。本机缓存重看免费</span>
+                  <strong>FREE &amp; OPEN SOURCE · NO SUBSCRIPTION</strong>
+                  <span>软件本体免费开源，没有订阅费；注释用官方服务 token 包或自带 DeepSeek API Key 二选一。看过的视频缓存在本机，重看不再消耗</span>
                 </div>
               </div>
             </div>
@@ -576,8 +582,7 @@
             <div class="price-tier">
               <div class="price-name">300 万 token</div>
               <div class="price-amount"><span class="price-cur">¥</span>4.9</div>
-              <div class="price-hours">约可看 <strong>180 分钟</strong>视频</div>
-              <div class="price-per">每分钟约 2.7 分钱 · 首次使用后 90 天有效</div>
+              <div class="price-hours">首次使用后 <strong>90 天</strong>有效</div>
               <a class="price-buy js-buy" href="https://ifdian.net/item/5c54834ceffb11f18064525400c8052f" target="_blank" rel="noopener">
                 <span>去爱发电购买</span><span aria-hidden="true">↗</span>
               </a>
@@ -586,8 +591,7 @@
               <span class="price-badge">推荐</span>
               <div class="price-name">1000 万 token</div>
               <div class="price-amount"><span class="price-cur">¥</span>15.9</div>
-              <div class="price-hours">约可看 <strong>600 分钟</strong>视频</div>
-              <div class="price-per">每分钟约 2.7 分钱 · 首次使用后 90 天有效</div>
+              <div class="price-hours">首次使用后 <strong>90 天</strong>有效</div>
               <a class="price-buy primary js-buy" href="https://ifdian.net/item/5c54834ceffb11f18064525400c8052f" target="_blank" rel="noopener">
                 <span>去爱发电购买</span><span aria-hidden="true">↗</span>
               </a>
@@ -595,8 +599,7 @@
             <div class="price-tier">
               <div class="price-name">3000 万 token</div>
               <div class="price-amount"><span class="price-cur">¥</span>46.9</div>
-              <div class="price-hours">约可看 <strong>1800 分钟</strong>视频</div>
-              <div class="price-per">每分钟约 2.6 分钱 · 首次使用后 90 天有效</div>
+              <div class="price-hours">首次使用后 <strong>90 天</strong>有效</div>
               <a class="price-buy js-buy" href="https://ifdian.net/item/5c54834ceffb11f18064525400c8052f" target="_blank" rel="noopener">
                 <span>去爱发电购买</span><span aria-hidden="true">↗</span>
               </a>
@@ -742,10 +745,10 @@
           <div class="col-8 js-reveal">
             <div class="faq-list">
               <details class="faq-item">
-                <summary>软件收费吗？平时看视频大概要花多少钱？</summary>
+                <summary>软件收费吗？注释怎么付费？</summary>
                 <p>软件本体完全免费开源，生成注释需要调用大模型，有两种方式：</p>
-                <p><strong>官方服务（免配置）：</strong>在<a href="https://ifdian.net/item/5c54834ceffb11f18064525400c8052f" target="_blank" rel="noopener">爱发电</a>购买 token 包，把激活码填进软件即可，不用自己注册和申请 API Key。300 万 token ¥4.9，约可看 180 分钟视频；另有 1000 万、3000 万 token 档位，首次使用后 90 天有效。</p>
-                <p><strong>自带 API Key：</strong>填写自己的大模型 API Key（推荐 DeepSeek，国内直连），一集 10 分钟视频的生词注释和整句参考翻译大约花费 ¥0.1–0.2，直接付给模型服务商。</p>
+                <p><strong>官方服务（免配置）：</strong>在<a href="https://ifdian.net/item/5c54834ceffb11f18064525400c8052f" target="_blank" rel="noopener">爱发电</a>购买 token 包，把激活码填进软件即可，不用自己注册和申请 API Key。有 300 万、1000 万、3000 万 token 三档，首次使用后 90 天有效。用量取决于视频的字幕量，程序里随时能看剩余 token。</p>
+                <p><strong>自带 API Key：</strong>填写自己的大模型 API Key（推荐 DeepSeek，国内直连），按用量直接付给模型服务商。</p>
                 <p>无英文字幕视频的本地离线转写不收费。处理过的视频会缓存在本机，之后重看不再产生费用。</p>
               </details>
               <details class="faq-item">
@@ -936,13 +939,14 @@
   const ua = navigator.userAgent || "";
   const isWin = /Windows/i.test(ua);
   const isMac = /Macintosh|Mac OS X/i.test(ua) && !/iPhone|iPad|iPod/i.test(ua) && !(navigator.maxTouchPoints > 1);
-  const heroBtn = $("#heroSetup");
-  if (isWin && D.setupExe) {
-    heroBtn.href = D.setupExe;
-    $("#heroSetupLabel").textContent = "下载 Windows 安装包";
+  // The hero buttons only jump to the download section (program: this computer's row; extension: #ext)
+  const heroBtn = $("#heroApp");
+  if (isWin) {
+    heroBtn.href = "#win";
+    $("#heroAppLabel").textContent = "下载 Windows 程序";
   } else if (isMac) {
     heroBtn.href = "#mac";
-    $("#heroSetupLabel").textContent = "下载 Mac 版";
+    $("#heroAppLabel").textContent = "下载 Mac 程序";
     const dir = $(".dl-directory");
     dir.insertBefore($("#mac"), dir.firstElementChild);
     dir.querySelectorAll(".dl-idx").forEach((el, i) => { el.textContent = String(i + 1).padStart(2, "0"); });

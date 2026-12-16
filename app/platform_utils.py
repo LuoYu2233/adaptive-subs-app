@@ -335,3 +335,88 @@ def dark_mode() -> bool:
     except Exception:
         pass
     return False
+
+
+# ------------------------------------------------------------------ browsers ---
+# Pages the program opens (videos, the store, the website) should land in the browser that has the extension.
+# The server remembers which browser the extension last talked from; without that: Edge, then Chrome, then the
+# system default.
+
+BROWSERS = ("edge", "chrome")
+
+
+def browser_from_user_agent(ua: str) -> str | None:
+    """'edge' / 'chrome' from a request's User-Agent; None for other browsers (Opera, Vivaldi ... also say Chrome/)."""
+    ua = ua or ""
+    if "Edg/" in ua:
+        return "edge"
+    if any(t in ua for t in ("OPR/", "Vivaldi", "YaBrowser", "SamsungBrowser", "QQBrowser", "360SE", "360EE")):
+        return None
+    if "Chrome/" in ua:
+        return "chrome"
+    return None
+
+
+def _win_app_path(exe: str) -> str | None:
+    """The registered path of exe (App Paths, per user then per machine)."""
+    import winreg
+    sub = rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exe}"
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        for view in (0, winreg.KEY_WOW64_32KEY):
+            try:
+                with winreg.OpenKey(root, sub, 0, winreg.KEY_READ | view) as k:
+                    p = str(winreg.QueryValueEx(k, "")[0]).strip().strip('"')
+                    if p and Path(p).is_file():
+                        return p
+            except OSError:
+                continue
+    return None
+
+
+def browser_command(name: str) -> list[str] | None:
+    """The command that opens a URL in this browser, or None when it isn't installed."""
+    if IS_WIN:
+        exe, rel = {"edge": ("msedge.exe", r"Microsoft\Edge\Application\msedge.exe"),
+                    "chrome": ("chrome.exe", r"Google\Chrome\Application\chrome.exe")}[name]
+        try:
+            p = _win_app_path(exe)
+        except Exception:
+            p = None
+        if not p:
+            for base in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
+                d = os.environ.get(base)
+                if d and (Path(d) / rel).is_file():
+                    p = str(Path(d) / rel)
+                    break
+        return [p] if p else None
+    if IS_MAC:
+        app = {"edge": "Microsoft Edge.app", "chrome": "Google Chrome.app"}[name]
+        for d in (Path("/Applications"), Path.home() / "Applications"):
+            if (d / app).is_dir():
+                return ["open", "-a", str(d / app)]
+        return None
+    import shutil
+    for c in {"edge": ("microsoft-edge", "microsoft-edge-stable"), "chrome": ("google-chrome", "google-chrome-stable")}[name]:
+        if shutil.which(c):
+            return [c]
+    return None
+
+
+def open_url(url: str, prefer: str | None = None) -> str:
+    """Open url in `prefer` if it is installed, else Edge, else Chrome, else the system default browser.
+    Returns the browser used: 'edge', 'chrome' or 'default'."""
+    order = [prefer] if prefer in BROWSERS else []
+    order += [b for b in BROWSERS if b not in order]
+    for name in order:
+        cmd = browser_command(name)
+        if not cmd:
+            continue
+        try:
+            subprocess.Popen(cmd + [url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, close_fds=True)
+            return name
+        except OSError:
+            continue
+    import webbrowser
+    webbrowser.open(url)
+    return "default"
