@@ -49,6 +49,9 @@ def cover(url: str) -> str:
 def clean_part(part: str, show: str) -> str:
     """'「第01集」定向能武器' -> '定向能武器', '1 桑妮的优势' -> '桑妮的优势', 'S01E02' / '02' -> ''."""
     s = (part or "").strip()
+    m = re.search(r"S\d+E(\d+).*?part_(\d+)", s, flags=re.I)     # 'Modern.Family.S01E01.1080p…-part_00'
+    if m:
+        return f"第 {int(m.group(1))} 集 · 第 {int(m.group(2)) + 1} 段"
     if show:
         s = s.replace(show, "")
     s = re.sub(r"^[「【\[(（]?\s*(第\s*\d+\s*[集话]|S\d+\s*E\d+(\.\d+)?|EP?\s*\d+|\d+)\s*[」】\])）]?\s*[.、:：\-—]?\s*", "", s, flags=re.I)
@@ -69,8 +72,8 @@ def episodes(item: dict, v: dict) -> list[dict]:
         return [{"n": i + 1, **e} for i, e in enumerate(out)]
     pages = [p for p in v.get("pages") or [] if p.get("duration", 0) >= MIN_EP and not EXTRA_RE.search(p.get("part") or "")]
     multi = len(v.get("pages") or []) > 1
-    if item["row"] == "movie":
-        pages = sorted(pages, key=lambda p: -p["duration"])[:1]      # the film itself
+    if item["row"] == "movie":                                     # the film itself: the given page, else the longest
+        pages = [p for p in pages if p["page"] == item["page"]] if item.get("page") else sorted(pages, key=lambda p: -p["duration"])[:1]
     out = []
     for i, p in enumerate(pages):
         url = f"https://www.bilibili.com/video/{bv}/" + (f"?p={p['page']}" if multi else "")
