@@ -1,20 +1,21 @@
 (() => {
   const scenes = [
     {
-      audio: 'orbit', line: ['We’re ', 'running out of', ' oxygen.'],
-      gloss: '快用完', translation: '我们的氧气快用完了。',
+      line: ['– Right. So, what happens when we die? ', '– We drop into ', 'limbo', '.'],
+      gloss: '迷失域', translation: '— 好吧，那我们死了会怎样？ — 会掉进迷失域。',
     },
     {
-      audio: 'rooftop', line: ['I didn’t expect to ', 'run into', ' you here.'],
-      gloss: '偶遇', translation: '没想到会在这儿碰到你。',
+      line: ['Now, up here where I landed, ', 'the water is ', 'alkali', '…'],
+      gloss: '碱性的', translation: '在我着陆的地方，水是碱性的……',
     },
     {
-      audio: 'rain', line: ['Something doesn’t ', 'add up', ' about her story.'],
-      gloss: '说得通', translation: '她的说法有些地方不对劲。',
+      line: ['Well, I have a ', '', 'second sight', ' sometimes that tells me what to do.'],
+      gloss: '预感', translation: '有时候，直觉会告诉我该怎么做。',
     },
   ];
   const $ = s => document.querySelector(s);
-  const audio = new Audio();
+  const synth = window.speechSynthesis;
+  let reading = null;
   let current = 0;
   const speaker = $('#listenCue');
   const translation = $('#cueTranslation');
@@ -31,7 +32,7 @@
   let timer;
   function schedule() {
     clearTimeout(timer);
-    if (enabled && visible && !document.hidden && audio.paused && translation.hidden &&
+    if (enabled && visible && !document.hidden && !reading && translation.hidden &&
         $('#videoModal').hidden && $('#inlineVideo').paused) {
       timer = setTimeout(() => select(current + 1), 6000);
     }
@@ -60,29 +61,36 @@
     schedule();
   };
   function stop() {
-    audio.pause();
+    const active = reading;
+    reading = null;
+    if (active) synth.cancel();
     speaker.classList.remove('playing');
-    speaker.setAttribute('aria-label', '播放英文台词');
+    speaker.setAttribute('aria-label', '朗读英文台词');
+    schedule();
   }
-  audio.onended = stop;
-  audio.onplay = audio.onpause = schedule;
   const intro = $('#inlineVideo');
   intro.addEventListener('play', stop);
   intro.addEventListener('pause', schedule);
   $('#modalVideo').addEventListener('play', stop);
-  speaker.onclick = async () => {
-    if (!audio.paused) return stop();
+  speaker.hidden = !synth || !window.SpeechSynthesisUtterance;
+  speaker.onclick = () => {
+    if (reading) return stop();
     if (!intro.paused) intro.pause();
-    audio.currentTime = 0;
+    $('#soundNotice').textContent = '';
+    const utterance = new SpeechSynthesisUtterance(scenes[current].line.join('').replaceAll('– ', ''));
+    utterance.lang = 'en-US';
+    utterance.rate = 0.95;
+    utterance.onend = () => { if (reading === utterance) stop(); };
+    utterance.onerror = () => {
+      if (reading !== utterance) return;
+      stop();
+      $('#soundNotice').textContent = '英文朗读暂不可用';
+    };
+    reading = utterance;
     speaker.classList.add('playing');
-    speaker.setAttribute('aria-label', '停止播放');
-    try { await audio.play(); }
-    catch (error) {
-      if (error.name !== 'AbortError') {
-        stop();
-        $('#soundNotice').textContent = '音频暂时无法播放';
-      }
-    }
+    speaker.setAttribute('aria-label', '停止朗读');
+    schedule();
+    synth.speak(utterance);
   };
   function select(index) {
     stop();
@@ -94,17 +102,19 @@
     $('#filmName').textContent = title;
     $('#englishSample').textContent = $('#dualSample').textContent = s.line.join('');
     $('#dualChinese').textContent = s.translation;
-    $('#keyPhrase').textContent = s.line[1];
+    $('#keyPhrase').textContent = s.line[2];
     renderHint();
     $('.film-count b').textContent = '0' + (current + 1);
     $('.film-count i').style.setProperty('--progress', ((current + 1) * 100 / scenes.length) + '%');
     $('#soundNotice').textContent = '';
-    audio.src = 'assets/' + s.audio + '.wav';
-    phrase.textContent = s.line[1];
+    phrase.textContent = s.line[2];
     phrase.dataset.gloss = s.gloss;
-    phrase.setAttribute('aria-label', s.line[1] + '，' + s.gloss + '，切换整句翻译');
+    phrase.setAttribute('aria-label', s.line[2] + '，' + s.gloss + '，切换整句翻译');
     phrase.title = '点击查看整句翻译';
-    $('#cue').replaceChildren(s.line[0], phrase, s.line[2]);
+    const br = document.createElement('br');
+    const [start, lead, , end] = s.line;
+    if (lead) $('#cue').replaceChildren(start, br, lead, phrase, end);
+    else $('#cue').replaceChildren(start, phrase, br, end.trimStart());
     translation.textContent = s.translation;
     translate(false);
     schedule();
@@ -115,7 +125,7 @@
     const known = learned.has(current);
     const { line, gloss } = scenes[current];
     const phrase = document.createElement('span');
-    phrase.textContent = line[1];
+    phrase.textContent = line[2];
     if (!known) {
       const help = document.createElement('span');
       help.lang = 'zh-CN';
@@ -123,10 +133,10 @@
       phrase.append(help);
       phrase.className = 'hinted';
     }
-    $('#smartSample').replaceChildren(line[0], phrase, line[2]);
+    $('#smartSample').replaceChildren(line[0] + line[1], phrase, line[3]);
     mark.textContent = known ? '↶ 恢复提示' : '✓ 我认识';
     mark.setAttribute('aria-pressed', String(known));
-    $('#markStatus').textContent = line[1] + (known ? ' 已隐藏中文提示' : ' 提示为' + gloss);
+    $('#markStatus').textContent = line[2] + (known ? ' 已隐藏中文提示' : ' 提示为' + gloss);
   }
   mark.onclick = () => {
     if (learned.has(current)) learned.delete(current);

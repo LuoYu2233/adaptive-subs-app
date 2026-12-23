@@ -12,11 +12,11 @@
 <meta property="og:url" content="https://minigwen.online/">
 <meta property="og:image" content="https://minigwen.online/assets/hero-prism.jpg">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
-<link rel="preload" as="image" href="assets/orbit.jpg" type="image/jpeg" fetchpriority="high">
+<link rel="preload" as="image" href="assets/inception-v1.png" type="image/png" fetchpriority="high">
 <link rel="stylesheet" href="assets/site-v15.css">
-<link rel="stylesheet" href="assets/film.css?v=7">
+<link rel="stylesheet" href="assets/film-v2.css">
 <script src="config.js?v=2"></script>
-<script defer src="assets/film.js?v=7"></script>
+<script defer src="assets/film-v2.js"></script>
 </head>
 <body>
 
@@ -83,9 +83,9 @@
   <!-- Film scenes / rotating preview. The existing demo remains independent. -->
   <section class="hero film" id="hero" aria-labelledby="filmTitle">
     <div class="hero-bg-wrap" id="heroBg" aria-hidden="true">
-      <img class="film-still current" src="assets/orbit.jpg" fetchpriority="high" alt="">
-      <img class="film-still" src="assets/rooftop.jpg" alt="">
-      <img class="film-still" src="assets/rain.jpg" alt="">
+      <img class="film-still current" src="assets/inception-v1.png" fetchpriority="high" alt="">
+      <img class="film-still" src="assets/interstellar-v1.png" alt="">
+      <img class="film-still" src="assets/gatsby-v1.png" alt="">
     </div>
     <div class="hero-stage" id="heroStage">
       <div class="wrap film-layout">
@@ -114,7 +114,7 @@
         <div class="film-dialogue">
           <div class="film-line">
             <span id="cue" lang="en" aria-live="off"></span>
-            <button type="button" id="listenCue" aria-label="播放英文台词">
+            <button type="button" id="listenCue" aria-label="朗读英文台词">
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3Zm13-1q4 4 0 8m3-11q7 7 0 14"/></svg>
             </button>
           </div>
@@ -127,16 +127,16 @@
       <div class="hero-foot">
         <div class="film-reel" role="group" aria-label="切换影视场景">
           <button type="button" class="film-prev" aria-label="上一幕">←</button>
-          <button type="button" data-scene="0" aria-pressed="true"><img src="assets/orbit.jpg" alt="失联星球"></button>
-          <button type="button" data-scene="1" aria-pressed="false"><img src="assets/rooftop.jpg" alt="天台偶遇"></button>
-          <button type="button" data-scene="2" aria-pressed="false"><img src="assets/rain.jpg" alt="雨夜疑云"></button>
+          <button type="button" data-scene="0" aria-pressed="true"><img src="assets/inception-v1.png" alt="盗梦空间"></button>
+          <button type="button" data-scene="1" aria-pressed="false"><img src="assets/interstellar-v1.png" alt="星际穿越"></button>
+          <button type="button" data-scene="2" aria-pressed="false"><img src="assets/gatsby-v1.png" alt="了不起的盖茨比"></button>
           <button type="button" class="film-next" aria-label="下一幕">→</button>
           <button type="button" id="rotateScenes" aria-label="暂停轮播">Ⅱ</button>
         </div>
         <a class="scroll-cue" href="#intro" id="watchIntro" aria-label="向下观看介绍视频">
           <span>观看介绍</span><span class="scroll-line" aria-hidden="true"></span>
         </a>
-        <div class="film-count"><span id="filmName">失联星球</span><b>01</b><i></i>03</div>
+        <div class="film-count"><span id="filmName">盗梦空间</span><b>01</b><i></i>03</div>
       </div>
     </div>
   </section>
