@@ -3,18 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Adaptive Subs — 只给你不认识的词配中文</title>
-<meta name="description" content="Adaptive Subs：在 B 站和 YouTube 看英文视频时，按你的真实词汇量只为生词和常见短语标注中文。支持 3 分钟自适应测词，越用越懂你：观看中自动校准，没有英文字幕也能本地离线转写；看完还能把生词收进单词本，按间隔复习。">
+<title>Adaptive Subs — 让学英语，像追剧一样有趣</title>
+<meta name="description" content="让英语走出课本，在喜欢的电影和美剧里学英语。Adaptive Subs 在 B 站和 YouTube 播放英文视频时，按你的真实词汇量只为生词和常见短语标注中文。支持 3 分钟自适应测词，越用越懂你：观看中自动校准，没有英文字幕也能本地离线转写；看完还能把生词收进单词本，按间隔复习。">
 <link rel="canonical" href="https://minigwen.online/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Adaptive Subs — 只给你不认识的词配中文">
+<meta property="og:title" content="Adaptive Subs — 让学英语，像追剧一样有趣">
 <meta property="og:description" content="按你的真实词汇量只给生词配中文，越用越懂你。内置本地免费离线语音识别，看完的生词收进单词本按时复习。软件开源免费，可自带 API Key，也可购买官方服务免配置。">
 <meta property="og:url" content="https://minigwen.online/">
 <meta property="og:image" content="https://minigwen.online/assets/hero-prism.jpg">
 <link rel="icon" type="image/png" href="assets/icon-64.png">
-<link rel="preload" as="image" href="assets/hero-prism.webp" type="image/webp" fetchpriority="high">
+<link rel="preload" as="image" href="assets/orbit.jpg" type="image/jpeg" fetchpriority="high">
 <link rel="stylesheet" href="assets/site-v15.css">
+<link rel="stylesheet" href="assets/film.css?v=7">
 <script src="config.js?v=2"></script>
+<script defer src="assets/film.js?v=7"></script>
 </head>
 <body>
 
@@ -29,7 +31,7 @@
 <!-- Full-Width Architectural Sticky Header -->
 <header class="nav-header" id="navHeader">
   <div class="nav-inner">
-    <a class="brand-lockup" href="./">
+    <a class="brand-lockup" href="index.html">
       <img src="assets/icon-64.png" width="26" height="26" alt="Adaptive Subs">
       <span class="brand-name">
         <b>Adaptive Subs</b>
@@ -38,14 +40,14 @@
     </a>
 
     <nav class="nav-links" aria-label="主导航">
-      <a href="#overview">产品介绍</a>
-      <a href="#story">工作原理</a>
+      <a href="#overview">影视学英语</a>
+      <a href="#story">字幕对比</a>
       <a href="#desktop">桌面程序</a>
       <a href="#learn">学习复习</a>
       <a href="#metrics">核心指标</a>
       <a class="nav-buy-link" href="#pricing">官方服务</a>
       <a href="guide.html">使用教程</a>
-      <a href="demo/">在线体验</a>
+      <a href="demo/index.html">在线体验</a>
     </nav>
 
     <div class="nav-right">
@@ -64,137 +66,174 @@
 </header>
 
 <nav class="mobile-drawer" id="mobileNav" aria-label="移动端导航" hidden>
-  <a href="#overview">产品介绍</a>
-  <a href="#story">工作原理 · 四幕演进</a>
+  <a href="#overview">影视学英语</a>
+  <a href="#story">字幕对比与解决方案</a>
   <a href="#desktop">桌面程序 · 本地视频与下载</a>
   <a href="#learn">学习 · 视频回顾与单词本</a>
   <a href="#metrics">核心指标</a>
   <a class="drawer-buy" href="#pricing">官方服务 · 购买 token</a>
   <a href="guide.html">安装与使用教程</a>
-  <a href="demo/">在线体验 Demo</a>
+  <a href="demo/index.html">在线体验 Demo</a>
   <a href="privacy.html">隐私政策</a>
   <a id="mobRepo" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">GitHub 开源仓库</a>
   <a class="cta-pill" href="#download">前往下载 →</a>
 </nav>
 
 <main>
-  <!-- 100vh FULL-BLEED MONUMENTAL HERO (No Boxed Video on Load) -->
-  <section class="hero" id="hero">
+  <!-- Film scenes / rotating preview. The existing demo remains independent. -->
+  <section class="hero film" id="hero" aria-labelledby="filmTitle">
     <div class="hero-bg-wrap" id="heroBg" aria-hidden="true">
-      <img class="hero-bg-img" src="assets/hero-prism.webp" width="1376" height="768" fetchpriority="high" decoding="async" alt="">
+      <img class="film-still current" src="assets/orbit.jpg" fetchpriority="high" alt="">
+      <img class="film-still" src="assets/rooftop.jpg" alt="">
+      <img class="film-still" src="assets/rain.jpg" alt="">
     </div>
-
     <div class="hero-stage" id="heroStage">
-      <div class="wrap">
+      <div class="wrap film-layout">
         <div class="hero-content">
           <div class="eyebrow hero-eyebrow">
-            <span class="diamond"></span>
-            <span id="verTag">V0.6.1</span>
-            <span>·</span>
-            <span>BILIBILI &amp; YOUTUBE</span>
-            <span>·</span>
-            <span>OPEN SOURCE</span>
+            <span class="diamond"></span><span>影视英语学习</span><span>·</span><span id="verTag">V0.6.1</span>
           </div>
-
-          <h1 class="brand-monument">
-            <span class="line-clip"><span class="bm-upper" style="--d:0.25s">ADAPTIVE</span></span>
-            <span class="line-clip"><span class="bm-serif" style="--d:0.38s">Subs<i class="bm-dot">.</i></span></span>
+          <h1 class="film-title" id="filmTitle">
+            <span class="line-clip"><span style="--d:.2s">让学英语，</span></span>
+            <span class="line-clip"><span style="--d:.32s">像<em>追剧</em>一样有趣。</span></span>
           </h1>
-
-          <p class="hero-zh-title">
-            <span class="line-clip"><span style="--d:0.5s">只给你<em>不认识的词</em>配中文</span></span>
-          </p>
-
           <p class="hero-desc">
-            <span class="line-clip"><span style="--d:0.6s">在 B 站和 YouTube 看英文视频时，按你的真实词汇量只为生词与地道短语标注释义。越用越懂你，无英文字幕也能本地离线转写。</span></span>
+            <span class="line-clip"><span style="--d:.45s">让英语走出课本，走进你喜欢的电影和美剧。<br>只给你不认识的词配中文，少按几次暂停。</span></span>
           </p>
-
           <div class="hero-actions">
-            <a class="cta-pill" id="heroApp" href="#download">
-              <span id="heroAppLabel">下载桌面程序</span>
-              <span aria-hidden="true">↓</span>
-            </a>
-            <a class="cta-ghost" id="heroExt" href="#ext">
-              <span>下载浏览器插件</span>
-              <span aria-hidden="true">↓</span>
-            </a>
+            <a class="cta-pill" href="demo/index.html">在线体验 <span aria-hidden="true">↗</span></a>
+            <a class="cta-ghost" id="heroApp" href="#download"><span id="heroAppLabel">下载桌面程序</span> ↓</a>
           </div>
           <div class="hero-more">
             <button class="hero-more-link" id="openVideoModal" type="button">
-              <span class="play-ico" aria-hidden="true">▶</span>
-              <span>观看视频介绍</span>
+              <span class="play-ico" aria-hidden="true">▶</span>观看视频介绍
             </button>
-            <a class="hero-more-link" href="demo/">
-              <span>在线体验 Demo</span>
-              <span aria-hidden="true">↗</span>
-            </a>
+            <a class="hero-more-link" id="heroExt" href="#ext">下载浏览器插件 ↓</a>
           </div>
-          <a class="hero-buy-line" href="#pricing">
-            <span class="hero-buy-tag">官方服务</span>
-            <span>不想申请 API Key？¥4.9 起买激活码，付款后自动发货</span>
-            <span aria-hidden="true">→</span>
-          </a>
-          <div class="user-count js-user-count" hidden>
-            <span class="live-dot" aria-hidden="true"></span>
-            <span>已有 <strong class="js-user-num">—</strong> 位用户</span>
+        </div>
+        <div class="film-dialogue">
+          <div class="film-line">
+            <span id="cue" lang="en" aria-live="off"></span>
+            <button type="button" id="listenCue" aria-label="播放英文台词">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3Zm13-1q4 4 0 8m3-11q7 7 0 14"/></svg>
+            </button>
           </div>
+          <div id="cueTranslation" hidden></div>
+          <div id="soundNotice" role="status"></div>
         </div>
       </div>
     </div>
-
     <div class="wrap">
       <div class="hero-foot">
-        <div class="hero-foot-left">
-          <span>WIN 10 / 11 · MACOS (APPLE 芯片)</span>
-          <span>·</span>
-          <a id="subPortable" href="#download">便携版 .ZIP</a>
-          <span>·</span>
-          <a id="subMac" href="#mac">Mac 版</a>
-          <span>·</span>
-          <a id="subExt" href="#download">浏览器插件 .ZIP</a>
-          <span>·</span>
-          <a href="guide.html">配置教程</a>
+        <div class="film-reel" role="group" aria-label="切换影视场景">
+          <button type="button" class="film-prev" aria-label="上一幕">←</button>
+          <button type="button" data-scene="0" aria-pressed="true"><img src="assets/orbit.jpg" alt="失联星球"></button>
+          <button type="button" data-scene="1" aria-pressed="false"><img src="assets/rooftop.jpg" alt="天台偶遇"></button>
+          <button type="button" data-scene="2" aria-pressed="false"><img src="assets/rain.jpg" alt="雨夜疑云"></button>
+          <button type="button" class="film-next" aria-label="下一幕">→</button>
+          <button type="button" id="rotateScenes" aria-label="暂停轮播">Ⅱ</button>
         </div>
-
-        <a class="scroll-cue" href="#overview" aria-label="向下滚动探索">
-          <span>SCROLL</span>
-          <span class="scroll-line" aria-hidden="true"></span>
+        <a class="scroll-cue" href="#intro" id="watchIntro" aria-label="向下观看介绍视频">
+          <span>观看介绍</span><span class="scroll-line" aria-hidden="true"></span>
         </a>
-
-        <div class="hero-foot-right">LOCAL-FIRST · ZERO TELEMETRY · MIT</div>
+        <div class="film-count"><span id="filmName">失联星球</span><b>01</b><i></i>03</div>
       </div>
     </div>
   </section>
 
-  <!-- 01 / OVERVIEW: Editorial Manifesto + Product Intro Video -->
-  <section class="band" id="overview">
-    <div class="wrap">
-      <div class="band-rule">
-        <div class="grid-12">
-          <div class="col-3 js-reveal">
-            <div class="eyebrow"><span class="diamond"></span><span>01 — OVERVIEW</span></div>
-          </div>
-          <div class="col-9 js-reveal">
-            <p class="manifesto-lead">
-              普通双语字幕全句翻成中文，视线总停在母语区。<br class="br-desk">
-              <em>Adaptive Subs</em> 把画面还给英文——<br class="br-desk">
-              <strong>只在你拿不准的词上方，轻轻落下一行注释。</strong>
-            </p>
+  <section id="intro" aria-label="产品介绍视频">
+    <div class="intro-stage">
+      <div class="intro-bar">
+        <span class="eyebrow"><span class="diamond"></span>产品介绍　/　02:01</span>
+        <button type="button" id="introSound" aria-controls="inlineVideo">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3Zm13-1q4 4 0 8m3-11q7 7 0 14"/></svg>
+          <span>开启声音</span>
+        </button>
+      </div>
+      <div class="screening-wrap">
+        <div class="screening-player">
+          <video id="inlineVideo" src="assets/AdaptiveSubs-intro-v2.mp4" poster="assets/video-poster-v2.webp" muted preload="metadata" aria-label="Adaptive Subs 视频介绍" playsinline></video>
+          <div class="screening-cover" id="inlineCover" role="button" tabindex="0" aria-label="播放 Adaptive Subs 视频介绍（2 分 01 秒）">
+            <div class="play-pill">
+              <span class="play-dot" aria-hidden="true">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              </span>
+              <span>播放视频介绍</span>
+              <span class="play-dur">02:01</span>
+            </div>
           </div>
         </div>
+      </div>
+    </div>
+  </section>
 
+  <!-- A scene from The Crown illustrates an everyday expression. -->
+  <section id="overview" class="wrap narrative" aria-labelledby="whyDrama">
+    <div class="lesson-spread">
+      <div class="lesson-copy">
+        <div class="eyebrow"><span class="diamond"></span>01 — 跟着美剧学英语</div>
+        <h2 id="whyDrama">让英语走出课本，<br>在故事里学会怎么说。</h2>
+        <p class="reason">跟着喜欢的剧情学英语，既能听见角色怎么说，也能从他们的表情和语气里，体会一句话该在什么时候用。</p>
+        <div class="everyday">
+          <p id="lessonExample" lang="en">Let’s <em>go Dutch</em>.</p>
+          <p>和朋友吃完饭，想提议各付各的，就可以用《王冠》里的这句台词。我们平时会说「咱们 AA 吧」。</p>
+        </div>
+      </div>
+      <img class="lesson-still" src="assets/the-crown-s04e03.png" alt="《王冠》第四季第三集，两人对坐交谈，英文字幕为 Let’s go Dutch." loading="lazy">
+    </div>
+  </section>
+
+  <section id="story" class="wrap narrative" aria-labelledby="whySubs">
+    <div class="compare">
+      <div class="eyebrow"><span class="diamond"></span>02 — 字幕的两难</div>
+      <h2 id="whySubs">纯英跟不上，<wbr>双语又只看中文？</h2>
+      <div class="choices">
+        <article>
+          <h3>纯英字幕</h3>
+          <p>一个短语没看懂，后面的笑点也错过了。每次都暂停查词，又看得不尽兴。</p>
+          <div class="sample" lang="en" id="englishSample"></div>
+        </article>
+        <article>
+          <h3>双语字幕</h3>
+          <p>剧情跟上了，目光却总是先落在中文上。一集看完，没读几句英文。</p>
+          <div class="sample"><span lang="en" id="dualSample"></span><span class="cnLine" id="dualChinese"></span></div>
+        </article>
+        <article class="solution">
+          <h3>自适应字幕</h3>
+          <p>保留完整英文，只在你可能不认识的词和短语上方，给一点中文提示。</p>
+          <div class="sample" lang="en" id="smartSample"></div>
+        </article>
+      </div>
+      <div class="answer">
+        <div>
+          <h3>只差一个 <em id="keyPhrase" lang="en"></em>，<wbr>何必翻译整句话？</h3>
+          <p>Adaptive Subs 根据你的词汇量调整提示。学会的词点一下「我认识」，以后就少一处中文。</p>
+        </div>
+        <div class="answer-actions">
+          <button id="markLearned" type="button" aria-pressed="false" class="cta-ghost">✓ 我认识</button>
+          <a class="cta-pill" href="demo/index.html">在线体验 ↗</a>
+        </div>
+      </div>
+      <div class="screen-reader" role="status" id="markStatus"></div>
+    </div>
+  </section>
+
+  <section class="wrap narrative" id="support" aria-labelledby="supportTitle">
+    <div class="extras">
+      <div class="eyebrow"><span class="diamond"></span>功能与使用</div>
+      <h2 id="supportTitle">它怎么知道，<wbr>哪些词需要提示？</h2>
         <div class="overview-stage">
           <div class="js-reveal">
             <div class="overview-pillars">
               <div class="pillar">
-                <span class="pillar-num">01 / LEXICON</span>
-                <h3>为中国学习者重排词表</h3>
-                <p>不照搬英文母语词频，融合中高考至 GRE 共 40,462 词，你早就会的基础词完全不打扰。</p>
+                <span class="pillar-num">01 / ADAPTIVE</span>
+                <h3>越用越懂你</h3>
+                <p>先用约 3 分钟测词。看剧时，你查过的词和标记过的「认识」「不认识」，都会帮助调整下一次的提示。</p>
               </div>
               <div class="pillar">
-                <span class="pillar-num">02 / ADAPTIVE</span>
-                <h3>越用越懂你</h3>
-                <p>3 分钟测词只是起点。看视频时你点开查的词、标的「认识」「不认识」，连一路看下去没点的词，都会用来校准你的词汇量。用得越久，注释越贴合你：会的词慢慢退场，真正不认识的才留下。</p>
+                <span class="pillar-num">02 / LEXICON</span>
+                <h3>为中国学习者重排词表</h3>
+                <p>参考中高考到 GRE 的 40,462 个词，结合测词结果，估计你可能不熟悉的表达。</p>
               </div>
               <div class="pillar">
                 <span class="pillar-num">03 / OFFLINE ASR</span>
@@ -209,52 +248,22 @@
             </div>
 
             <div class="overview-cta">
-              <a class="cta-arrow-btn" href="demo/">
+              <a class="cta-arrow-btn" href="demo/index.html">
                 <span class="arr-box" aria-hidden="true">↗</span>
                 <span>打开在线体验 DEMO</span>
               </a>
             </div>
           </div>
 
-          <div class="screening-wrap js-reveal">
-            <div class="screening-player">
-              <video id="inlineVideo" src="assets/AdaptiveSubs-intro-v2.mp4" poster="assets/video-poster-v2.webp" preload="none" playsinline></video>
-              <div class="screening-cover" id="inlineCover" role="button" tabindex="0" aria-label="播放 Adaptive Subs 视频介绍（1 分 31 秒）">
-                <div class="play-pill">
-                  <span class="play-dot" aria-hidden="true">
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-                  </span>
-                  <span>播放视频介绍</span>
-                  <span class="play-dur">02:01</span>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 02 / FOUR ACTS: 35mm Cinema Sticky Scrollytelling -->
-  <section class="band" id="story">
-    <div class="wrap">
-      <div class="band-rule">
-        <div class="grid-12 story-head-row js-reveal">
-          <div class="col-3">
-            <div class="eyebrow"><span class="diamond"></span><span>02 — FOUR ACTS</span></div>
-          </div>
-          <div class="col-9">
-            <h2 class="editorial-h2">一行字幕，如何把注意力<em>还给英文</em></h2>
-            <p class="editorial-sub">向下滚动，看同一句电影台词从杂乱双语演进为只贴合你个人词汇量的自适应字幕。</p>
-          </div>
-        </div>
-
+      <details class="more-acts">
+        <summary>查看完整演示 · 字幕对比、点词学习、离线转写与硬字幕遮挡</summary>
         <div class="story-grid">
           <div class="story-steps" id="storySteps">
             <article class="story-step active" data-act="1" tabindex="0">
               <span class="step-code">ACT 01 / 04</span>
-              <h3>整屏翻译，眼睛只会盯中文</h3>
-              <p>普通双语插件把每句话完整译成中文。大脑天然优先阅读母语，看完半小时英文视频，视线几乎没在英文上停留过。</p>
+              <h3>双语对照，容易先看中文</h3>
+              <p>先看一遍带整句翻译的台词，留意自己先读了哪一行。</p>
               <div class="step-tags"><span>BILINGUAL CLUTTER</span></div>
             </article>
 
@@ -370,7 +379,7 @@
             </div>
           </div>
         </div>
-      </div>
+      </details>
     </div>
   </section>
 
@@ -638,6 +647,17 @@
           </div>
         </div>
 
+        <div class="hero-foot-left film-downloads">
+          <span>WIN 10 / 11 · MACOS (APPLE 芯片)</span>
+          <span>·</span>
+          <a id="subPortable" href="#download">便携版 .ZIP</a>
+          <span>·</span>
+          <a id="subMac" href="#mac">Mac 版</a>
+          <span>·</span>
+          <a id="subExt" href="#download">浏览器插件 .ZIP</a>
+          <span>·</span>
+          <a href="guide.html">配置教程</a>
+        </div>
         <div class="os-notice" id="osNotice" hidden>
           <span>安装包支持 <strong>Windows 10 / 11（64 位）</strong>和 <strong>Apple 芯片 Mac</strong>，请在电脑上打开本页下载。Linux 和 Intel 芯片 Mac 可以从源码运行。</span>
           <a id="osRepoLink" href="https://github.com/LuoYu2233/adaptive-subs-app" target="_blank" rel="noopener">查看源码运行说明 →</a>
@@ -803,7 +823,7 @@
   <div class="wrap">
     <div class="footer-grid">
       <div>
-        <a class="brand-lockup" href="./">
+        <a class="brand-lockup" href="index.html">
           <img src="assets/icon-64.png" width="26" height="26" alt="Adaptive Subs">
           <span class="brand-name">
             <b>Adaptive Subs</b>
@@ -817,8 +837,8 @@
         <ul>
           <li><a href="#download">下载 Windows / Mac 版</a></li>
           <li><a href="#pricing">官方服务 · 购买 token</a></li>
-          <li><a href="demo/">在线体验 Demo</a></li>
-          <li><a href="#story">工作原理</a></li>
+          <li><a href="demo/index.html">在线体验 Demo</a></li>
+          <li><a href="#story">字幕对比</a></li>
           <li><a id="footReleases" href="https://github.com/LuoYu2233/adaptive-subs-app/releases" target="_blank" rel="noopener">更新日志</a></li>
         </ul>
       </div>
@@ -983,7 +1003,7 @@
   });
 
   // Live user count: the relay counts desktop downloads (only the kind, no visitor data)
-  const STATS = C.statsApi || "";
+  const STATS = ["localhost", "127.0.0.1", "[::1]", ""].includes(location.hostname) ? "" : C.statsApi || "";
   const countEls = document.querySelectorAll(".js-user-count");
   let shownUsers = 0;
   let countAnim = 0;
@@ -1057,30 +1077,93 @@
   const closeModalBtn = $("#closeVideoModal");
   const inlineVideo = $("#inlineVideo");
   const inlineCover = $("#inlineCover");
+  let inView = false;
+  let manualPause = false;
+  let autoPaused = false;
+  let blocked = false;
+  const sound = $("#introSound");
+  function updateSound() {
+    const silent = inlineVideo.muted || inlineVideo.volume === 0;
+    sound.classList.toggle("audible", !silent);
+    sound.querySelector("span").textContent = silent ? "开启声音" : "关闭声音";
+  }
+  inlineVideo.addEventListener("volumechange", updateSound);
+  sound.addEventListener("click", () => {
+    const silent = inlineVideo.muted || inlineVideo.volume === 0;
+    if (silent && inlineVideo.volume === 0) inlineVideo.volume = 1;
+    inlineVideo.muted = !silent;
+    updateSound();
+    if (silent && inlineVideo.paused && !manualPause && !inlineVideo.ended) playInline();
+  });
+  updateSound();
 
   function closeModal() {
     if (videoModal.hidden) return;
     modalVideo.pause();
     videoModal.hidden = true;
     document.body.style.overflow = "";
+    syncInline();
   }
   openModalBtn.addEventListener("click", () => {
-    if (!inlineVideo.paused) inlineVideo.pause();
     videoModal.hidden = false;
+    syncInline();
     document.body.style.overflow = "hidden";
     modalVideo.play().catch(() => {});
   });
   closeModalBtn.addEventListener("click", closeModal);
   videoModal.addEventListener("click", (e) => { if (e.target === videoModal) closeModal(); });
 
-  function playInline() {
-    inlineCover.classList.add("hidden");
-    inlineVideo.controls = true;
-    inlineVideo.play().catch(() => {});
+  // Start muted. If the viewer enabled audio, retain it on resume when allowed.
+  async function playInline(automatic = false) {
+    try {
+      await inlineVideo.play();
+    } catch (error) {
+      if (error.name === "AbortError" || !inlineVideo.paused) return;
+      if (automatic && error.name === "NotAllowedError" && !inlineVideo.muted) {
+        inlineVideo.muted = true;
+        return playInline();
+      }
+      blocked = true;
+      inlineVideo.controls = false;
+      inlineCover.hidden = false;
+      const label = error.name === "NotAllowedError" ? "点击播放" : "点击重试播放";
+      inlineCover.querySelector(".play-dot + span").textContent = label;
+      inlineCover.setAttribute("aria-label", label);
+    }
   }
-  inlineCover.addEventListener("click", playInline);
+  function syncInline() {
+    if (!inView || document.hidden || !videoModal.hidden) {
+      if (!inlineVideo.paused) {
+        autoPaused = true;
+        inlineVideo.pause();
+      }
+    } else if (!manualPause && !blocked && inlineVideo.paused && !inlineVideo.ended) {
+      playInline(true);
+    }
+  }
+  inlineVideo.addEventListener("pause", () => {
+    manualPause = !autoPaused && !inlineVideo.ended;
+    autoPaused = false;
+  });
+  inlineVideo.addEventListener("play", () => {
+    manualPause = blocked = false;
+    inlineCover.hidden = true;
+    inlineVideo.controls = true;
+  });
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(entries => {
+      const ratio = entries[entries.length - 1].intersectionRatio;
+      if (ratio >= 0.35) inView = true;
+      else if (ratio < 0.1) {
+        inView = false;
+        blocked = false;
+      }
+      syncInline();
+    }, { threshold: [0.1, 0.35], rootMargin: "-62px 0px 0px" }).observe(inlineVideo);
+    document.addEventListener("visibilitychange", syncInline);
+  }
+  inlineCover.addEventListener("click", () => playInline());
   inlineCover.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); playInline(); } });
-  inlineVideo.addEventListener("play", () => { inlineCover.classList.add("hidden"); inlineVideo.controls = true; });
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
@@ -1189,7 +1272,7 @@
       });
       if (best) setAct(best.target.dataset.act);
     }, { rootMargin: "-40% 0px -40% 0px", threshold: [0.1, 0.45, 0.85] });
-    steps.forEach((el) => stepObs.observe(el));
+    steps.filter(el => !el.closest(".more-acts")).forEach(el => stepObs.observe(el));
 
     const revObs = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
@@ -1214,7 +1297,7 @@
       const target = btn.dataset.jump;
       setAct(target);
       const stepEl = steps.find((s) => s.dataset.act === target);
-      if (stepEl && window.innerWidth > 960) stepEl.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
+      if (stepEl && window.innerWidth > 960 && !stepEl.closest(".more-acts")) stepEl.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
     });
   });
 })();
