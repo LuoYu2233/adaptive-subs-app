@@ -12,7 +12,7 @@ set -eu
 REPO="LuoYu2233/adaptive-subs-app"
 SITE="https://minigwen.online"
 COS_BASE="https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com"
-DEFAULT_VERSION="0.6.1"
+DEFAULT_VERSION="0.6.2"
 
 info() { printf '\033[1;34m==>\033[0m %s\n' "$1"; }
 ok()   { printf '\033[1;32m✔\033[0m %s\n' "$1"; }

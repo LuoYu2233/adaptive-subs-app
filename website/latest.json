@@ -1,16 +1,15 @@
 {
-  "version": "0.6.1",
-  "date": "2026-12-16",
-  "setup_url": "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.1/AdaptiveSubs-Setup.exe",
-  "mac_arm64_dmg_url": "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.1/AdaptiveSubs-macOS-arm64.dmg",
-  "mac_arm64_tar_url": "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.1/AdaptiveSubs-macOS-arm64.tar.gz",
+  "version": "0.6.2",
+  "date": "2026-12-24",
+  "setup_url": "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.2/AdaptiveSubs-Setup.exe",
+  "mac_arm64_dmg_url": "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.2/AdaptiveSubs-macOS-arm64.dmg",
+  "mac_arm64_tar_url": "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.2/AdaptiveSubs-macOS-arm64.tar.gz",
   "extension_url": "https://minigwen.online/downloads/AdaptiveSubs-Extension.zip",
-  "notes_url": "https://github.com/LuoYu2233/adaptive-subs-app/releases/tag/v0.6.1",
+  "notes_url": "https://github.com/LuoYu2233/adaptive-subs-app/releases/tag/v0.6.2",
   "highlights": [
-    "插件已上架 Microsoft Edge 加载项商店，程序里可以直接打开商店页安装",
-    "插件弹窗加上官网链接；没连上桌面程序时，直接给出程序下载入口",
-    "程序打开网页时优先用装了插件的浏览器，其次 Edge、Chrome，最后才是系统默认浏览器",
-    "控制台底部加上官网、下载页、Edge 商店和使用教程的链接",
-    "官方服务余额只显示剩余 token 和到期时间"
+    "桌面程序每天自动检查一次更新，可在控制台手动检查或关闭自动检查",
+    "发现新版后可查看更新内容、前往官网下载、明天提醒或跳过此版本",
+    "Windows 统一使用安装包升级，同一账户的设置和学习记录会保留",
+    "浏览器插件继续使用 v0.6.1，无需重新安装"
   ]
 }

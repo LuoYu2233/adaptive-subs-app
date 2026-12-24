@@ -1,16 +1,16 @@
 // Adaptive Subs 官网统一配置 —— 买了域名开通 Cloudflare R2 或 Edge 商店过审后，只需改这里！
 window.ASUBS_CONFIG = {
-  version: "0.6.1",
-  releaseDate: "2026-12-16",
+  version: "0.6.2",
+  releaseDate: "2026-12-24",
 
   // 下载地址（全走国内高速直连）：
-  // - 250 MB Windows 安装包走腾讯云 COS 上海机房（防盗链白名单 minigwen.online，实测 ~10+ MB/s）
+  // - 252 MB Windows 安装包走腾讯云 COS 上海机房（防盗链白名单 minigwen.online，实测 ~10+ MB/s）
   // - 80 KB 浏览器插件直接托管在 minigwen.online/downloads/（阿里云 ESA 香港节点秒下）
   downloads: {
-    setupExe: "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.1/AdaptiveSubs-Setup.exe",
-    setupSize: "约 250 MB",
+    setupExe: "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.2/AdaptiveSubs-Setup.exe",
+    setupSize: "约 252 MB",
     // Mac 版（Apple 芯片）：DMG 也放 COS；一行命令安装脚本 install-mac.sh 读 latest.json 里的 tar.gz 地址
-    macDmg: "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.1/AdaptiveSubs-macOS-arm64.dmg",
+    macDmg: "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.2/AdaptiveSubs-macOS-arm64.dmg",
     macDmgSize: "约 227 MB",
     macInstallCmd: "curl -fsSL https://minigwen.online/install-mac.sh | sh",
     extensionZip: "downloads/AdaptiveSubs-Extension.zip",
