@@ -650,8 +650,6 @@
         <div class="hero-foot-left film-downloads">
           <span>WIN 10 / 11 · MACOS (APPLE 芯片)</span>
           <span>·</span>
-          <a id="subPortable" href="#download">便携版 .ZIP</a>
-          <span>·</span>
           <a id="subMac" href="#mac">Mac 版</a>
           <span>·</span>
           <a id="subExt" href="#download">浏览器插件 .ZIP</a>
@@ -677,12 +675,8 @@
             </div>
             <div class="dl-actions">
               <a class="dl-btn primary" id="btnSetupExe" href="#">
-                <span class="dl-btn-top"><span>下载标准安装包（推荐）</span><span aria-hidden="true">↓</span></span>
+                <span class="dl-btn-top"><span>下载 Windows 安装包</span><span aria-hidden="true">↓</span></span>
                 <span class="dl-btn-meta">AdaptiveSubs-Setup.exe <span id="sizeSetup"></span></span>
-              </a>
-              <a class="dl-btn" id="btnPortableZip" href="#">
-                <span class="dl-btn-top"><span>下载绿色便携版</span><span aria-hidden="true">↓</span></span>
-                <span class="dl-btn-meta">AdaptiveSubs-Windows.zip <span id="sizeZip"></span></span>
               </a>
               <a class="dl-btn" id="btnMirror" href="#" hidden>
                 <span class="dl-btn-top"><span id="mirrorLabel">国内网盘备用下载</span><span aria-hidden="true">↗</span></span>
@@ -725,7 +719,7 @@
               <div class="dl-sub-meta">EDGE / CHROME · 约 80 KB · LOCALHOST 127.0.0.1</div>
               <p>仅在 B 站和 YouTube 视频页运行，通过本机回环地址 <code>127.0.0.1</code> 与桌面程序通信，不收集个人浏览数据。</p>
               <div class="dl-footnote" id="edgeHint">
-                桌面程序里也自带 <code class="nowrap">浏览器插件</code> 文件夹（控制台「浏览器插件 → 打开插件文件夹」）；Mac 用户建议下载这个 zip，解压到「文稿」等固定位置再加载。Microsoft Edge 商店审核通过后将同步支持商店一键安装与自动更新。
+                桌面程序里也自带 <code class="nowrap">浏览器插件</code> 文件夹（控制台「浏览器插件 → 打开插件文件夹」）；Mac 用户建议下载这个 zip，解压到「文稿」等固定位置再加载。Edge 用户可直接从商店安装并自动更新。
               </div>
             </div>
             <div class="dl-actions">
@@ -915,11 +909,6 @@
     $("#btnSetupExe").href = D.setupExe;
     $("#sizeSetup").textContent = D.setupSize ? `· ${D.setupSize}` : "";
   }
-  if (D.portableZip) {
-    $("#subPortable").href = D.portableZip;
-    $("#btnPortableZip").href = D.portableZip;
-    $("#sizeZip").textContent = D.portableSize ? `· ${D.portableSize}` : "";
-  }
   if (D.extensionZip) {
     $("#subExt").href = D.extensionZip;
     $("#btnExtZip").href = D.extensionZip;
@@ -1042,7 +1031,7 @@
   }
 
   // Count a desktop download once per browser per kind per day
-  const dlKinds = new Map([[D.setupExe, "win"], [D.portableZip, "win-zip"], [D.macDmg, "mac"]].filter(([u]) => u));
+  const dlKinds = new Map([[D.setupExe, "win"], [D.macDmg, "mac"]].filter(([u]) => u));
   function countDownload(e) {
     const a = e.target.closest && e.target.closest("a[href]");
     const kind = a && dlKinds.get(a.href);

@@ -2,7 +2,6 @@
   "version": "0.6.1",
   "date": "2026-12-16",
   "setup_url": "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.1/AdaptiveSubs-Setup.exe",
-  "zip_url": "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.1/AdaptiveSubs-Windows.zip",
   "mac_arm64_dmg_url": "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.1/AdaptiveSubs-macOS-arm64.dmg",
   "mac_arm64_tar_url": "https://asubs-dl-1538290811.cos.ap-shanghai.myqcloud.com/v0.6.1/AdaptiveSubs-macOS-arm64.tar.gz",
   "extension_url": "https://minigwen.online/downloads/AdaptiveSubs-Extension.zip",
