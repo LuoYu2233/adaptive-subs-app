@@ -260,6 +260,12 @@
   .enter .grid { animation: none; }
   @keyframes rise { from { opacity: 0; transform: translateY(16px) scale(0.985); } to { opacity: 1; transform: none; } }
 
+  #updateBanner { padding: 13px 18px; border-radius: 16px; }
+  #updateBanner:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  #updateBanner strong { margin-right: auto; }
+  #updateNotes { padding-left: 20px; color: var(--ink-2); overflow-wrap: anywhere; }
+  #updateDlg { width: min(440px, 92vw); }
+  #updateDlg label { display: block; margin: 14px 0 8px; }
   /* dialogs */
   dialog { border: 1px solid var(--edge); border-radius: 18px; padding: 22px 24px; background: var(--glass-strong); color: var(--ink);
            max-width: 520px; width: calc(100% - 40px); box-shadow: 0 30px 80px rgba(10, 18, 50, 0.35);
@@ -359,8 +365,16 @@
   <header class="glass bar" style="--i:0">
     <div class="avatar"><img src="/assets/icon-256.png" alt=""></div>
     <div class="brand"><b>Adaptive Subs</b><span>B 站和 YouTube 英语字幕，只给你不认识的词配中文</span></div>
+    <button class="btn" id="updateOpen">软件更新</button>
     <span class="live" id="live"><i></i><span>正在连接</span></span>
   </header>
+
+  <section class="glass" id="updateBanner" hidden aria-live="polite">
+    <strong id="updateTitle"></strong>
+    <button class="btn primary" id="updateView">查看更新</button>
+    <button class="btn" id="updateLater">明天提醒</button>
+    <button class="btn" id="updateSkip">跳过此版本</button>
+  </section>
 
   <section class="stage" id="stage" style="--i:1" aria-live="polite">
     <img class="still" src="/assets/intro.jpg" alt="">
@@ -449,6 +463,20 @@
     </nav>
   </footer>
 </div>
+
+<dialog id="updateDlg" aria-labelledby="updateHeading">
+  <h3 id="updateHeading">软件更新</h3>
+  <p id="updateCurrent"></p>
+  <label><input type="checkbox" id="updateAuto" disabled> 每天自动检查更新</label>
+  <p id="updateStatus" role="status"></p>
+  <ul id="updateNotes"></ul>
+  <p id="updateHint" hidden>下载后请先退出旧程序，再安装新版。学习记录和设置会保留。</p>
+  <div class="dlg-actions">
+    <button class="btn" data-close>关闭</button>
+    <button class="btn" id="updateCheck">检查更新</button>
+    <span id="updateLink" hidden><a class="btn primary" target="_blank" rel="noopener">前往官网下载 ↗</a></span>
+  </div>
+</dialog>
 
 <dialog id="extDlg">
   <h3>安装浏览器插件</h3>
@@ -782,6 +810,60 @@
     if (c) c.closest("dialog").close();
   });
   $("#extHelp").onclick = () => $("#extDlg").showModal();
+  $("#updateOpen").onclick = $("#updateView").onclick = () => $("#updateDlg").showModal();
+  const updateAuto = $("#updateAuto"), updateStatus = $("#updateStatus");
+  let checking = false, offered = null;
+  async function update(action) {
+    if (checking) return;
+    checking = true;
+    const quiet = action === "auto";
+    const enabled = updateAuto.checked;
+    const controls = [updateAuto, $("#updateCheck"), $("#updateLater"), $("#updateSkip")];
+    controls.forEach(b => b.disabled = true);
+    if (quiet || action === "check") updateStatus.textContent = "正在检查更新…";
+    try {
+      const res = await fetch("/api/updates", {method: "POST", headers: H,
+        body: JSON.stringify({action, enabled, version: offered})});
+      const data = await res.json();
+      if (!data.current) throw new Error(data.error);
+      updateAuto.checked = data.enabled;
+      $("#updateCurrent").textContent = "当前版本 v" + data.current;
+      offered = data.latest;
+      const title = offered ? "Adaptive Subs v" + offered + " 已发布" : "";
+      $("#updateTitle").textContent = title;
+      $("#updateBanner").hidden = !offered || !data.enabled;
+      $("#updateLink").hidden = $("#updateHint").hidden = !offered;
+      $("#updateLink a").href = "https://minigwen.online/#" + data.platform;
+      $("#updateNotes").replaceChildren(...data.notes.map(text => {
+        const li = document.createElement("li");
+        li.textContent = text;
+        return li;
+      }));
+      updateStatus.textContent = data.error || title || (action === "check" ? "已是最新版本" :
+        action === "later" ? "明天再提醒你" : action === "skip" ? "已跳过此版本" :
+        data.enabled ? "每天自动检查一次，也可手动检查。" : "已关闭自动检查，可随时手动检查。");
+    } catch (err) {
+      if (action === "settings") updateAuto.checked = !enabled;
+      updateStatus.textContent = err.message || "检查失败，请稍后重试";
+      if (!quiet && !$("#updateDlg").open) toast(updateStatus.textContent);
+    } finally {
+      controls.forEach(b => b.disabled = false);
+      checking = false;
+    }
+  }
+  updateAuto.onchange = async () => {
+    await update("settings");
+    if (updateAuto.checked) update("auto");
+  };
+  $("#updateCheck").onclick = () => update("check");
+  $("#updateLater").onclick = () => update("later");
+  $("#updateSkip").onclick = () => update("skip");
+  update("auto");
+  let lastDay = new Date().toDateString();
+  setInterval(() => {
+    const day = new Date().toDateString();
+    if (day !== lastDay && !checking) { lastDay = day; update("auto"); }
+  }, 60000);
   // a video file on this computer: Windows' own Open dialog (shown by the program), then the browser plays it
   $("#pickLocal").onclick = async () => {
     const b = $("#pickLocal");

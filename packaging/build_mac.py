@@ -14,7 +14,7 @@ Signing:
 """
 from __future__ import annotations
 
-import json
+import runpy
 import os
 import platform
 import shutil
@@ -217,7 +217,7 @@ def main() -> None:
                 z.write(f, f.relative_to(bundled_ext))
     print(f"  done: {ext_zip}  ({ext_zip.stat().st_size / 1e3:.1f} KB)")
 
-    version = json.loads((ROOT / "extension" / "manifest.json").read_text(encoding="utf-8")).get("version", "0.6.0")
+    version = runpy.run_path(str(ROOT / "app" / "desktop_version.py"))["VERSION"]
     print(f"\n  macOS build complete (v{version}, {arch})!")
 
 

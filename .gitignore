@@ -6,6 +6,8 @@
 # your learner profile and word marks (personal)
 profile.json
 profile.tmp
+desktop-updates.json
+desktop-updates.tmp
 
 # local Python environment and caches
 .venv/

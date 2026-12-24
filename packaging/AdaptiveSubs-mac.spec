@@ -1,12 +1,12 @@
 # PyInstaller spec for the macOS .app bundle. Build with:  .venv/bin/python packaging/build_mac.py
-import json
+import runpy
 import os
 import spacy
 from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 APP = os.path.join(ROOT, "app")
-VERSION = json.loads(open(os.path.join(ROOT, "extension", "manifest.json"), encoding="utf-8").read()).get("version", "0.6.0")
+VERSION = runpy.run_path(os.path.join(APP, "desktop_version.py"))["VERSION"]
 
 datas = [
     (os.path.join(APP, "web"), "web"),

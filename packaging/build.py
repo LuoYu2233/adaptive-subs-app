@@ -1,14 +1,13 @@
-"""Build the Windows release artifacts: installer (.exe) + portable zip + standalone extension zip.
+"""Build the Windows release artifacts: installer (.exe) + standalone extension zip.
 
     .venv/Scripts/python packaging/build.py
-      -> release/AdaptiveSubs-Windows.zip     (portable folder: 程序 + 浏览器插件 + 使用说明)
       -> release/AdaptiveSubs-Extension.zip   (clean extension zip for Edge/Chrome stores & manual load)
-      -> release/AdaptiveSubs-Setup.exe       (Inno Setup per-user installer, if ISCC.exe is installed)
+      -> release/AdaptiveSubs-Setup.exe       (Inno Setup per-user installer)
 
-Needs (once): .venv/Scripts/python -m pip install pyinstaller
+Needs Inno Setup 6 and: .venv/Scripts/python -m pip install pyinstaller
 The program holds no API keys: each user enters their own on its settings page.
 """
-import json
+import runpy
 import os
 import shutil
 import subprocess
@@ -20,20 +19,17 @@ ROOT = Path(__file__).resolve().parent.parent     # repository root
 APP = ROOT / "app"
 BUILD = ROOT / "build"
 RELEASE = ROOT / "release"
-NAME = "AdaptiveSubs-Windows"
 
 GUIDE = """Adaptive Subs（测试版）使用说明
 ================================
 
 在 B 站和 YouTube 看英文视频时，只给你可能不认识的词配中文。由两部分组成：
-  - 「程序」文件夹：在你电脑上生成注释（用官方服务激活码，或你自己的 API key）
+  - 桌面程序：在你电脑上生成注释（用官方服务激活码，或你自己的 API key）
   - 「浏览器插件」文件夹：在 B 站和 YouTube 的播放器上显示字幕和注释
 
 一、第一次使用（约 5 分钟）
-1. 把整个压缩包解压到一个文件夹（不要在压缩包里直接双击运行）。
-2. 双击「程序」文件夹里的 AdaptiveSubs.exe。
-   - Windows 可能提示"Windows 已保护你的电脑"：点「更多信息」→「仍要运行」。
-   - 杀毒软件如果拦截，请选择允许（程序没有数字签名，所以容易被误报）。
+1. 双击 AdaptiveSubs-Setup.exe，按提示完成安装，无需管理员权限。
+2. 从开始菜单打开 Adaptive Subs。
 3. 程序窗口里点「去设置」（以后在「准备情况 → 注释模型」旁点「更改」），二选一：
    - 官方服务（最省事）：在爱发电购买 token 包，把收到的激活码（形如 AS-XXXX-XXXX-XXXX-XXXX）填进来。
      不用自己注册和申请 API key，程序里会显示剩余 token 和到期时间。
@@ -48,7 +44,7 @@ GUIDE = """Adaptive Subs（测试版）使用说明
 4. 安装浏览器插件（Edge 或 Chrome）：
    - Edge（推荐）：从 Edge 加载项商店一键安装，以后自动更新：
        https://microsoftedge.microsoft.com/addons/detail/adaptive-subs/gbmohbgfmkoikgahaambppcboafhkgoc
-     程序窗口「准备情况 → 浏览器插件」点「安装插件」也能直接打开商店页。
+     程序窗口「准备情况 → 浏览器插件」点「安装方法」也能直接打开商店页。
    - Chrome：地址栏打开 chrome://extensions，打开右上角「开发者模式」，
      点「加载已解压的扩展程序」，选择「浏览器插件」文件夹。
    - 建议点工具栏的拼图图标，把 Adaptive Subs 固定出来。
@@ -95,6 +91,7 @@ GUIDE = """Adaptive Subs（测试版）使用说明
   - 提示"这个视频说的主要是中文"：语音识别只支持英语视频。
   - 官网和下载页：https://minigwen.online/
   - 更多说明：https://github.com/LuoYu2233/adaptive-subs-app/blob/main/docs/使用指南.md
+  - 控制台「软件更新」默认每天检查一次，也可手动检查。下载新版后，退出旧程序再运行安装包。
   - 新版本：https://github.com/LuoYu2233/adaptive-subs-app/releases
 
 本程序包含开源组件和数据：Python、spaCy（MIT）、FFmpeg（LGPL，经 PyAV）、yt-dlp（Unlicense）、
@@ -129,35 +126,24 @@ def main():
                     "--distpath", str(dist), "--workpath", str(BUILD / "work"), str(ROOT / "packaging" / "AdaptiveSubs.spec")],
                    check=True, cwd=ROOT)
 
-    out = RELEASE / NAME
-    shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True)
-    shutil.copytree(dist / "AdaptiveSubs", out / "程序")
-    shutil.copytree(ROOT / "extension", out / "浏览器插件", ignore=shutil.ignore_patterns("README.md"))
-    (out / "使用说明.txt").write_text(GUIDE.replace("\n", "\r\n"), encoding="utf-8-sig")
-
-    zpath = RELEASE / f"{NAME}.zip"
-    zpath.unlink(missing_ok=True)
-    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        for f in sorted(out.rglob("*")):
-            z.write(f, Path(NAME) / f.relative_to(out))
-    size = zpath.stat().st_size / 1e6
-    print(f"\n  done: {zpath}  ({size:.1f} MB)")
+    RELEASE.mkdir(exist_ok=True)
+    (BUILD / "使用说明.txt").write_text(GUIDE, encoding="utf-8-sig", newline="\r\n")
 
     # Standalone extension zip (manifest.json at zip root — ready for Edge/Chrome stores & manual install)
     ext_zip = RELEASE / "AdaptiveSubs-Extension.zip"
     ext_zip.unlink(missing_ok=True)
-    ext_src = out / "浏览器插件"
+    ext_src = ROOT / "extension"
     with zipfile.ZipFile(ext_zip, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for f in sorted(ext_src.rglob("*")):
-            if f.is_file():
+            if f.is_file() and f.name != "README.md":
                 z.write(f, f.relative_to(ext_src))
     print(f"  done: {ext_zip}  ({ext_zip.stat().st_size / 1e3:.1f} KB)")
 
     # Standard per-user Windows installer via Inno Setup 6 (no admin UAC prompt)
-    version = json.loads((ROOT / "extension" / "manifest.json").read_text(encoding="utf-8")).get("version", "0.5.0")
+    version = runpy.run_path(str(ROOT / "app" / "desktop_version.py"))["VERSION"]
     iscc_candidates = [
         shutil.which("ISCC"),
+        str(Path.home() / "AppData/Local/Programs/Inno Setup 6/ISCC.exe"),
         os.path.expandvars(r"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"),
         r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
         r"C:\Program Files\Inno Setup 6\ISCC.exe",
@@ -170,7 +156,7 @@ def main():
         setup_exe = RELEASE / "AdaptiveSubs-Setup.exe"
         print(f"  done: {setup_exe}  ({setup_exe.stat().st_size / 1e6:.1f} MB)")
     else:
-        print("  skipped AdaptiveSubs-Setup.exe (Inno Setup 6 ISCC.exe not found)")
+        sys.exit("无法生成安装包，请检查 Inno Setup 6 和 AdaptiveSubs.iss")
 
 
 if __name__ == "__main__":

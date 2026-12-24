@@ -88,10 +88,9 @@ Adaptive Subs 提出了一种新方法：**字幕整句都是英文，只在你�
 
 | 文件 | 说明 |
 |---|---|
-| `AdaptiveSubs-Setup.exe`（约 250 MB，推荐） | 安装包，不需要管理员权限，装到 `%LOCALAPPDATA%\AdaptiveSubs\App` |
-| `AdaptiveSubs-Windows.zip`（约 260 MB） | 便携版，解压即用：`程序/AdaptiveSubs.exe` + `浏览器插件/` + `使用说明.txt` |
+| `AdaptiveSubs-Setup.exe`（约 250 MB） | 安装包，不需要管理员权限，装到 `%LOCALAPPDATA%\AdaptiveSubs\App` |
 | `AdaptiveSubs-macOS-arm64.dmg`（约 227 MB） | Mac 版（Apple 芯片），拖进「应用程序」即可，见下面的 [Mac 版](#mac-版) |
-| `AdaptiveSubs-Extension.zip`（约 80 KB） | 单独的浏览器插件包（安装包和便携版里已经带了） |
+| `AdaptiveSubs-Extension.zip`（约 80 KB） | 单独的浏览器插件包（桌面安装包已包含） |
 
 **系统要求**：Windows 10 / 11（64 位，需要系统自带的 Edge WebView2，Windows 11 已内置），或 macOS 12 以上的 Apple 芯片（M1 及以后）Mac；浏览器用 Chrome 或 Edge（Mac 上也可以用 Arc、Brave）。Intel 芯片 Mac 和 Linux 可以[从源码运行](#从源码运行)。
 
@@ -111,7 +110,7 @@ Mac 上的数据在 `~/Library/Application Support/AdaptiveSubs`，下载的视�
 
 图文版见官网 **[使用教程](https://minigwen.online/guide.html)**。
 
-1. **打开程序**：运行安装包装好后启动 Adaptive Subs（便携版双击 `程序/AdaptiveSubs.exe`）
+1. **打开程序**：在 Windows 上运行 `AdaptiveSubs-Setup.exe` 完成安装，从开始菜单启动 Adaptive Subs。
    - Windows 提示"已保护你的电脑"时，点「更多信息」→「仍要运行」（个人开源项目，暂时没有代码签名）；Mac 的放行方法见上面的 [Mac 版](#mac-版)
 2. **填激活码或 API key**：在控制台点「去设置」，在「注释模型」里二选一
    - **官方服务**：在[爱发电](https://ifdian.net/item/5c54834ceffb11f18064525400c8052f)买 token 包，把收到的激活码（`AS-XXXX-…`）填进去
@@ -186,7 +185,7 @@ app/          本地程序（Python 服务器 + 程序窗口的网页）
 extension/    浏览器插件（B 站、YouTube）
 website/      官网 minigwen.online（静态页面，部署在 Cloudflare Pages）
 docs/         使用指南、开发说明
-packaging/    打包成 Windows 安装包、便携版和 Mac 的 .dmg
+packaging/    打包成 Windows 安装包和 Mac 的 .dmg
 tools/        生成词表、题库、推荐片单、图标、在线演示的脚本
 ```
 

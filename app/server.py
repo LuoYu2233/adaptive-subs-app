@@ -36,6 +36,7 @@ from urllib.parse import parse_qs, urlparse
 
 import annotate as A
 import applog
+from desktop_updates import Updates
 import asr as ASR
 import local_asr as LOCAL_ASR
 import media as M
@@ -53,6 +54,7 @@ BUNDLE_DATA = BUNDLE / "data"                                         # read-onl
 HOME = PU.app_home(Path(__file__))
 WINDOW = None                                                         # pywebview window when running in GUI mode
 DATA = HOME / "data"
+UPDATES = Updates(HOME)
 LOCAL_DATA = DATA / "local"                                            # local video files: registry + results
 CONFIG = HOME / ("config.env" if FROZEN else ".env")                  # API keys + chosen model
 PROFILE = PS.Store(HOME / "profile.json")                              # learner profile + known words
@@ -1410,7 +1412,7 @@ class Handler(SimpleHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         if path not in ("/api/ext/open", "/api/settings", "/api/settings/test", "/api/profile", "/api/mark", "/api/watch", "/api/explain",
-                        "/api/open-folder", "/api/quit", "/api/local/pick", "/api/local/open", "/api/local/play",
+                        "/api/updates", "/api/open-folder", "/api/quit", "/api/local/pick", "/api/local/open", "/api/local/play",
                         "/api/local/reveal", "/api/local/annotate", "/api/local/delete",
                         "/api/download", "/api/download/cancel", "/api/open-page", "/api/open-url", "/api/learn"):
             return self.send_json({"error": "not found"}, 404)
@@ -1419,6 +1421,8 @@ class Handler(SimpleHTTPRequestHandler):
         body = self.read_body()
         if body is None:
             return self.send_json({"error": "bad request"}, 400)
+        if path == "/api/updates":
+            return self.send_json(UPDATES.handle(body))
         if path == "/api/profile":
             if body.get("reset_marks"):
                 PROFILE.reset_marks()

@@ -1,5 +1,5 @@
 ﻿#ifndef MyAppVersion
-  #define MyAppVersion "0.6.1"
+  #define MyAppVersion "0.6.2"
 #endif
 
 [Setup]
@@ -35,8 +35,8 @@ Name: "desktopicon"; Description: "创建桌面快捷方式 (Create a desktop sh
 
 [Files]
 Source: "..\build\dist\AdaptiveSubs\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\release\AdaptiveSubs-Windows\浏览器插件\*"; DestDir: "{app}\浏览器插件"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\release\AdaptiveSubs-Windows\使用说明.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\extension\*"; Excludes: "README.md"; DestDir: "{app}\浏览器插件"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\使用说明.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Adaptive Subs"; Filename: "{app}\AdaptiveSubs.exe"
